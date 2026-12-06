@@ -1,0 +1,7 @@
+projeto  = "scoaci-bertioga"
+regiao   = "southamerica-east1"
+ambiente = "producao"
+# conta_faturamento = "XXXXXX-XXXXXX-XXXXXX"   # ativa o alerta de orçamento
+# agenda_recorrentes = "*/15 7-19 * * 1-6"
+# run_max_instancias = 3
+# database_url: NÃO coloque aqui. Use: export TF_VAR_database_url='postgres://...'

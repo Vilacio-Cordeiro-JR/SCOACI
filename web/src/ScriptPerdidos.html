@@ -1,0 +1,278 @@
+<script>
+/* PERDIDOS: lista de cards expansíveis. O detalhe (POP 1 a 4 + histórico) é carregado ao expandir.
+   Todas as chamadas usam Api.chamar -> Api.rpc (showLoading(true)/showLoading(false) em sucesso e falha). */
+let perdidosLista = [], perdidosDetalhe = {}, perdidosAbertos = new Set(), verificando = null;
+
+Views.perdidos = {
+  async aoAbrir(pre) {
+    if (pre && pre.abrir) { $('filtroPerdidos').value = 'Em Pesquisa'; perdidosAbertos.add(pre.abrir); }
+    await carregarPerdidos();
+    for (const id of perdidosAbertos) if (!perdidosDetalhe[id]) await recarregarDetalhe(id);
+  }
+};
+
+/* Mesma ordem do servidor: 1º pesquisa já iniciada; 2º pesquisa não iniciada; 3º encerrados.
+   Nos dois primeiros: mais vezes requisitado primeiro; empate = mais antigo primeiro. */
+function grupoPerdido(p) { return p.status !== 'Em Pesquisa' ? 2 : ((p.verificadas || 0) > 0 ? 0 : 1); }
+function compararPerdidos(a, b) {
+  const ga = grupoPerdido(a), gb = grupoPerdido(b);
+  if (ga !== gb) return ga - gb;
+  const ta = new Date(a.ts).getTime() || 0, tb = new Date(b.ts).getTime() || 0;
+  if (ga === 2) return tb - ta;
+  if ((b.requisitadoVezes || 1) !== (a.requisitadoVezes || 1)) return (b.requisitadoVezes || 1) - (a.requisitadoVezes || 1);
+  return ta - tb;
+}
+
+async function carregarPerdidos() {
+  const res = await Api.chamar('perdidos.listar');
+  if (res) { perdidosLista = res.data; renderizarPerdidos(); }
+}
+
+/* Botão ATUALIZAR: relê do servidor a lista (já reordenada) e o detalhe de cada card aberto.
+   Os detalhes são buscados em paralelo; cada chamada passa por Api.chamar (showLoading controlado pelo contador). */
+async function atualizarPerdidos() {
+  const btn = $('btnAtualizarPerdidos');
+  if (btn) btn.disabled = true;
+  try {
+    await carregarPerdidos();
+    const abertos = [...perdidosAbertos].filter(id => perdidosLista.some(p => p.id === id));
+    perdidosAbertos = new Set(abertos);               // descarta cards de processos que não existem mais
+    perdidosDetalhe = {};                             // força releitura (caixas verificadas por outros operadores)
+    await Promise.all(abertos.map(id => recarregarDetalhe(id)));
+    renderizarPerdidos();
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function recarregarDetalhe(id) {
+  const res = await Api.chamar('perdidos.detalhe', { id });
+  if (res) aplicarDetalhe(res.data);
+}
+
+function aplicarDetalhe(det) {
+  perdidosDetalhe[det.id] = det;
+  const i = perdidosLista.findIndex(p => p.id === det.id);
+  const resumo = { numeroProcesso: det.numeroProcesso, anoProcesso: det.anoProcesso, caixaOrigem: det.caixaOrigem, totalPlano: det.totalPlano, status: det.status,
+    verificadas: det.verificadas, caixaEncontrada: det.caixaEncontrada, requisitadoVezes: det.requisitadoVezes, buscaAnterior: det.buscaAnterior, ts: det.ts };
+  if (i >= 0) Object.assign(perdidosLista[i], resumo);
+  else perdidosLista.push(Object.assign({ id: det.id }, resumo));
+  renderizarPerdidos();
+}
+
+const BADGE_STATUS = {
+  'Em Pesquisa': 'bg-amber-100 text-amber-700',
+  'Encontrado':  'bg-green-100 text-green-700',
+  'Esgotado':    'bg-gray-200 text-gray-600'
+};
+
+function badgesPerdido(p) {
+  const b = [];
+  if ((p.requisitadoVezes || 1) > 1) b.push(`<span class="sca-badge sca-badge-red" title="Quantas vezes este processo foi requisitado e não localizado"><i class="fa-solid fa-rotate-right"></i> Requisitado ${esc(p.requisitadoVezes)} vezes</span>`);
+  if (p.buscaAnterior) {
+    const achou = p.buscaAnterior.status === 'Encontrado';
+    b.push(`<span class="sca-badge sca-badge-cyan"><i class="fa-solid fa-clock-rotate-left"></i> Processo já ${achou ? 'encontrado' : 'procurado'} em: ${esc(p.buscaAnterior.data)}${achou && p.buscaAnterior.caixa !== null && p.buscaAnterior.caixa !== undefined ? ' (cx ' + esc(p.buscaAnterior.caixa) + ')' : ''}</span>`);
+  }
+  if (Number(p.caixaOrigem) === 0) b.push('<span class="sca-badge sca-badge-gold">Caixa sequencial</span>');
+  return b.join('');
+}
+
+function renderizarPerdidos() {
+  const filtro = $('filtroPerdidos').value;
+  const lista = perdidosLista.filter(p => !filtro || p.status === filtro).sort(compararPerdidos);
+  const c = $('listaPerdidosPainel');
+  c.innerHTML = '';
+  if (!lista.length) { c.innerHTML = '<p class="text-gray-400 text-sm text-center py-10">Nenhum processo nesta situação.</p>'; return; }
+
+  lista.forEach(p => {
+    const aberto = perdidosAbertos.has(p.id);
+    const card = document.createElement('div');
+    card.className = 'bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden';
+    card.innerHTML = `
+      <button class="w-full flex flex-wrap items-center justify-between gap-3 p-4 text-left hover:bg-gray-50 transition">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <i class="fa-solid fa-chevron-${aberto ? 'down' : 'right'} text-gray-400 text-xs w-3"></i>
+          <span class="font-mono font-bold text-gray-800">${esc(p.numeroProcesso)}/${esc(p.anoProcesso)}</span>
+          <span class="text-xs text-gray-500">caixa ${esc(p.caixaOrigem)}</span>
+          ${badgesPerdido(p)}
+        </div>
+        <div class="flex items-center gap-3 text-xs">
+          <span class="text-gray-500">${esc(p.verificadas)}/${esc(p.totalPlano)} caixas</span>
+          <span class="px-2 py-1 rounded font-bold ${BADGE_STATUS[p.status] || ''}">${esc(p.status)}${p.caixaEncontrada ? ' • cx ' + esc(p.caixaEncontrada) : ''}</span>
+        </div>
+      </button>
+      <div class="corpo border-t ${aberto ? '' : 'hidden'} p-4 space-y-5"></div>`;
+    card.querySelector('button').onclick = () => alternarPerdido(p.id);
+    if (aberto) renderizarCorpo(card.querySelector('.corpo'), perdidosDetalhe[p.id]);
+    c.appendChild(card);
+  });
+}
+
+async function alternarPerdido(id) {
+  if (perdidosAbertos.has(id)) { perdidosAbertos.delete(id); renderizarPerdidos(); return; }
+  perdidosAbertos.add(id);
+  if (perdidosDetalhe[id]) renderizarPerdidos(); else await recarregarDetalhe(id);
+}
+
+function blocoPop(e, ativo) {
+  const CHIP = {
+    pendente:   'bg-white border border-gray-300 text-gray-700' + (ativo ? ' hover:bg-blue-50 hover:border-blue-400 cursor-pointer' : ''),
+    vazio:      'bg-gray-100 text-gray-400 line-through',
+    encontrado: 'bg-green-500 text-white font-bold'
+  };
+  let corpo;
+  if (e.desativado) {
+    corpo = `<p class="text-xs text-gray-400 italic">${esc(e.aviso)}</p>`;
+  } else if (!e.caixas.length) {
+    corpo = '<p class="text-xs text-gray-400">Sem caixas neste POP.</p>';
+  } else {
+    corpo = `<div class="flex flex-wrap gap-1.5">${e.caixas.map(c => `
+      <span class="inline-flex items-center">
+        <button data-cx="${c.caixa}" title="${esc(c.motivo)}" ${(!ativo || c.estado !== 'pendente') ? 'disabled' : ''}
+          class="chip-cx px-2.5 py-1 rounded-l text-xs font-mono transition ${CHIP[c.estado]} ${c.manual && ativo && c.estado === 'pendente' ? '' : 'rounded-r'}">${c.caixa}</button>
+        ${c.manual && ativo && c.estado === 'pendente' ? `<button data-rm="${c.caixa}" title="Remover caixa personalizada" class="chip-rm px-1.5 py-1 rounded-r text-[10px] bg-red-100 text-red-700 hover:bg-red-600 hover:text-white"><i class="fa-solid fa-xmark"></i></button>` : ''}
+      </span>`).join('')}</div>`;
+  }
+  const adicionar = (e.permiteAdicionar && ativo) ? `
+    <div class="flex items-center gap-2 mt-3">
+      <input type="number" min="1" max="12500" placeholder="Nova caixa" class="inp-add-cx w-32 p-1.5 border rounded text-xs outline-none focus:ring-2 focus:ring-blue-500">
+      <button class="btn-add-cx text-xs bg-blue-600 hover:bg-blue-700 font-bold px-3 py-1.5 rounded transition"><i class="fa-solid fa-plus mr-1"></i>Adicionar</button>
+      <span class="text-[11px] text-gray-400">Caixas personalizadas de pesquisa</span>
+    </div>` : '';
+  return `
+    <div class="${e.desativado ? 'opacity-60' : ''}">
+      <div class="flex justify-between items-center mb-2">
+        <h4 class="text-xs font-bold text-gray-700 uppercase">${esc(e.titulo)}</h4>
+        <span class="text-[11px] text-gray-400">${e.feitas}/${e.total}</span>
+      </div>${corpo}${adicionar}
+    </div>`;
+}
+
+function renderizarCorpo(el, det) {
+  if (!det) { el.innerHTML = '<p class="text-xs text-gray-400">Carregando...</p>'; return; }
+  const ativo = det.status === 'Em Pesquisa';
+  el.innerHTML = barraAcoes(det) + det.etapas.map(e => blocoPop(e, ativo)).join('') + `
+    <div>
+      <h4 class="text-xs font-bold text-gray-700 uppercase mb-2">Histórico de verificações</h4>
+      ${det.historico.length ? `
+      <div class="overflow-x-auto"><table class="w-full text-xs">
+        <thead class="text-left text-gray-500 border-b"><tr><th class="py-1.5 pr-3">Data/Hora</th><th class="pr-3">Operador</th><th class="pr-3">POP</th><th class="pr-3">Caixa</th><th>Resultado</th></tr></thead>
+        <tbody class="divide-y">${det.historico.map(h => `
+          <tr><td class="py-1.5 pr-3 font-mono whitespace-nowrap">${esc(h.dataHora)}</td><td class="pr-3">${esc(h.operador)}</td>
+          <td class="pr-3">${esc(h.etapa)}</td><td class="pr-3 font-mono">${esc(h.caixa)}</td>
+          <td class="${h.resultado === 'Encontrado' ? 'text-green-600 font-bold' : 'text-gray-500'}">${esc(h.resultado)}</td></tr>`).join('')}
+        </tbody></table></div>` : '<p class="text-xs text-gray-400">Nenhuma caixa verificada ainda.</p>'}
+      <p class="text-[11px] text-gray-400 mt-2">Registrado por ${esc(det.registradoPor)} em ${esc(det.registradoEm)} • raio X = ${esc(det.raio)}${det.planoVersao < 2 ? ' • plano antigo (edite para gerar os POPs 1 a 4)' : ''}</p>
+    </div>`;
+  const be = el.querySelector('.btn-editar'), bx = el.querySelector('.btn-excluir');
+  if (be) be.onclick = () => abrirEdicao(det);
+  if (bx) bx.onclick = () => excluirPerdido(det);
+  el.querySelectorAll('.chip-cx:not([disabled])').forEach(b => { b.onclick = () => abrirVerificacao(det, Number(b.dataset.cx)); });
+  el.querySelectorAll('.chip-rm').forEach(b => { b.onclick = () => removerCaixaPersonalizada(det, Number(b.dataset.rm)); });
+  const add = el.querySelector('.btn-add-cx'), inp = el.querySelector('.inp-add-cx');
+  if (add) {
+    add.onclick = () => adicionarCaixaPersonalizada(det, inp.value);
+    inp.onkeydown = ev => { if (ev.key === 'Enter') { ev.preventDefault(); adicionarCaixaPersonalizada(det, inp.value); } };
+  }
+}
+
+/* ------------------------- POP 4: CAIXAS PERSONALIZADAS ------------------------- */
+async function adicionarCaixaPersonalizada(det, valor) {
+  const n = parseInt(valor, 10);
+  if (!(n >= 1 && n <= 12500)) { Modal.aviso('Informe uma caixa de 1 a 12500.', { titulo: 'Caixa inválida' }); return; }
+  const res = await Api.chamar('perdidos.addCaixa', { id: det.id, caixa: n });
+  if (res) aplicarDetalhe(res.data); else await recarregarDetalhe(det.id);
+}
+async function removerCaixaPersonalizada(det, caixa) {
+  const res = await Api.chamar('perdidos.removerCaixa', { id: det.id, caixa });
+  if (res) aplicarDetalhe(res.data); else await recarregarDetalhe(det.id);
+}
+
+/* ------------------------- VERIFICAR CAIXA ------------------------- */
+function abrirVerificacao(det, caixa) {
+  verificando = { id: det.id, caixa };
+  $('verProcesso').textContent = `${det.numeroProcesso}/${det.anoProcesso}`;
+  $('verCaixa').textContent = caixa;
+  $('modalVerificar').classList.remove('hidden');
+}
+function fecharVerificacao() { $('modalVerificar').classList.add('hidden'); verificando = null; }
+
+async function enviarVerificacao(achou) {
+  if (!verificando) return;
+  const { id, caixa } = verificando;
+  fecharVerificacao();
+  const res = await Api.chamar('perdidos.verificar', { id, caixa, encontrado: achou }, { sucesso: achou });
+  if (res) {
+    aplicarDetalhe(res.data);
+    if (!achou && res.data.status === 'Esgotado') Modal.aviso(res.message, { titulo: 'Busca esgotada' });
+  } else {
+    await recarregarDetalhe(id);   // em erro o estado pode ter mudado (ex.: outro operador já verificou)
+  }
+}
+
+/* ------------------------- EDITAR / EXCLUIR ------------------------- */
+// Editar: qualquer perfil, só em pesquisa. Excluir: somente ADM (o servidor também exige).
+function barraAcoes(det) {
+  const editar = det.status === 'Em Pesquisa'
+    ? '<button class="btn-editar text-xs bg-blue-100 text-blue-700 hover:bg-blue-600 font-bold px-3 py-1.5 rounded transition"><i class="fa-solid fa-pen mr-1"></i>Editar</button>' : '';
+  const excluir = Sessao.ehAdm()
+    ? '<button class="btn-excluir text-xs bg-red-100 text-red-700 hover:bg-red-600 hover:text-white font-bold px-3 py-1.5 rounded transition"><i class="fa-solid fa-trash mr-1"></i>Excluir</button>' : '';
+  return (editar || excluir) ? `<div class="flex justify-end gap-2">${editar}${excluir}</div>` : '';
+}
+
+let editandoId = null;
+function abrirEdicao(det) {
+  editandoId = det.id;
+  $('editPerdidoProcesso').value = `${det.numeroProcesso}/${det.anoProcesso}`;
+  $('editPerdidoCaixa').value = det.caixaOrigem;
+  $('editPerdidoRaio').value = det.raio;
+  $('modalEditarPerdido').classList.remove('hidden');
+}
+function fecharEdicao() { $('modalEditarPerdido').classList.add('hidden'); editandoId = null; }
+
+async function salvarEdicao() {
+  if (!editandoId) return;
+  const r = parseProcessoEAno($('editPerdidoProcesso').value);
+  if (!r.valido) { Modal.erro(r.mensagem, { titulo: 'Processo inválido' }); return; }
+  const caixa = $('editPerdidoCaixa').value;
+  if (caixa === '') { Modal.aviso('Informe o número da caixa de origem (0 para caixa sequencial).'); return; }
+  const id = editandoId;
+  const res = await Api.chamar('perdidos.editar',
+    { id, numeroProcesso: r.numeroProcesso, anoProcesso: r.anoProcesso, caixa, raio: $('editPerdidoRaio').value }, { sucesso: true });
+  if (res) { fecharEdicao(); aplicarDetalhe(res.data); }
+  else await recarregarDetalhe(id);   // em erro o estado pode ter mudado (ex.: outro operador encerrou a busca)
+}
+
+async function excluirPerdido(det) {
+  const sim = await Modal.confirmar(
+    `Excluir o processo perdido ${det.numeroProcesso}/${det.anoProcesso}?\n\nO histórico de ${det.historico.length} verificação(ões) será apagado. Esta ação não pode ser desfeita.`,
+    { titulo: 'Excluir processo perdido', textoOk: 'Excluir', perigo: true });
+  if (!sim) return;
+  const res = await Api.chamar('perdidos.excluir', { id: det.id }, { sucesso: true });
+  if (res) {
+    perdidosLista = perdidosLista.filter(p => p.id !== det.id);
+    delete perdidosDetalhe[det.id]; perdidosAbertos.delete(det.id);
+    renderizarPerdidos();
+  } else await carregarPerdidos();
+}
+
+/* ------------------------- ADICIONAR MANUALMENTE ------------------------- */
+function abrirNovoPerdido() {
+  $('novoPerdidoProcesso').value = ''; $('novoPerdidoCaixa').value = ''; $('novoPerdidoRaio').value = 5;
+  $('modalNovoPerdido').classList.remove('hidden');
+  $('novoPerdidoProcesso').focus();
+}
+function fecharNovoPerdido() { $('modalNovoPerdido').classList.add('hidden'); }
+
+async function salvarNovoPerdido() {
+  const r = parseProcessoEAno($('novoPerdidoProcesso').value);
+  if (!r.valido) { Modal.erro(r.mensagem, { titulo: 'Processo inválido' }); return; }
+  const res = await Api.chamar('perdidos.criar',
+    { numeroProcesso: r.numeroProcesso, anoProcesso: r.anoProcesso, caixa: $('novoPerdidoCaixa').value, raio: $('novoPerdidoRaio').value }, { sucesso: true });
+  if (!res) return;                       // em erro (ex.: caixa desconhecida) o modal continua aberto para corrigir
+  fecharNovoPerdido();
+  perdidosAbertos.add(res.data.id);
+  $('filtroPerdidos').value = 'Em Pesquisa';
+  aplicarDetalhe(res.data);               // atualiza (reincidência) ou insere o registro e reordena
+}
+</script>

@@ -1,0 +1,143 @@
+<!-- PORTÃO DE ENTRADA (página pública): captcha antes do login + redirecionamento para /app (área protegida).
+     Usa as mesmas classes da tela de login, então herda o tema do Style.html. Injetado pelo cmd/buildweb. -->
+<div id="portaoSeguranca" style="display:none" class="fixed inset-0 z-[200] min-h-screen items-center justify-center bg-slate-900 p-4" role="dialog" aria-modal="true" aria-labelledby="portaoTitulo">
+  <form id="formPortao" class="bg-white rounded-xl shadow-2xl w-full max-w-sm p-8 space-y-5 sca-pop" autocomplete="off">
+    <div class="text-center">
+      <i class="fa-solid fa-shield-halved text-4xl text-blue-600" aria-hidden="true"></i>
+      <h1 id="portaoTitulo" class="mt-3 text-xl font-bold text-gray-800">Verificação de segurança</h1>
+      <p class="text-xs text-gray-500">Confirme que você não é um robô para acessar o sistema</p>
+    </div>
+    <div id="portaoLocal" class="hidden space-y-3">
+      <div class="flex items-center justify-center gap-2">
+        <div id="portaoImagem" class="rounded-lg overflow-hidden" aria-live="polite"></div>
+        <button type="button" id="portaoNovo" class="text-blue-600 hover:underline text-xs" title="Gerar outro código" aria-label="Gerar outro código">
+          <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+        </button>
+      </div>
+      <label for="portaoResposta" class="block text-xs font-semibold text-gray-600">Digite os caracteres da imagem</label>
+      <input id="portaoResposta" type="text" inputmode="text" maxlength="8" autocapitalize="characters" spellcheck="false"
+        class="w-full p-2.5 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500 tracking-widest uppercase text-center">
+    </div>
+    <div id="portaoRecaptcha" class="hidden flex justify-center"></div>
+    <p id="portaoErro" class="hidden text-xs text-red-600 text-center" role="alert"></p>
+    <button type="submit" id="portaoEnviar" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm transition">Continuar</button>
+  </form>
+</div>
+<script>
+(function () {
+  'use strict';
+  var CHAVE = 'scoaci_portao';
+  var cfg = null, desafioId = '', recaptchaWidget = null;
+  var $p = function (id) { return document.getElementById(id); };
+
+  function portaoValido() {
+    try {
+      var t = sessionStorage.getItem(CHAVE), exp = Number(sessionStorage.getItem(CHAVE + '_exp') || 0);
+      return !!t && Date.now() < exp - 60000;
+    } catch (e) { return false; }
+  }
+
+  function api(metodo, caminho, corpo) {
+    return fetch(caminho, {
+      method: metodo, credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'scoaci' },
+      body: corpo ? JSON.stringify(corpo) : undefined
+    }).then(function (r) { return r.json(); });
+  }
+
+  function erro(msg) {
+    var e = $p('portaoErro');
+    e.textContent = msg || '';
+    e.classList.toggle('hidden', !msg);
+  }
+
+  function novoDesafio() {
+    erro('');
+    $p('portaoResposta').value = '';
+    return api('GET', '/api/portao/desafio').then(function (r) {
+      if (!r.ok) { erro(r.message); return; }
+      desafioId = r.data.id;
+      $p('portaoImagem').innerHTML = r.data.svg; // SVG gerado pelo servidor (texto escapado)
+      $p('portaoResposta').focus();
+    }).catch(function () { erro('Sem conexão com o servidor.'); });
+  }
+
+  function carregarRecaptcha(siteKey) {
+    window.scoaciRecaptchaPronto = function () {
+      recaptchaWidget = window.grecaptcha.render('portaoRecaptcha', { sitekey: siteKey, theme: 'dark' });
+    };
+    var s = document.createElement('script');
+    s.src = 'https://www.google.com/recaptcha/api.js?onload=scoaciRecaptchaPronto&render=explicit&hl=pt-BR';
+    s.async = true; s.defer = true;
+    document.head.appendChild(s);
+  }
+
+  function mostrar() {
+    if (portaoValido()) return;
+    var el = $p('portaoSeguranca');
+    if (el.style.display === 'flex') return;
+    el.style.display = 'flex';
+    var preparar = cfg ? Promise.resolve() : api('GET', '/api/portao/config').then(function (r) { cfg = r.data || { provedor: 'local' }; });
+    preparar.then(function () {
+      if (cfg.provedor === 'recaptcha') {
+        $p('portaoRecaptcha').classList.remove('hidden');
+        if (!recaptchaWidget) carregarRecaptcha(cfg.siteKey);
+      } else {
+        $p('portaoLocal').classList.remove('hidden');
+        novoDesafio();
+      }
+    });
+  }
+
+  function liberar(r) {
+    try {
+      sessionStorage.setItem(CHAVE, r.data.portao);
+      sessionStorage.setItem(CHAVE + '_exp', String(Date.parse(r.data.expiraEm)));
+    } catch (e) {}
+    $p('portaoSeguranca').style.display = 'none';
+    if (typeof Auth !== 'undefined' && Auth.montarListaLogin) Auth.montarListaLogin().then(function () { Auth.mostrarLogin && Auth.mostrarLogin(); });
+  }
+
+  $p('portaoNovo').addEventListener('click', novoDesafio);
+  $p('formPortao').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var corpo = cfg && cfg.provedor === 'recaptcha'
+      ? { resposta: window.grecaptcha ? window.grecaptcha.getResponse(recaptchaWidget) : '' }
+      : { id: desafioId, resposta: $p('portaoResposta').value };
+    if (!corpo.resposta) { erro('Responda a verificação.'); return; }
+    $p('portaoEnviar').disabled = true;
+    api('POST', '/api/portao/verificar', corpo).then(function (r) {
+      if (r.ok) return liberar(r);
+      erro(r.message);
+      if (cfg && cfg.provedor === 'recaptcha') { if (window.grecaptcha) window.grecaptcha.reset(recaptchaWidget); } else novoDesafio();
+    }).catch(function () { erro('Sem conexão com o servidor.'); })
+      .finally(function () { $p('portaoEnviar').disabled = false; });
+  });
+
+  // Captcha ANTES de tudo: ao abrir o site sem portão válido e sem sessão salva, a verificação aparece primeiro.
+  document.addEventListener('DOMContentLoaded', function () {
+    var temSessao = false;
+    try { temSessao = typeof Auth !== 'undefined' && !!Auth.tokenSalvo(); } catch (e) {}
+    if (!temSessao) mostrar();
+  });
+
+  // ---- Integração com o Auth original (sem alterar os arquivos do front) ----
+  if (typeof Auth === 'undefined') return;
+
+  // Na página pública, "entrar no sistema" = ir para a área protegida /app (servida só com sessão válida).
+  Auth.aplicar = function (d) {
+    try { if (d && d.avisoSenhaPadrao) sessionStorage.setItem('scoaci_aviso_senha', '1'); } catch (e) {}
+    location.replace('/app' + location.hash);
+  };
+  var mostrarLoginOriginal = Auth.mostrarLogin.bind(Auth);
+  Auth.mostrarLogin = function () {
+    mostrarLoginOriginal();
+    mostrar();
+  };
+  var entrarOriginal = Auth.entrar.bind(Auth);
+  Auth.entrar = function (ev) {
+    if (!portaoValido()) { if (ev && ev.preventDefault) ev.preventDefault(); mostrar(); return; }
+    return entrarOriginal(ev);
+  };
+})();
+</script>

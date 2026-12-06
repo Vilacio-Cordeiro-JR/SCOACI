@@ -1,0 +1,737 @@
+<script>
+  /**
+ * SCOACI Core Infrastructure
+ * Gerenciamento de Estado Global, Cache com TTL e Utilities
+ */
+window.SCOACI = window.SCOACI || {};
+
+// State Store com Cache em Memória e sessionStorage
+window.SCOACI.Store = {
+  _cache: new Map(),
+  
+  get(key) {
+    if (this._cache.has(key)) {
+      const item = this._cache.get(key);
+      if (Date.now() < item.expiry) return item.value;
+      this._cache.delete(key);
+    }
+    const sessionItem = sessionStorage.getItem(`SCOACI_${key}`);
+    if (sessionItem) {
+      try {
+        const parsed = JSON.parse(sessionItem);
+        if (Date.now() < parsed.expiry) {
+          this._cache.set(key, parsed);
+          return parsed.value;
+        }
+        sessionStorage.removeItem(`SCOACI_${key}`);
+      } catch (e) { /* ignore */ }
+    }
+    return null;
+  },
+
+  set(key, value, ttlMs = 300000) { // Default TTL: 5 minutos
+    const record = { value, expiry: Date.now() + ttlMs };
+    this._cache.set(key, record);
+    try {
+      sessionStorage.setItem(`SCOACI_${key}`, JSON.stringify(record));
+    } catch (e) { console.warn("sessionStorage cheio ou desativado"); }
+  },
+
+  invalidate(key) {
+    this._cache.delete(key);
+    sessionStorage.removeItem(`SCOACI_${key}`);
+  }
+};
+
+// Funções Utilitárias: Debounce e Throttle
+window.SCOACI.Utils = {
+  debounce(fn, delay = 300) {
+    let timeoutId;
+    return (...args) => {
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => fn.apply(this, args), delay);
+    };
+  },
+
+  throttle(fn, limit = 1000) {
+    let inThrottle = false;
+    return (...args) => {
+      if (!inThrottle) {
+        fn.apply(this, args);
+        inThrottle = true;
+        setTimeout(() => inThrottle = false, limit);
+      }
+    };
+  },
+
+  // Invólucro Promisificado do google.script.run (loading explícito: aberto antes do disparo, fechado em sucesso E em falha)
+  runServer(functionName, ...params) {
+    return new Promise((resolve, reject) => {
+      showLoading(true);
+      try {
+        google.script.run
+          .withSuccessHandler(res => { showLoading(false); resolve(res); })
+          .withFailureHandler(err => { showLoading(false); reject(err); })[functionName](...params);
+      } catch (e) {
+        showLoading(false);
+        reject(e);
+      }
+    });
+  }
+};
+/* =========================================================================
+   NÚCLEO SCA: Sessão, Utilitários, Loading, Modal, Api, Auth, Navegação
+   ========================================================================= */
+
+// --- Estado da Sessão & Registro de Telas ---
+const Sessao = {
+  token: null,
+  nome: '',
+  cargo: '',
+  ehAdm() {
+    return this.cargo === 'ADM';
+  }
+};
+
+const Views = {}; 
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = id => document.getElementById(id);
+
+/* ------------------------------- LOADING -------------------------------- */
+const Loading = (() => {
+  let n = 0;
+  const inertes = ['appShell', 'telaLogin'];
+
+  return {
+    mostrar() {
+      if (n++ > 0) return;
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+      inertes.forEach(id => {
+        const el = $(id);
+        if (el) el.inert = true;
+      });
+      const overlay = $('loadingOverlay');
+      if (overlay) {
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+      }
+    },
+    ocultar() {
+      if (n === 0 || --n > 0) return;
+      inertes.forEach(id => {
+        const el = $(id);
+        if (el) el.inert = false;
+      });
+      const overlay = $('loadingOverlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    }
+  };
+})();
+
+/** Ponto único de controle do overlay de carregamento (contador: chamadas simultâneas não se atropelam). */
+function showLoading(mostrar) { if (mostrar) Loading.mostrar(); else Loading.ocultar(); }
+
+/* ---------------------------- MODAL PADRONIZADO --------------------------- */
+const Modal = (() => {
+  const TIPOS = {
+    sucesso:   { icone: 'fa-circle-check',         tema: 'bg-green-100 text-green-600', titulo: 'Concluído',       botao: 'bg-green-600 hover:bg-green-700' },
+    erro:      { icone: 'fa-circle-xmark',         tema: 'bg-red-100 text-red-600',     titulo: 'Algo deu errado', botao: 'bg-red-600 hover:bg-red-700' },
+    permissao: { icone: 'fa-lock',                 tema: 'bg-amber-100 text-amber-600', titulo: 'Acesso negado',   botao: 'bg-amber-600 hover:bg-amber-700' },
+    aviso:     { icone: 'fa-triangle-exclamation', tema: 'bg-amber-100 text-amber-600', titulo: 'Atenção',         botao: 'bg-amber-600 hover:bg-amber-700' },
+    confirmar: { icone: 'fa-circle-question',      tema: 'bg-blue-100 text-blue-600',   titulo: 'Confirmação',     botao: 'bg-blue-600 hover:bg-blue-700' },
+    cota:      { icone: 'fa-gauge-high',           tema: 'bg-red-100 text-red-600',     titulo: 'Limite diário do banco atingido', botao: 'bg-red-600 hover:bg-red-700' }
+  };
+
+  let resolver = null;
+  let bloqueante = false;
+  let tipoAtual = null;
+
+  function abrir(tipo, mensagem, o = {}) {
+    if (resolver) fechar(false);
+    bloqueante = !!o.bloqueante;
+    tipoAtual = tipo;
+    const t = TIPOS[tipo] || TIPOS.aviso;
+
+    const elIcone = $('modalIcone');
+    if (elIcone) {
+      elIcone.className = 'mx-auto w-14 h-14 rounded-full flex items-center justify-center text-2xl ' + t.tema;
+      elIcone.innerHTML = `<i class="fa-solid ${o.icone || t.icone}"></i>`;
+    }
+
+    const elTitulo = $('modalTitulo');
+    if (elTitulo) elTitulo.textContent = o.titulo || t.titulo;
+
+    const elMsg = $('modalMensagem');
+    if (elMsg) elMsg.textContent = mensagem || '';
+
+    const ok = $('modalOk');
+    if (ok) {
+      ok.textContent = o.textoOk || (tipo === 'confirmar' ? 'Confirmar' : 'OK');
+      ok.className = 'flex-1 text-white font-semibold py-2.5 rounded-lg text-sm transition focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-400 '
+                   + (o.perigo ? 'bg-red-600 hover:bg-red-700' : t.botao);
+    }
+
+    const cancel = $('modalCancelar');
+    if (cancel) {
+      cancel.textContent = o.textoCancelar || 'Cancelar';
+      cancel.classList.toggle('hidden', tipo !== 'confirmar');
+    }
+
+    const modalPadrao = $('modalPadrao');
+    if (modalPadrao) {
+      modalPadrao.classList.remove('hidden');
+      modalPadrao.classList.add('flex');
+    }
+
+    if (ok) ok.focus();
+    return new Promise(r => { resolver = r; });
+  }
+
+  function fechar(valor) {
+    tipoAtual = null;
+    const modalPadrao = $('modalPadrao');
+    if (modalPadrao) {
+      modalPadrao.classList.add('hidden');
+      modalPadrao.classList.remove('flex');
+    }
+    const r = resolver;
+    resolver = null;
+    if (r) r(valor);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (resolver && !bloqueante && e.key === 'Escape') fechar(false);
+  });
+
+  return {
+    sucesso:   (m, o) => abrir('sucesso', m, o),
+    erro:      (m, o) => abrir('erro', m, o),
+    permissao: (m, o) => abrir('permissao', m || 'Você não tem permissão para executar esta ação.', o),
+    aviso:     (m, o) => abrir('aviso', m, o),
+    confirmar: (m, o) => abrir('confirmar', m, o),
+    cota:      (m, o) => abrir('cota', m, o),
+    aberto:    tipo => !!resolver && (!tipo || tipo === tipoAtual),
+    /** Troca só o texto do modal aberto (usado pela contagem regressiva da cota). */
+    atualizarTexto(m) { const el = $('modalMensagem'); if (el && resolver) el.textContent = m; },
+    fechar,
+    fora(ev) {
+      if (ev.target === ev.currentTarget && !bloqueante) fechar(false);
+    }
+  };
+})();
+
+/* ------------------- COTA DO BANCO (Firestore plano gratuito) ------------------
+   Universal: qualquer resposta do servidor com code 'COTA_ESGOTADA' passa por aqui (via Api.rpc).
+   - Modal com contagem regressiva até o reset (meia-noite do Pacífico = 04:00/05:00 de Brasília).
+   - Faixa fixa no topo enquanto durar o bloqueio; ao zerar, oferece recarregar.
+   - Chamadas silenciosas (polling de notificações/presença) só abrem o modal uma vez.
+   ------------------------------------------------------------------------- */
+const Cota = (() => {
+  let resetEm = 0, avisado = false, tModal = null, tFaixa = null, msgBase = '';
+
+  const restante = () => {
+    const min = Math.max(0, Math.ceil((resetEm - Date.now()) / 60000));
+    const h = Math.floor(min / 60), m = min % 60;
+    return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
+  };
+  const horaReset = d => (d && d.resetHora) || (resetEm ? new Date(resetEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+
+  function faixa(d) {
+    let el = $('faixaCota');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'faixaCota';
+      el.setAttribute('role', 'status');
+      el.className = 'fixed top-0 inset-x-0 z-[90] bg-red-700 text-white text-xs font-semibold px-4 py-2 flex items-center justify-center gap-3 shadow-lg';
+      document.body.appendChild(el);
+      document.body.style.paddingTop = '34px';   // não cobre o cabeçalho
+    }
+    const pintar = () => {
+      if (Date.now() >= resetEm) {
+        clearInterval(tFaixa); tFaixa = null;
+        el.className = el.className.replace('bg-red-700', 'bg-emerald-700');
+        el.innerHTML = '<i class="fa-solid fa-circle-check"></i> Cota do banco renovada. '
+          + '<button type="button" onclick="location.reload()" class="underline font-bold">Recarregar o sistema</button>';
+        return;
+      }
+      el.innerHTML = `<i class="fa-solid fa-gauge-high"></i> Banco de dados indisponível (limite diário). `
+        + `Volta às <b>${esc(horaReset(d))}</b> — faltam <b>${restante()}</b>. `
+        + `<button type="button" onclick="Cota.mostrar()" class="underline">Detalhes</button>`;
+    };
+    pintar();
+    if (!tFaixa) tFaixa = setInterval(pintar, 30000);
+  }
+
+  function textoModal() {
+    return `${msgBase}\n\nTempo restante: ${restante()}.\n\n`
+      + 'Enquanto isso, nenhuma consulta ou gravação pode ser feita. Não é preciso repetir a operação agora: '
+      + 'os dados já salvos estão seguros.';
+  }
+
+  function mostrar() {
+    if (!resetEm || Modal.aberto('cota')) return;
+    Modal.cota(textoModal(), { textoOk: 'Entendi' });
+    clearInterval(tModal);
+    tModal = setInterval(() => {
+      if (!Modal.aberto('cota')) { clearInterval(tModal); tModal = null; return; }
+      Modal.atualizarTexto(textoModal());
+    }, 30000);
+  }
+
+  return {
+    ativa: () => resetEm > Date.now(),
+    mostrar,
+    /** Recebe a resposta { code:'COTA_ESGOTADA', message, data:{ resetIso, resetHora, resetDia } }. */
+    tratar(res, silencioso) {
+      const d = (res && res.data) || {};
+      resetEm = Date.parse(d.resetIso) || (Date.now() + 3600000);
+      msgBase = (res && res.message) || 'O limite diário de requisições do banco de dados foi atingido.';
+      faixa(d);
+      if (silencioso && avisado) return;
+      avisado = true;
+      mostrar();
+    }
+  };
+})();
+
+/* ---------------------------------- API ---------------------------------- */
+const Api = {
+  _emVoo: new Map(),
+
+  // Toda chamada ao servidor passa por aqui: showLoading(true) antes do disparo; showLoading(false) em sucesso, falha
+  // ou erro síncrono. "silencioso" é reservado a sinais de fundo (presença), que não devem bloquear a tela.
+  rpc(fn, args = [], silencioso = false) {
+    return new Promise(resolve => {
+      const falha = err => resolve({
+        ok: false,
+        code: 'ERRO_REDE',
+        message: 'Falha de comunicação com o servidor.\n' + (err && err.message ? err.message : err)
+      });
+      if (!silencioso) showLoading(true);
+      try {
+        google.script.run
+          .withSuccessHandler(res => {
+            if (!silencioso) showLoading(false);
+            if (res && res.code === 'COTA_ESGOTADA') { Cota.tratar(res, silencioso); res._tratado = true; }   // modal universal
+            resolve(res);
+          })
+          .withFailureHandler(err => { if (!silencioso) showLoading(false); falha(err); })[fn](...args);
+      } catch (e) {
+        if (!silencioso) showLoading(false);
+        falha(e);
+      }
+    });
+  },
+
+  chamar(rota, args = {}, opts = {}) {
+    const chave = rota + '|' + JSON.stringify(args);
+    if (this._emVoo.has(chave)) return this._emVoo.get(chave);
+
+    const p = this.rpc('api', [Sessao.token, rota, args], opts.silencioso)
+      .then(res => {
+        if (res && res.ok) {
+          if (opts.sucesso && res.message) Modal.sucesso(res.message);
+          return res;
+        }
+        this.tratarErro(res);
+        return null;
+      })
+      .finally(() => this._emVoo.delete(chave));
+
+    this._emVoo.set(chave, p);
+    return p;
+  },
+
+  tratarErro(res) {
+    if (res && res._tratado) return;   // já exibido por um tratador universal (ex.: cota do banco)
+    const code = res && res.code;
+    const msg = (res && res.message) || 'Erro desconhecido.';
+    if (code === 'SESSAO_EXPIRADA') {
+      Modal.aviso(msg, { titulo: 'Sessão expirada' }).then(() => Auth.encerrarLocal());
+    } else if (code === 'SEM_PERMISSAO') {
+      Modal.permissao(msg);
+    } else if (['DESATUALIZADO', 'NAO_ENCONTRADO', 'DUPLICADO', 'OCUPADO', 'REGRA_NEGOCIO'].includes(code)) {
+      Modal.aviso(msg);
+    } else {
+      Modal.erro(msg);
+    }
+  }
+};
+
+/* ---------------------------------- AUTH --------------------------------- */
+const Auth = {
+  modoDigitar: false,
+
+  tokenSalvo() {
+    let t = null;
+    try { t = sessionStorage.getItem('sca_token'); } catch (e) {}
+    if (!t && typeof Consentimento !== 'undefined' && Consentimento.aceito() && typeof Armazenamento !== 'undefined') {
+      t = Armazenamento.ler('sca_rt');
+    }
+    return t;
+  },
+
+  async iniciar() {
+    // Lista de usuários primeiro: não pode ficar refém do modal de cookies (que aguarda resposta do usuário).
+    await this.montarListaLogin();
+    // Com a cota esgotada o modal da cota tem prioridade; o de cookies fica para a próxima visita.
+    if (typeof Consentimento !== 'undefined' && Consentimento.iniciar && !Cota.ativa()) {
+      try { await Consentimento.iniciar(); } catch (e) { console.warn('Consentimento:', e); }
+    }
+    this.atualizarOpcaoLembrar();
+
+    const t = this.tokenSalvo();
+    if (!t) return this.mostrarLogin();
+
+    const res = await Api.rpc('sessaoAtual', [t]);
+    if (res && res.ok) {
+      Sessao.token = t;
+      return this.aplicar(res.data);
+    }
+    if (res && res.code === 'ERRO_REDE') {
+      Modal.erro(res.message);
+    } else if (!(res && res._tratado)) {   // cota esgotada não invalida a sessão salva
+      this.limparTokens();
+    }
+    this.mostrarLogin();
+  },
+
+  /** Lista injetada no template (USUARIOS_LOGIN); se vazia/inválida, busca no servidor (listarNomesLogin). */
+  _listaInjetada() {
+    try {
+      if (typeof USUARIOS_LOGIN === 'undefined') return [];
+      const v = typeof USUARIOS_LOGIN === 'string' ? JSON.parse(USUARIOS_LOGIN) : USUARIOS_LOGIN;
+      return Array.isArray(v) ? v.filter(n => typeof n === 'string' && n.trim()) : [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  async montarListaLogin() {
+    const sel = $('loginNomeSelect');
+    if (!sel) return;
+
+    let lista = this._listaInjetada(), falha = '';
+    if (!lista.length) {
+      const res = await Api.rpc('listarNomesLogin', [], true);
+      if (res && res.ok && Array.isArray(res.data)) lista = res.data;
+      else {
+        falha = res && res.code === 'COTA_ESGOTADA'
+          ? 'banco indisponível até ' + ((res.data && res.data.resetHora) || 'o reset')
+          : ((res && (res.code || res.message)) || 'sem resposta');
+        console.error('Lista de login indisponível:', res);
+      }
+    }
+
+    const ultimo = typeof Prefs !== 'undefined' ? Prefs.get('u') : null;
+
+    if (lista.length) {
+      sel.innerHTML = '<option value="" disabled selected>Selecione o usuário...</option>'
+        + lista.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+      if (ultimo && lista.includes(ultimo)) sel.value = ultimo;
+      if (this.modoDigitar) this.alternarModoEntradaNome(false);
+    } else {
+      // Sem lista: nunca deixa "Carregando..." travado; libera digitação manual.
+      sel.innerHTML = `<option value="" disabled selected>${falha ? 'Falha ao carregar: ' + esc(falha) : 'Nenhum usuário cadastrado'} — digite o nome</option>`;
+      this.alternarModoEntradaNome(true);
+      if (ultimo && $('loginNomeInput')) $('loginNomeInput').value = ultimo;
+    }
+  },
+
+  alternarModoEntradaNome(forcarDigitar) {
+    this.modoDigitar = forcarDigitar !== undefined ? forcarDigitar : !this.modoDigitar;
+    const containerSelect = $('containerLoginSelect');
+    const containerInput = $('containerLoginInput');
+    const btnModo = $('btnModoEntrada');
+
+    if (this.modoDigitar) {
+      if (containerSelect) containerSelect.classList.add('hidden');
+      if (containerInput) containerInput.classList.remove('hidden');
+      if (btnModo) btnModo.innerHTML = '<i class="fa-solid fa-list-ul"></i> Selecionar da lista';
+      if ($('loginNomeInput')) $('loginNomeInput').focus();
+    } else {
+      if (containerInput) containerInput.classList.add('hidden');
+      if (containerSelect) containerSelect.classList.remove('hidden');
+      if (btnModo) btnModo.innerHTML = '<i class="fa-solid fa-keyboard"></i> Digitar nome';
+      if ($('loginNomeSelect')) $('loginNomeSelect').focus();
+    }
+  },
+
+  obterNomeDigitadoOuSelecionado() {
+    if (this.modoDigitar) {
+      return ($('loginNomeInput') ? $('loginNomeInput').value : '').trim();
+    }
+    return ($('loginNomeSelect') ? $('loginNomeSelect').value : '').trim();
+  },
+
+  atualizarOpcaoLembrar() {
+    const ok = typeof Consentimento !== 'undefined' && Consentimento.aceito();
+    const chkLembrar = $('loginLembrar');
+    if (chkLembrar) {
+      chkLembrar.disabled = !ok;
+      if (!ok) chkLembrar.checked = false;
+    }
+    const aviso = $('loginLembrarAviso');
+    if (aviso) aviso.classList.toggle('hidden', ok);
+  },
+
+  mostrarLogin() {
+    const shell = $('appShell');
+    const login = $('telaLogin');
+    if (shell) shell.classList.add('hidden');
+    if (login) {
+      login.classList.remove('hidden');
+      login.classList.add('flex');
+    }
+
+    const nomeVal = this.obterNomeDigitadoOuSelecionado();
+    const campoFoco = nomeVal 
+      ? $('loginSenha') 
+      : (this.modoDigitar ? $('loginNomeInput') : $('loginNomeSelect'));
+    if (campoFoco) campoFoco.focus();
+  },
+
+  async entrar(e) {
+    if (e && e.preventDefault) e.preventDefault();
+    const nome = this.obterNomeDigitadoOuSelecionado();
+    const elSenha = $('loginSenha');
+    const senha = elSenha ? elSenha.value : '';
+
+    if (!nome) {
+      Modal.aviso('Informe ou selecione seu usuário para entrar.', { titulo: 'Campo obrigatório' });
+      return;
+    }
+
+    const chkLembrar = $('loginLembrar');
+    const lembrar = chkLembrar && chkLembrar.checked && (typeof Consentimento !== 'undefined' && Consentimento.aceito());
+    
+    const res = await Api.rpc('login', [nome, senha, lembrar]);
+    if (elSenha) elSenha.value = '';
+
+    if (res && res._tratado) return;
+    if (!res || !res.ok) {
+      const bloqueado = res && res.code === 'BLOQUEADO';
+      if (bloqueado) Modal.permissao(res.message, { titulo: 'Acesso bloqueado' });
+      else Modal.erro(res ? res.message : 'Erro ao entrar.', { titulo: 'Não foi possível entrar' });
+      return;
+    }
+
+    const d = res.data;
+    Sessao.token = d.token;
+
+    try { sessionStorage.setItem('sca_token', d.token); } catch (err) {}
+    if (typeof Armazenamento !== 'undefined') {
+      if (d.lembrado) Armazenamento.gravar('sca_rt', d.token, d.lembrarDias);
+      else Armazenamento.apagar('sca_rt');
+    }
+    if (typeof Prefs !== 'undefined') Prefs.set('u', d.nome);
+
+    this.aplicar(d);
+
+    if (d.avisoSenhaPadrao) {
+      Modal.aviso('Você está usando a senha padrão (1234). Troque-a em Gestão de Usuários.', { titulo: 'Senha insegura' });
+    }
+  },
+
+  aplicar(d) {
+    Sessao.nome = d.nome;
+    Sessao.cargo = d.cargo;
+
+    const login = $('telaLogin');
+    if (login) {
+      login.classList.add('hidden');
+      login.classList.remove('flex');
+    }
+
+    const shell = $('appShell');
+    if (shell) shell.classList.remove('hidden');
+
+    if ($('sidebarUsuario')) $('sidebarUsuario').textContent = d.nome;
+    if ($('sidebarCargo')) $('sidebarCargo').textContent = d.cargo;
+    if ($('mobileUsuarioNome')) $('mobileUsuarioNome').textContent = d.nome;
+
+    const menu = $('menu-btn-usuarios');
+    if (menu) {
+      menu.classList.toggle('hidden', !Sessao.ehAdm());
+      menu.classList.toggle('flex', Sessao.ehAdm());
+    }
+
+    let tela = typeof Prefs !== 'undefined' ? Prefs.get('t') : null;
+    if (!tela || !$(`view-${tela}`) || (tela === 'usuarios' && !Sessao.ehAdm())) {
+      tela = 'dashboard';
+    }
+
+    if (window.Presenca) window.Presenca.iniciar();
+    if (window.Notif) window.Notif.iniciar();
+    aplicarEstadoSidebar();
+    navegarPara(tela, tela === 'dashboard' ? d.dashboard : null);
+  },
+
+  limparTokens() {
+    try { sessionStorage.removeItem('sca_token'); } catch (e) {}
+    if (typeof Armazenamento !== 'undefined') Armazenamento.apagar('sca_rt');
+  },
+
+  sair() {
+    const t = Sessao.token;
+    this.encerrarLocal();
+    Api.rpc('logout', [t]);
+  },
+
+  encerrarLocal() {
+    if (window.Presenca) window.Presenca.parar();
+    if (window.Notif) window.Notif.parar();
+    Sessao.token = null;
+    Sessao.nome = '';
+    Sessao.cargo = '';
+    this.limparTokens();
+
+    // Limpa o cache em memória do SCOACI.Store
+    if (window.SCOACI && window.SCOACI.Store) {
+      window.SCOACI.Store._cache.clear();
+    }
+
+    document.querySelectorAll('main tbody, #containerListaPendentes, #containerListaPeticoes, #containerListaPerdidos, #listaPerdidosPainel')
+      .forEach(el => { el.innerHTML = ''; });
+
+    this.montarListaLogin();
+    this.mostrarLogin();
+  }
+};
+
+/* ------------------------------- NAVEGAÇÃO ------------------------------- */
+// (navegarPara está definida uma única vez, no fim deste arquivo)
+
+/* ---------------- CONTROLE DA BARRA LATERAL (RESPONSIVO) ----------------- */
+function alternarSidebar() {
+  const sb = $('sidebarApp');
+  const btnIcon = $('btnSidebarIcon');
+  if (!sb) return;
+
+  const isMobile = window.innerWidth < 768;
+
+  if (isMobile) {
+    const estaAbertoMobile = !sb.classList.contains('-translate-x-full');
+    if (estaAbertoMobile) {
+      fecharSidebarMobile();
+    } else {
+      abrirSidebarMobile();
+    }
+  } else {
+    // Comportamento no Desktop: verifica se possui w-16 ou md:w-16
+    const estaColapsada = sb.classList.contains('w-16') || sb.classList.contains('md:w-16');
+
+    if (estaColapsada) {
+      // EXPANDIR (256px)
+      sb.classList.remove('w-16', 'md:w-16');
+      sb.classList.add('w-64', 'md:w-64');
+      if (btnIcon) btnIcon.classList.remove('rotate-180');
+      document.querySelectorAll('.sidebar-text').forEach(el => el.classList.remove('hidden'));
+      if (typeof Prefs !== 'undefined') Prefs.set('sb_colapsada', false);
+    } else {
+      // RECOLHER (64px)
+      sb.classList.remove('w-64', 'md:w-64');
+      sb.classList.add('w-16', 'md:w-16');
+      if (btnIcon) btnIcon.classList.add('rotate-180');
+      document.querySelectorAll('.sidebar-text').forEach(el => el.classList.add('hidden'));
+      if (typeof Prefs !== 'undefined') Prefs.set('sb_colapsada', true);
+    }
+  }
+}
+
+function abrirSidebarMobile() {
+  const sb = $('sidebarApp');
+  const backdrop = $('sidebarBackdrop');
+  if (sb) {
+    sb.classList.remove('-translate-x-full');
+    document.querySelectorAll('.sidebar-text').forEach(el => el.classList.remove('hidden'));
+  }
+  if (backdrop) backdrop.classList.remove('hidden');
+}
+
+function fecharSidebarMobile() {
+  const sb = $('sidebarApp');
+  const backdrop = $('sidebarBackdrop');
+  if (sb && window.innerWidth < 768) {
+    sb.classList.add('-translate-x-full');
+  }
+  if (backdrop) backdrop.classList.add('hidden');
+}
+
+function aplicarEstadoSidebar() {
+  const sb = $('sidebarApp');
+  const btnIcon = $('btnSidebarIcon');
+  if (!sb) return;
+
+  if (window.innerWidth >= 768) {
+    const colapsada = typeof Prefs !== 'undefined' && Prefs.get('sb_colapsada');
+    if (colapsada) {
+      sb.classList.remove('w-64', 'md:w-64');
+      sb.classList.add('w-16', 'md:w-16');
+      if (btnIcon) btnIcon.classList.add('rotate-180');
+      document.querySelectorAll('.sidebar-text').forEach(el => el.classList.add('hidden'));
+    } else {
+      sb.classList.remove('w-16', 'md:w-16');
+      sb.classList.add('w-64', 'md:w-64');
+      if (btnIcon) btnIcon.classList.remove('rotate-180');
+      document.querySelectorAll('.sidebar-text').forEach(el => el.classList.remove('hidden'));
+    }
+  }
+}
+
+/* ------------------------- VALIDAÇÃO NÚMERO/ANO -------------------------- */
+function parseProcessoEAno(str) {
+  if (!str) return { valido: false, mensagem: 'Informe o número do processo.' };
+  const limpo = String(str).trim();
+  const m = /^(\d+)[-/.\s]?(\d{2,4})$/.exec(limpo);
+  if (!m) {
+    return { valido: false, mensagem: 'Formato inválido. Digite no padrão NÚMERO/ANO (ex: 8214/2022).' };
+  }
+  let numero = m[1];
+  let ano = m[2];
+  if (ano.length === 2) {
+    ano = (parseInt(ano, 10) > 50 ? '19' : '20') + ano;
+  }
+  return { valido: true, numeroProcesso: numero, anoProcesso: ano };
+}
+
+// Dispara a autenticação assim que o DOM estiver pronto
+document.addEventListener('DOMContentLoaded', () => {
+  if (typeof Auth !== 'undefined' && typeof Auth.iniciar === 'function') {
+    Auth.iniciar();
+  }
+});
+
+function navegarPara(tela, preload) {
+  if (tela === 'usuarios' && !Sessao.ehAdm()) {
+    Modal.permissao('Acesso restrito a administradores.');
+    return;
+  }
+
+  fecharSidebarMobile();
+
+  document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+  const targetView = $(`view-${tela}`);
+  if (targetView) targetView.classList.remove('hidden');
+
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.classList.remove('bg-blue-600', 'text-white');
+    btn.classList.add('hover:bg-slate-800', 'text-gray-300');
+  });
+  const ativo = $(`btn-${tela}`) || $(`menu-btn-${tela}`);
+  if (ativo) {
+    ativo.classList.add('bg-blue-600', 'text-white');
+    ativo.classList.remove('hover:bg-slate-800', 'text-gray-300');
+  }
+
+  if (typeof Prefs !== 'undefined' && Prefs.set) Prefs.set('t', tela);
+
+  if (Views[tela] && typeof Views[tela].aoAbrir === 'function') Views[tela].aoAbrir(preload);
+}
+</script>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <!-- Lista de login injetada pelo doGet (JSON já sanitizado no servidor). O typeof evita ReferenceError se o template for avaliado sem a variável. -->
+  <script>const USUARIOS_LOGIN = <?!= (typeof usuariosLogin !== 'undefined' && usuariosLogin) ? usuariosLogin : '[]' ?>;</script>
+
+  <!-- CDNs do Frontend -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <?!= include('Style'); ?>
+</head>
+<body class="font-sans antialiased">
+
+  <!-- OVERLAY DE CARREGAMENTO GLOBAL -->
+  <div id="loadingOverlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center">
+    <div class="bg-white p-5 rounded-2xl shadow-2xl flex flex-col items-center gap-3">
+      <i class="fa-solid fa-circle-notch fa-spin text-3xl text-blue-600"></i>
+      <span class="text-xs font-semibold text-slate-700">Carregando...</span>
+    </div>
+  </div>
+
+  <!-- MODAL PADRONIZADO -->
+  <div id="modalPadrao" onclick="Modal.fora(event)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 space-y-4 text-center sca-pop">
+      <div id="modalIcone"></div>
+      <h3 id="modalTitulo" class="text-lg font-bold text-slate-800"></h3>
+      <p id="modalMensagem" class="text-xs text-slate-600 whitespace-pre-line"></p>
+      <div class="flex gap-2 pt-2">
+        <button id="modalCancelar" onclick="Modal.fechar(false)" class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2.5 rounded-lg text-sm transition hidden">Cancelar</button>
+        <button id="modalOk" onclick="Modal.fechar(true)" class="flex-1 text-white font-semibold py-2.5 rounded-lg text-sm transition">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TELA DE LOGIN -->
+  <div id="telaLogin" class="hidden min-h-screen items-center justify-center bg-slate-900 p-4">
+    <form id="formLogin" onsubmit="Auth.entrar(event)" class="bg-white rounded-xl shadow-2xl w-full max-w-sm p-8 space-y-5 sca-pop">
+      <div class="text-center">
+        <i class="fa-solid fa-boxes-packing text-4xl text-blue-600"></i>
+        <h1 class="mt-3 text-xl font-bold text-gray-800">Sistema Arquivístico</h1>
+        <p class="text-xs text-gray-500">Selecione ou digite seu usuário e informe a senha</p>
+      </div>
+
+      <div>
+        <div class="flex justify-between items-center mb-1">
+          <label for="loginNomeSelect" class="block text-xs font-semibold text-gray-600">Usuário</label>
+          <button type="button" onclick="Auth.alternarModoEntradaNome()" id="btnModoEntrada" class="text-[11px] text-blue-600 hover:underline flex items-center gap-1 font-medium">
+            <i class="fa-solid fa-keyboard"></i> Digitar nome
+          </button>
+        </div>
+        <div id="containerLoginSelect">
+          <select id="loginNomeSelect" class="w-full p-2.5 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="" disabled selected>Carregando usuários...</option>
+          </select>
+        </div>
+        <div id="containerLoginInput" class="hidden">
+          <input type="text" id="loginNomeInput" placeholder="Digite seu nome de usuário..." class="w-full p-2.5 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+      </div>
+
+      <div>
+        <label for="loginSenha" class="block text-xs font-semibold text-gray-600 mb-1">Senha</label>
+        <input type="password" id="loginSenha" required autocomplete="current-password" placeholder="••••••••" class="w-full p-2.5 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <div class="space-y-1">
+        <label class="flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
+          <input type="checkbox" id="loginLembrar" class="rounded text-blue-600 focus:ring-blue-500"> Manter conectado neste computador
+        </label>
+        <p id="loginLembrarAviso" class="hidden text-[11px] text-gray-400">
+          Requer cookies. <button type="button" onclick="Consentimento.reabrir()" class="underline hover:text-gray-600">Preferências de cookies</button>
+        </p>
+      </div>
+
+      <button id="btnLogin" type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm transition shadow-md shadow-blue-200">
+        Entrar no Sistema
+      </button>
+    </form>
+  </div>
+
+  <!-- APLICAÇÃO PRINCIPAL (APP SHELL) -->
+  <div id="appShell" class="hidden">
+    <div id="sidebarBackdrop" onclick="fecharSidebarMobile()" class="fixed inset-0 bg-black/70 z-40 hidden md:hidden backdrop-blur-sm transition-opacity"></div>
+
+    <div class="flex flex-col md:flex-row h-screen overflow-hidden">
+
+      <!-- CABEÇALHO MOBILE -->
+      <header class="md:hidden bg-slate-900 text-white flex items-center justify-between p-4 border-b border-slate-800 shrink-0 z-30">
+        <div class="flex items-center gap-3">
+          <button onclick="alternarSidebar()" class="text-white hover:text-blue-400 focus:outline-none p-1" title="Abrir menu">
+            <i class="fa-solid fa-bars text-xl"></i>
+          </button>
+          <span class="font-bold text-sm tracking-wide">Sistema Arquivístico</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button onclick="Notif.alternar()" title="Notificações" class="relative text-gray-300 hover:text-white p-1 focus:outline-none">
+            <i class="fa-solid fa-bell text-lg"></i><span id="notifBadgeMobile" class="sca-bell-badge hidden">0</span>
+          </button>
+          <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+          <span class="text-xs text-gray-300 font-mono" id="mobileUsuarioNome">--</span>
+        </div>
+      </header>
+
+      <!-- BARRA LATERAL (SIDEBAR) -->
+      <aside id="sidebarApp" class="fixed inset-0 z-50 w-full h-full bg-slate-900 text-white flex flex-col justify-between transition-transform duration-300 -translate-x-full md:translate-x-0 md:relative md:w-64 md:h-auto md:min-h-screen border-r border-slate-800 shrink-0 select-none">
+        <button onclick="alternarSidebar()" title="Expandir/Minimizar Menu" class="hidden md:flex absolute -right-3 top-5 bg-blue-600 hover:bg-blue-700 text-white w-6 h-6 rounded-full items-center justify-center text-xs shadow-md z-50 focus:outline-none transition-transform">
+          <i id="btnSidebarIcon" class="fa-solid fa-chevron-left transition-transform duration-300"></i>
+        </button>
+
+        <div>
+          <div class="p-4 flex items-center justify-between border-b border-slate-800 h-16">
+            <div class="flex items-center gap-3 overflow-hidden">
+              <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white shrink-0 shadow-sm" title="Sistema Arquivístico">
+                <i class="fa-solid fa-boxes-packing text-base"></i>
+              </div>
+              <span class="sidebar-text font-bold text-sm tracking-wide truncate">Sistema Arquivístico</span>
+            </div>
+            <button onclick="fecharSidebarMobile()" class="md:hidden text-gray-400 hover:text-white p-2 text-xl focus:outline-none" title="Fechar Menu">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+
+          <nav class="p-4 md:p-3 space-y-2 md:space-y-1">
+            <button id="btn-dashboard" onclick="navegarPara('dashboard')" title="Dashboard / Telemetria" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+              <i class="fa-solid fa-chart-pie text-base shrink-0 w-5 text-center"></i>
+              <span class="sidebar-text truncate">Dashboard / Telemetria</span>
+            </button>
+
+            <button id="btn-rearquivo" onclick="navegarPara('rearquivo')" title="Rearquivo" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+              <i class="fa-solid fa-folder-plus text-base shrink-0 w-5 text-center"></i>
+              <span class="sidebar-text truncate">Rearquivo</span>
+            </button>
+
+            <button id="btn-desarquivo" onclick="navegarPara('desarquivo')" title="Desarquivo" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+              <i class="fa-solid fa-folder-minus text-base shrink-0 w-5 text-center"></i>
+              <span class="sidebar-text truncate">Desarquivo</span>
+            </button>
+
+            <button id="btn-perdidos" onclick="navegarPara('perdidos')" title="Processos Perdidos" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+              <i class="fa-solid fa-magnifying-glass-location text-base shrink-0 w-5 text-center"></i>
+              <span class="sidebar-text truncate">Processos Perdidos</span>
+            </button>
+
+            <button id="menu-btn-usuarios" onclick="navegarPara('usuarios')" title="Gestão de Usuários" class="nav-btn hidden w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+              <i class="fa-solid fa-users text-base shrink-0 w-5 text-center"></i>
+              <span class="sidebar-text truncate">Gestão de Usuários</span>
+            </button>
+
+            <button id="btn-os" onclick="navegarPara('os')" title="Ordens de Serviço" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+              <i class="fa-solid fa-clipboard-check text-base shrink-0 w-5 text-center"></i>
+              <span class="sidebar-text truncate">Ordens de Serviço</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="p-4 md:p-3 border-t border-slate-800 space-y-3 md:space-y-2">
+          <div class="flex items-center gap-3 px-2 py-1.5 overflow-hidden" title="Usuário Autenticado">
+            <div class="w-9 h-9 md:w-8 md:h-8 rounded-full bg-slate-700 flex items-center justify-center text-white shrink-0 font-bold text-xs" id="sidebarAvatar">
+              <i class="fa-solid fa-user"></i>
+            </div>
+            <div class="sidebar-text min-w-0">
+              <p id="sidebarUsuario" class="text-xs font-semibold text-white truncate">--</p>
+              <p id="sidebarCargo" class="text-[10px] text-purple-300 truncate">--</p>
+            </div>
+          </div>
+
+          <button id="btn-notificacoes" onclick="Notif.alternar()" title="Notificações" class="w-full flex items-center gap-3 px-3.5 py-2.5 md:py-2 rounded-lg text-xs font-medium text-gray-300 hover:bg-slate-800 transition-all">
+            <span class="relative shrink-0 w-5 text-center"><i class="fa-solid fa-bell text-sm"></i><span id="notifBadgeSidebar" class="sca-bell-badge hidden">0</span></span>
+            <span class="sidebar-text truncate">Notificações</span>
+          </button>
+
+          <button onclick="Auth.sair()" title="Encerrar Sessão" class="w-full flex items-center gap-3 px-3.5 py-2.5 md:py-2 rounded-lg text-xs font-medium text-red-400 hover:bg-red-950/50 hover:text-red-300 transition-all">
+            <i class="fa-solid fa-right-from-bracket text-sm shrink-0 w-5 text-center"></i>
+            <span class="sidebar-text truncate">Sair</span>
+          </button>
+
+          <div class="text-[11px] text-gray-500 text-center sidebar-text pt-1 border-t border-slate-800/50">
+            v2.2 • <button onclick="Consentimento.reabrir()" class="underline hover:text-gray-300">Cookies</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- ÁREA PRINCIPAL DAS VIEWS -->
+      <main class="flex-1 overflow-y-auto p-4 md:p-6">
+        <!-- Cada View já traz o seu próprio <section id="view-..."> (escondido por padrão): sem aninhamento nem ids duplicados -->
+        <?!= include('ViewDashboard'); ?>
+        <?!= include('ViewRearquivo'); ?>
+        <?!= include('ViewDesarquivo'); ?>
+        <?!= include('ViewPerdidos'); ?>
+        <?!= include('ViewUsuarios'); ?>
+        <?!= include('ViewOS'); ?>
+      </main>
+
+    </div>
+  </div>
+
+  <?!= include('ViewNotificacoes'); ?>
+
+  <!-- SCRIPTS DA APLICAÇÃO -->
+  <?!= include('ScriptStorage'); ?>
+  <?!= include('ScriptCore'); ?>
+  <?!= include('ScriptPresence'); ?>
+  <?!= include('ScriptDashboard'); ?>
+  <?!= include('ScriptRearquivo'); ?>
+  <?!= include('ScriptDesarquivo'); ?>
+  <?!= include('ScriptPerdidos'); ?>
+  <?!= include('ScriptUsuarios'); ?>
+  <?!= include('ScriptOS'); ?>
+  <?!= include('ScriptNotificacoes'); ?>
+
+</body>
+</html>

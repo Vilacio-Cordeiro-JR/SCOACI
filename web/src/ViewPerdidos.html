@@ -1,0 +1,90 @@
+<section id="view-perdidos" class="hidden space-y-6">
+  <div class="flex flex-wrap justify-between items-center gap-3">
+    <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-magnifying-glass-location text-red-600"></i> Processos Perdidos</h1>
+    <div class="flex items-center gap-2">
+    <button id="btnAtualizarPerdidos" onclick="atualizarPerdidos()" title="Recarrega a lista e os cards abertos com os dados mais recentes do servidor" class="bg-gray-200 hover:bg-gray-300 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-1">
+      <i class="fa-solid fa-rotate"></i> ATUALIZAR
+    </button>
+    <button onclick="abrirNovoPerdido()" class="bg-red-600 hover:bg-red-700 text-white font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-1">
+      <i class="fa-solid fa-plus"></i> ADICIONAR
+    </button>
+    <select id="filtroPerdidos" onchange="renderizarPerdidos()" class="p-2 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-red-500">
+      <option value="Em Pesquisa">Em pesquisa</option>
+      <option value="Encontrado">Encontrados</option>
+      <option value="Esgotado">Esgotados</option>
+      <option value="">Todos</option>
+    </select>
+    </div>
+  </div>
+
+  <div id="listaPerdidosPainel" class="space-y-3"></div>
+
+  <!-- MODAL: VERIFICAR CAIXA -->
+  <div id="modalVerificar" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-sm p-6 space-y-4 text-center">
+      <i class="fa-solid fa-box-open text-3xl text-blue-600"></i>
+      <p class="text-sm text-gray-600">Processo <b id="verProcesso" class="font-mono"></b></p>
+      <p class="text-lg font-bold text-gray-800">Caixa <span id="verCaixa"></span></p>
+      <p class="text-xs text-gray-500">O processo foi encontrado nesta caixa?</p>
+      <div class="flex gap-2">
+        <button type="button" onclick="enviarVerificacao(false)" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Não encontrado</button>
+        <button type="button" onclick="enviarVerificacao(true)" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-lg text-xs transition">Encontrado</button>
+      </div>
+      <button type="button" onclick="fecharVerificacao()" class="text-xs text-gray-400 hover:text-gray-600">Fechar sem registrar</button>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR PROCESSO PERDIDO -->
+  <div id="modalEditarPerdido" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-sm p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="text-base font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-pen text-blue-600"></i> Editar Processo Perdido</h3>
+        <button onclick="fecharEdicao()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Processo (NÚMERO/ANO)</label>
+        <input type="text" id="editPerdidoProcesso" placeholder="ex: 1234/98" class="w-full p-2 border rounded-lg text-sm font-mono outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Caixa de origem</label>
+        <input type="number" id="editPerdidoCaixa" min="0" max="12500" class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Raio X (± caixas vizinhas)</label>
+        <input type="number" id="editPerdidoRaio" min="1" max="50" class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+      <p class="text-[11px] text-gray-400">Alterar processo, caixa ou raio recalcula os POPs 1 a 4. As caixas já verificadas continuam no histórico e as personalizadas do POP 4 são mantidas.</p>
+      <div class="flex gap-2 pt-3 border-t">
+        <button type="button" onclick="fecharEdicao()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Cancelar</button>
+        <button type="button" onclick="salvarEdicao()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-xs transition">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADICIONAR PROCESSO PERDIDO (manual) -->
+  <div id="modalNovoPerdido" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-sm p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="text-base font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-triangle-exclamation text-red-600"></i> Adicionar Processo Perdido</h3>
+        <button onclick="fecharNovoPerdido()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Processo (NÚMERO/ANO)</label>
+        <input type="text" id="novoPerdidoProcesso" placeholder="ex: 1234/98" class="w-full p-2 border rounded-lg text-sm font-mono outline-none focus:ring-2 focus:ring-red-500">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Caixa de origem</label>
+        <input type="number" id="novoPerdidoCaixa" min="0" max="12500" placeholder="opcional se o processo estiver no índice" class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-red-500">
+        <p class="text-[11px] text-gray-400 mt-1">Em branco: usa a caixa do índice do acervo. Preenchida: vale a que você digitar. <b>0</b> = caixa sequencial (o POP 1 mostra 2× o raio de caixas à frente; POP 2 e POP 3 ficam desativados).</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Raio X (± caixas vizinhas)</label>
+        <input type="number" id="novoPerdidoRaio" min="1" max="50" value="5" class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-red-500">
+      </div>
+      <div class="flex gap-2 pt-3 border-t">
+        <button type="button" onclick="fecharNovoPerdido()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Cancelar</button>
+        <button type="button" onclick="salvarNovoPerdido()" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded-lg text-xs transition">Registrar</button>
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,40 @@
+# Ambiente LOCAL completo (mesmo PostgreSQL 16 do Cloud SQL).
+#   docker compose up --build      -> http://localhost:8080
+# A migração roda automaticamente antes do servidor (serviço "migrar").
+services:
+  banco:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: scoaci
+      POSTGRES_PASSWORD: scoaci
+      POSTGRES_DB: scoaci
+      TZ: UTC
+    ports: ["5432:5432"]
+    volumes: ["dados-pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U scoaci"]
+      interval: 3s
+      retries: 20
+
+  migrar:
+    build: .
+    command: ["migrar", "up"]
+    environment: &ambiente
+      AMBIENTE: desenvolvimento
+      DATABASE_URL: postgres://scoaci:scoaci@banco:5432/scoaci?sslmode=disable&search_path=scoaci,public
+      LOG_LEVEL: debug
+      SEGREDO_APP: segredo-local-de-desenvolvimento-0123456789
+      CRON_SEGREDO: segredo-local-do-agendador-123456
+      WEBHOOK_SEGREDO: segredo-local-do-webhook
+    depends_on:
+      banco: { condition: service_healthy }
+
+  api:
+    build: .
+    environment: *ambiente
+    ports: ["8080:8080"]
+    depends_on:
+      migrar: { condition: service_completed_successfully }
+
+volumes:
+  dados-pg:

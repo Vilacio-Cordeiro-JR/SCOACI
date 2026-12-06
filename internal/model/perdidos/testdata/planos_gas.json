@@ -1,0 +1,1119 @@
+[
+ {
+  "origem": 1234,
+  "raio": 5,
+  "numero": "98765",
+  "plano": {
+   "1": [
+    [
+     1233,
+     "-1"
+    ],
+    [
+     1235,
+     "+1"
+    ],
+    [
+     1232,
+     "-2"
+    ],
+    [
+     1236,
+     "+2"
+    ],
+    [
+     1231,
+     "-3"
+    ],
+    [
+     1237,
+     "+3"
+    ],
+    [
+     1230,
+     "-4"
+    ],
+    [
+     1238,
+     "+4"
+    ],
+    [
+     1229,
+     "-5"
+    ],
+    [
+     1239,
+     "+5"
+    ]
+   ],
+   "2": [
+    [
+     1243,
+     "permutação dos dígitos"
+    ],
+    [
+     1324,
+     "permutação dos dígitos"
+    ],
+    [
+     1342,
+     "permutação dos dígitos"
+    ],
+    [
+     1423,
+     "permutação dos dígitos"
+    ],
+    [
+     1432,
+     "permutação dos dígitos"
+    ],
+    [
+     2134,
+     "permutação dos dígitos"
+    ],
+    [
+     2143,
+     "permutação dos dígitos"
+    ],
+    [
+     2314,
+     "permutação dos dígitos"
+    ],
+    [
+     2341,
+     "permutação dos dígitos"
+    ],
+    [
+     2413,
+     "permutação dos dígitos"
+    ],
+    [
+     2431,
+     "permutação dos dígitos"
+    ],
+    [
+     3124,
+     "permutação dos dígitos"
+    ],
+    [
+     3142,
+     "permutação dos dígitos"
+    ],
+    [
+     3214,
+     "permutação dos dígitos"
+    ],
+    [
+     3241,
+     "permutação dos dígitos"
+    ],
+    [
+     3412,
+     "permutação dos dígitos"
+    ],
+    [
+     3421,
+     "permutação dos dígitos"
+    ],
+    [
+     4123,
+     "permutação dos dígitos"
+    ],
+    [
+     4132,
+     "permutação dos dígitos"
+    ],
+    [
+     4213,
+     "permutação dos dígitos"
+    ],
+    [
+     4231,
+     "permutação dos dígitos"
+    ],
+    [
+     4312,
+     "permutação dos dígitos"
+    ],
+    [
+     4321,
+     "permutação dos dígitos"
+    ]
+   ],
+   "3": [
+    [
+     234,
+     "dígito 1º −1"
+    ],
+    [
+     2234,
+     "dígito 1º +1"
+    ],
+    [
+     1134,
+     "dígito 2º −1"
+    ],
+    [
+     1334,
+     "dígito 2º +1"
+    ],
+    [
+     1224,
+     "dígito 3º −1"
+    ],
+    [
+     1244,
+     "dígito 3º +1"
+    ]
+   ],
+   "4": [
+    [
+     8765,
+     "final do nº do processo (4 díg.)"
+    ],
+    [
+     765,
+     "final do nº do processo (3 díg.)"
+    ],
+    [
+     65,
+     "final do nº do processo (2 díg.)"
+    ],
+    [
+     9876,
+     "início do nº do processo (4 díg.)"
+    ],
+    [
+     987,
+     "início do nº do processo (3 díg.)"
+    ],
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ]
+   ]
+  }
+ },
+ {
+  "origem": 0,
+  "raio": 5,
+  "numero": "4321",
+  "plano": {
+   "1": [
+    [
+     1,
+     "sequencial +1"
+    ],
+    [
+     2,
+     "sequencial +2"
+    ],
+    [
+     3,
+     "sequencial +3"
+    ],
+    [
+     4,
+     "sequencial +4"
+    ],
+    [
+     5,
+     "sequencial +5"
+    ],
+    [
+     6,
+     "sequencial +6"
+    ],
+    [
+     7,
+     "sequencial +7"
+    ],
+    [
+     8,
+     "sequencial +8"
+    ],
+    [
+     9,
+     "sequencial +9"
+    ],
+    [
+     10,
+     "sequencial +10"
+    ]
+   ],
+   "2": [],
+   "3": [],
+   "4": [
+    [
+     4321,
+     "nº do processo"
+    ],
+    [
+     321,
+     "final do nº do processo (3 díg.)"
+    ],
+    [
+     21,
+     "final do nº do processo (2 díg.)"
+    ],
+    [
+     432,
+     "início do nº do processo (3 díg.)"
+    ],
+    [
+     43,
+     "início do nº do processo (2 díg.)"
+    ],
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ],
+    [
+     1234,
+     "dup",
+     "manual"
+    ]
+   ]
+  }
+ },
+ {
+  "origem": 0,
+  "raio": 3,
+  "numero": "7",
+  "plano": {
+   "1": [
+    [
+     1,
+     "sequencial +1"
+    ],
+    [
+     2,
+     "sequencial +2"
+    ],
+    [
+     3,
+     "sequencial +3"
+    ],
+    [
+     4,
+     "sequencial +4"
+    ],
+    [
+     5,
+     "sequencial +5"
+    ],
+    [
+     6,
+     "sequencial +6"
+    ]
+   ],
+   "2": [],
+   "3": [],
+   "4": [
+    [
+     7,
+     "nº do processo"
+    ],
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ],
+    [
+     1234,
+     "dup",
+     "manual"
+    ]
+   ]
+  }
+ },
+ {
+  "origem": 12500,
+  "raio": 4,
+  "numero": "1250077",
+  "plano": {
+   "1": [
+    [
+     12499,
+     "-1"
+    ],
+    [
+     12498,
+     "-2"
+    ],
+    [
+     12497,
+     "-3"
+    ],
+    [
+     12496,
+     "-4"
+    ]
+   ],
+   "2": [
+    [
+     125,
+     "permutação dos dígitos"
+    ],
+    [
+     152,
+     "permutação dos dígitos"
+    ],
+    [
+     215,
+     "permutação dos dígitos"
+    ],
+    [
+     251,
+     "permutação dos dígitos"
+    ],
+    [
+     512,
+     "permutação dos dígitos"
+    ],
+    [
+     521,
+     "permutação dos dígitos"
+    ],
+    [
+     1025,
+     "permutação dos dígitos"
+    ],
+    [
+     1052,
+     "permutação dos dígitos"
+    ],
+    [
+     1205,
+     "permutação dos dígitos"
+    ],
+    [
+     1250,
+     "permutação dos dígitos"
+    ],
+    [
+     1502,
+     "permutação dos dígitos"
+    ],
+    [
+     1520,
+     "permutação dos dígitos"
+    ],
+    [
+     2015,
+     "permutação dos dígitos"
+    ],
+    [
+     2051,
+     "permutação dos dígitos"
+    ],
+    [
+     2105,
+     "permutação dos dígitos"
+    ],
+    [
+     2150,
+     "permutação dos dígitos"
+    ],
+    [
+     2501,
+     "permutação dos dígitos"
+    ],
+    [
+     2510,
+     "permutação dos dígitos"
+    ],
+    [
+     5012,
+     "permutação dos dígitos"
+    ],
+    [
+     5021,
+     "permutação dos dígitos"
+    ],
+    [
+     5102,
+     "permutação dos dígitos"
+    ],
+    [
+     5120,
+     "permutação dos dígitos"
+    ],
+    [
+     5201,
+     "permutação dos dígitos"
+    ],
+    [
+     5210,
+     "permutação dos dígitos"
+    ],
+    [
+     10025,
+     "permutação dos dígitos"
+    ],
+    [
+     10052,
+     "permutação dos dígitos"
+    ],
+    [
+     10205,
+     "permutação dos dígitos"
+    ],
+    [
+     10250,
+     "permutação dos dígitos"
+    ],
+    [
+     10502,
+     "permutação dos dígitos"
+    ],
+    [
+     10520,
+     "permutação dos dígitos"
+    ],
+    [
+     12005,
+     "permutação dos dígitos"
+    ],
+    [
+     12050,
+     "permutação dos dígitos"
+    ]
+   ],
+   "3": [
+    [
+     2500,
+     "dígito 1º −1"
+    ],
+    [
+     11500,
+     "dígito 2º −1"
+    ],
+    [
+     12400,
+     "dígito 3º −1"
+    ]
+   ],
+   "4": [
+    [
+     77,
+     "final do nº do processo (4 díg.)"
+    ],
+    [
+     12,
+     "início do nº do processo (2 díg.)"
+    ],
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ],
+    [
+     1234,
+     "dup",
+     "manual"
+    ]
+   ]
+  }
+ },
+ {
+  "origem": 1,
+  "raio": 5,
+  "numero": "1",
+  "plano": {
+   "1": [
+    [
+     2,
+     "+1"
+    ],
+    [
+     3,
+     "+2"
+    ],
+    [
+     4,
+     "+3"
+    ],
+    [
+     5,
+     "+4"
+    ],
+    [
+     6,
+     "+5"
+    ]
+   ],
+   "2": [],
+   "3": [],
+   "4": [
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ],
+    [
+     1234,
+     "dup",
+     "manual"
+    ]
+   ]
+  }
+ },
+ {
+  "origem": 505,
+  "raio": 2,
+  "numero": "5050",
+  "plano": {
+   "1": [
+    [
+     504,
+     "-1"
+    ],
+    [
+     506,
+     "+1"
+    ],
+    [
+     503,
+     "-2"
+    ],
+    [
+     507,
+     "+2"
+    ]
+   ],
+   "2": [
+    [
+     55,
+     "permutação dos dígitos"
+    ],
+    [
+     550,
+     "permutação dos dígitos"
+    ]
+   ],
+   "3": [
+    [
+     405,
+     "dígito 1º −1"
+    ],
+    [
+     605,
+     "dígito 1º +1"
+    ],
+    [
+     515,
+     "dígito 2º +1"
+    ]
+   ],
+   "4": [
+    [
+     5050,
+     "nº do processo"
+    ],
+    [
+     50,
+     "final do nº do processo (3 díg.)"
+    ],
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ],
+    [
+     1234,
+     "dup",
+     "manual"
+    ]
+   ]
+  }
+ },
+ {
+  "origem": 9999,
+  "raio": 10,
+  "numero": "123456789",
+  "plano": {
+   "1": [
+    [
+     9998,
+     "-1"
+    ],
+    [
+     10000,
+     "+1"
+    ],
+    [
+     9997,
+     "-2"
+    ],
+    [
+     10001,
+     "+2"
+    ],
+    [
+     9996,
+     "-3"
+    ],
+    [
+     10002,
+     "+3"
+    ],
+    [
+     9995,
+     "-4"
+    ],
+    [
+     10003,
+     "+4"
+    ],
+    [
+     9994,
+     "-5"
+    ],
+    [
+     10004,
+     "+5"
+    ],
+    [
+     9993,
+     "-6"
+    ],
+    [
+     10005,
+     "+6"
+    ],
+    [
+     9992,
+     "-7"
+    ],
+    [
+     10006,
+     "+7"
+    ],
+    [
+     9991,
+     "-8"
+    ],
+    [
+     10007,
+     "+8"
+    ],
+    [
+     9990,
+     "-9"
+    ],
+    [
+     10008,
+     "+9"
+    ],
+    [
+     9989,
+     "-10"
+    ],
+    [
+     10009,
+     "+10"
+    ]
+   ],
+   "2": [],
+   "3": [
+    [
+     8999,
+     "dígito 1º −1"
+    ],
+    [
+     9899,
+     "dígito 2º −1"
+    ]
+   ],
+   "4": [
+    [
+     6789,
+     "final do nº do processo (4 díg.)"
+    ],
+    [
+     789,
+     "final do nº do processo (3 díg.)"
+    ],
+    [
+     89,
+     "final do nº do processo (2 díg.)"
+    ],
+    [
+     1234,
+     "início do nº do processo (4 díg.)"
+    ],
+    [
+     123,
+     "início do nº do processo (3 díg.)"
+    ],
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ]
+   ]
+  }
+ },
+ {
+  "origem": 100,
+  "raio": 5,
+  "numero": "00100",
+  "plano": {
+   "1": [
+    [
+     99,
+     "-1"
+    ],
+    [
+     101,
+     "+1"
+    ],
+    [
+     98,
+     "-2"
+    ],
+    [
+     102,
+     "+2"
+    ],
+    [
+     97,
+     "-3"
+    ],
+    [
+     103,
+     "+3"
+    ],
+    [
+     96,
+     "-4"
+    ],
+    [
+     104,
+     "+4"
+    ],
+    [
+     95,
+     "-5"
+    ],
+    [
+     105,
+     "+5"
+    ]
+   ],
+   "2": [
+    [
+     1,
+     "permutação dos dígitos"
+    ],
+    [
+     10,
+     "permutação dos dígitos"
+    ]
+   ],
+   "3": [
+    [
+     200,
+     "dígito 1º +1"
+    ],
+    [
+     110,
+     "dígito 2º +1"
+    ]
+   ],
+   "4": [
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ],
+    [
+     1234,
+     "dup",
+     "manual"
+    ]
+   ]
+  }
+ },
+ {
+  "origem": 4521,
+  "raio": 5,
+  "numero": "2024",
+  "plano": {
+   "1": [
+    [
+     4520,
+     "-1"
+    ],
+    [
+     4522,
+     "+1"
+    ],
+    [
+     4519,
+     "-2"
+    ],
+    [
+     4523,
+     "+2"
+    ],
+    [
+     4518,
+     "-3"
+    ],
+    [
+     4524,
+     "+3"
+    ],
+    [
+     4517,
+     "-4"
+    ],
+    [
+     4525,
+     "+4"
+    ],
+    [
+     4516,
+     "-5"
+    ],
+    [
+     4526,
+     "+5"
+    ]
+   ],
+   "2": [
+    [
+     1245,
+     "permutação dos dígitos"
+    ],
+    [
+     1254,
+     "permutação dos dígitos"
+    ],
+    [
+     1425,
+     "permutação dos dígitos"
+    ],
+    [
+     1452,
+     "permutação dos dígitos"
+    ],
+    [
+     1524,
+     "permutação dos dígitos"
+    ],
+    [
+     1542,
+     "permutação dos dígitos"
+    ],
+    [
+     2145,
+     "permutação dos dígitos"
+    ],
+    [
+     2154,
+     "permutação dos dígitos"
+    ],
+    [
+     2415,
+     "permutação dos dígitos"
+    ],
+    [
+     2451,
+     "permutação dos dígitos"
+    ],
+    [
+     2514,
+     "permutação dos dígitos"
+    ],
+    [
+     2541,
+     "permutação dos dígitos"
+    ],
+    [
+     4125,
+     "permutação dos dígitos"
+    ],
+    [
+     4152,
+     "permutação dos dígitos"
+    ],
+    [
+     4215,
+     "permutação dos dígitos"
+    ],
+    [
+     4251,
+     "permutação dos dígitos"
+    ],
+    [
+     4512,
+     "permutação dos dígitos"
+    ],
+    [
+     5124,
+     "permutação dos dígitos"
+    ],
+    [
+     5142,
+     "permutação dos dígitos"
+    ],
+    [
+     5214,
+     "permutação dos dígitos"
+    ],
+    [
+     5241,
+     "permutação dos dígitos"
+    ],
+    [
+     5412,
+     "permutação dos dígitos"
+    ],
+    [
+     5421,
+     "permutação dos dígitos"
+    ]
+   ],
+   "3": [
+    [
+     3521,
+     "dígito 1º −1"
+    ],
+    [
+     5521,
+     "dígito 1º +1"
+    ],
+    [
+     4421,
+     "dígito 2º −1"
+    ],
+    [
+     4621,
+     "dígito 2º +1"
+    ],
+    [
+     4511,
+     "dígito 3º −1"
+    ],
+    [
+     4531,
+     "dígito 3º +1"
+    ]
+   ],
+   "4": [
+    [
+     2024,
+     "nº do processo"
+    ],
+    [
+     24,
+     "final do nº do processo (3 díg.)"
+    ],
+    [
+     202,
+     "início do nº do processo (3 díg.)"
+    ],
+    [
+     20,
+     "início do nº do processo (2 díg.)"
+    ],
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ],
+    [
+     1234,
+     "dup",
+     "manual"
+    ]
+   ]
+  }
+ },
+ {
+  "origem": 3003,
+  "raio": 1,
+  "numero": "3003",
+  "plano": {
+   "1": [
+    [
+     3002,
+     "-1"
+    ],
+    [
+     3004,
+     "+1"
+    ]
+   ],
+   "2": [
+    [
+     33,
+     "permutação dos dígitos"
+    ],
+    [
+     303,
+     "permutação dos dígitos"
+    ],
+    [
+     330,
+     "permutação dos dígitos"
+    ],
+    [
+     3030,
+     "permutação dos dígitos"
+    ],
+    [
+     3300,
+     "permutação dos dígitos"
+    ]
+   ],
+   "3": [
+    [
+     2003,
+     "dígito 1º −1"
+    ],
+    [
+     4003,
+     "dígito 1º +1"
+    ],
+    [
+     3103,
+     "dígito 2º +1"
+    ],
+    [
+     3013,
+     "dígito 3º +1"
+    ]
+   ],
+   "4": [
+    [
+     3,
+     "final do nº do processo (3 díg.)"
+    ],
+    [
+     300,
+     "início do nº do processo (3 díg.)"
+    ],
+    [
+     30,
+     "início do nº do processo (2 díg.)"
+    ],
+    [
+     777,
+     "personalizada (Ana)",
+     "manual"
+    ],
+    [
+     1234,
+     "dup",
+     "manual"
+    ]
+   ]
+  }
+ }
+]

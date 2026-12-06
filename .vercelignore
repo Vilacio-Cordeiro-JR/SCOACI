@@ -1,0 +1,11 @@
+# Só o necessário para compilar: o resto não sobe para a Vercel.
+.git
+.env
+.env.*
+!.env.example
+infra/
+testes/visual/
+*.zip
+node_modules/
+server
+buildweb

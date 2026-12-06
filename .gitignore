@@ -1,0 +1,9 @@
+web/dist/
+.env
+*.tfstate
+*.tfstate.*
+.terraform/
+infra/terraform/terraform.tfvars
+/scoaci
+internal/view/paginas/gerado/app.html
+testes/visual/saida/

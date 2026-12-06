@@ -1,0 +1,79 @@
+<script>
+/* =========================================================================
+   COOKIES, CONSENTIMENTO E PREFERÊNCIAS
+   - Armazenamento: cookie (SameSite=None; Secure, necessário dentro do iframe do Apps Script)
+     com espelho em localStorage. Tudo em try/catch: se o navegador bloquear, o sistema
+     simplesmente funciona sem persistência.
+   - Sem consentimento: nada além do registro da própria escolha é gravado, e o token da
+     sessão fica só na aba (sessionStorage).
+   ========================================================================= */
+const Armazenamento = (() => {
+  const SUFIXO = '; path=/; SameSite=None; Secure';
+  let _ok = null;
+  const lerCookie = n => {
+    const p = document.cookie.split('; ').find(c => c.startsWith(n + '='));
+    return p ? decodeURIComponent(p.slice(n.length + 1)) : null;
+  };
+  return {
+    ler(n) {
+      try { const c = lerCookie(n); if (c !== null) return c; } catch (e) {}
+      try { return localStorage.getItem(n); } catch (e) { return null; }
+    },
+    gravar(n, v, dias = 365) {
+      try { document.cookie = `${n}=${encodeURIComponent(v)}; max-age=${Math.round(dias * 86400)}${SUFIXO}`; } catch (e) {}
+      try { localStorage.setItem(n, v); } catch (e) {}
+    },
+    apagar(n) {
+      try { document.cookie = `${n}=; max-age=0${SUFIXO}`; } catch (e) {}
+      try { localStorage.removeItem(n); } catch (e) {}
+    },
+    funciona() {   // o navegador deixa gravar e reler? (testado uma vez)
+      if (_ok === null) { this.gravar('sca_probe', '1', 1); _ok = this.ler('sca_probe') === '1'; this.apagar('sca_probe'); }
+      return _ok;
+    }
+  };
+})();
+
+const Consentimento = {
+  CHAVE: 'sca_consent',
+  TEXTO: 'Este sistema usa cookies para:\n'
+       + '• manter você conectado, quando marcar "Manter conectado";\n'
+       + '• lembrar suas preferências (último usuário e última tela).\n\n'
+       + 'Sem eles tudo funciona, mas será preciso entrar a cada visita. '
+       + 'Você pode mudar essa escolha a qualquer momento em "Cookies".',
+
+  estado() { return Armazenamento.ler(this.CHAVE); },            // 'sim' | 'nao' | null
+  aceito() { return Armazenamento.funciona() && this.estado() === 'sim'; },
+
+  async iniciar() {
+    if (Armazenamento.funciona() && this.estado() === null) await this.perguntar();
+  },
+
+  async perguntar() {
+    if (!Armazenamento.funciona()) {
+      Modal.aviso('Seu navegador está bloqueando cookies para este site. O sistema funciona normalmente, mas não será possível manter você conectado.', { titulo: 'Cookies indisponíveis' });
+      return;
+    }
+    const sim = await Modal.confirmar(this.TEXTO, {
+      titulo: 'Cookies e preferências', icone: 'fa-cookie-bite',
+      textoOk: 'Aceitar', textoCancelar: 'Recusar', bloqueante: true
+    });
+    Armazenamento.gravar(this.CHAVE, sim ? 'sim' : 'nao', 365);   // registro da escolha
+    if (!sim) { Armazenamento.apagar('sca_rt'); Armazenamento.apagar('sca_prefs'); }
+    Auth.atualizarOpcaoLembrar();
+  },
+
+  reabrir() { return this.perguntar(); }
+};
+
+// Presets do usuário (só gravam com consentimento): u = último usuário, t = última tela
+const Prefs = {
+  _ler() { try { return JSON.parse(Armazenamento.ler('sca_prefs') || '{}'); } catch (e) { return {}; } },
+  get(k) { return Consentimento.aceito() ? this._ler()[k] : undefined; },
+  set(k, v) {
+    if (!Consentimento.aceito()) return;
+    const p = this._ler(); p[k] = v;
+    Armazenamento.gravar('sca_prefs', JSON.stringify(p), 365);
+  }
+};
+</script>

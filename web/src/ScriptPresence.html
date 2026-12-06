@@ -1,0 +1,47 @@
+<script>
+/**
+ * Presença (online/offline). Só funciona com sessão ativa e usa a rota autenticada 'presenca.atualizar'.
+ * É um sinal de fundo: roda em modo silencioso (sem overlay de carregamento) e nunca exibe erro ao usuário.
+ */
+window.Presenca = (function () {
+  const INATIVIDADE_MS = 5 * 60 * 1000;
+  const HEARTBEAT_MS = 2 * 60 * 1000;
+  const EVENTOS = ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'];
+  let ativo = false, status = 'online', tInativo = null, tBeat = null;
+
+  async function enviar(novo) {
+    if (!ativo || !Sessao.token) return;
+    status = novo;
+    await Api.rpc('api', [Sessao.token, 'presenca.atualizar', { status: novo }], true);
+  }
+
+  function reiniciarInatividade() {
+    if (!ativo) return;
+    clearTimeout(tInativo);
+    if (status === 'offline') enviar('online');
+    tInativo = setTimeout(() => enviar('offline'), INATIVIDADE_MS);
+  }
+
+  const aoInteragir = window.SCOACI.Utils.throttle(reiniciarInatividade, 1000);
+  const aoMudarVisibilidade = () => { if (document.hidden) enviar('offline'); else reiniciarInatividade(); };
+
+  return {
+    iniciar() {
+      if (ativo) return;
+      ativo = true; status = 'online';
+      EVENTOS.forEach(e => window.addEventListener(e, aoInteragir, { passive: true }));
+      document.addEventListener('visibilitychange', aoMudarVisibilidade);
+      enviar('online');
+      reiniciarInatividade();
+      tBeat = setInterval(() => { if (status === 'online') enviar('online'); }, HEARTBEAT_MS);
+    },
+    parar() {
+      if (!ativo) return;
+      ativo = false;
+      clearTimeout(tInativo); clearInterval(tBeat);
+      EVENTOS.forEach(e => window.removeEventListener(e, aoInteragir));
+      document.removeEventListener('visibilitychange', aoMudarVisibilidade);
+    }
+  };
+})();
+</script>

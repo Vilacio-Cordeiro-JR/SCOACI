@@ -1,0 +1,143 @@
+<script>
+/* USUÁRIOS (somente ADM; o servidor também bloqueia qualquer outro perfil) */
+/* Cargos: lista compartilhada (usuários e destino das OS). Cargos do sistema: Operador, Supervisor, ADM. */
+window.Cargos = {
+  lista: [],
+  async carregar() {
+    const res = await Api.chamar('cargos.listar');
+    if (res) this.lista = res.data;
+    return this.lista;
+  },
+  nomes() { return this.lista.map(c => c.nome); }
+};
+
+function classeCargo(nome) {
+  if (nome === 'ADM') return 'bg-purple-100 text-purple-700 border-purple-200';
+  if (nome === 'Supervisor') return 'bg-amber-100 text-amber-700 border-amber-200';
+  if (nome === 'Operador') return 'bg-gray-100 text-gray-700 border-gray-200';
+  return 'bg-blue-100 text-blue-700 border-blue-200';
+}
+
+Views.usuarios = {
+  async aoAbrir() {
+    await Cargos.carregar();
+    popularSelectCargos();
+    renderizarCargos();
+    resetarFormularioUsuario();
+    carregarListaUsuarios();
+  }
+};
+
+function popularSelectCargos(selecionado) {
+  const sel = $('novoUsuarioCargo');
+  const atual = selecionado || sel.value || 'Operador';
+  sel.innerHTML = Cargos.lista.map(c => `<option value="${esc(c.nome)}">${esc(c.nome)}${c.nome === 'Operador' ? ' (Padrão)' : ''}</option>`).join('');
+  sel.value = Cargos.nomes().includes(atual) ? atual : 'Operador';
+}
+
+function renderizarCargos() {
+  $('tabelaCargosBody').innerHTML = Cargos.lista.map(c => `
+    <tr class="hover:bg-gray-50">
+      <td class="p-2.5"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${classeCargo(c.nome)}">${esc(c.nome)}</span></td>
+      <td class="p-2.5">${esc(c.peso)}</td>
+      <td class="p-2.5">${c.sistema ? 'Sistema' : 'Criado pelo ADM'}</td>
+      <td class="p-2.5 text-center space-x-2">
+        ${c.sistema ? '<span class="text-gray-400">—</span>' : `
+        <button class="btn-edit-cargo text-blue-600 hover:text-blue-800 p-1" title="Alterar nível"><i class="fa-solid fa-pen-to-square"></i></button>
+        <button class="btn-del-cargo text-red-500 hover:text-red-700 p-1" title="Excluir"><i class="fa-solid fa-trash"></i></button>`}
+      </td>
+    </tr>`).join('');
+  const linhas = $('tabelaCargosBody').querySelectorAll('tr');
+  Cargos.lista.forEach((c, i) => {
+    const e = linhas[i].querySelector('.btn-edit-cargo'), d = linhas[i].querySelector('.btn-del-cargo');
+    if (e) e.onclick = () => { $('novoCargoNome').value = c.nome; $('novoCargoPeso').value = String(c.peso); $('novoCargoNome').focus(); };
+    if (d) d.onclick = () => excluirCargo(c);
+  });
+}
+
+async function salvarCargo(e) {
+  e.preventDefault();
+  const res = await Api.chamar('cargos.salvar', { nome: $('novoCargoNome').value, peso: $('novoCargoPeso').value }, { sucesso: true });
+  if (res) { Cargos.lista = res.data; $('formCargo').reset(); popularSelectCargos(); renderizarCargos(); }
+}
+
+async function excluirCargo(c) {
+  const sim = await Modal.confirmar(`Excluir o cargo '${c.nome}'?`, { titulo: 'Excluir cargo', textoOk: 'Excluir', perigo: true });
+  if (!sim) return;
+  const res = await Api.chamar('cargos.excluir', { nome: c.nome }, { sucesso: true });
+  if (res) { Cargos.lista = res.data; popularSelectCargos(); renderizarCargos(); }
+}
+
+window.addEventListener('DOMContentLoaded', () => { const f = $('formCargo'); if (f) f.addEventListener('submit', salvarCargo); });
+
+async function carregarListaUsuarios() {
+  const res = await Api.chamar('usuarios.listar');
+  if (res) renderizarUsuarios(res.data);
+}
+
+function renderizarUsuarios(lista) {
+  const tbody = $('tabelaUsuariosBody');
+  tbody.innerHTML = '';
+  if (!lista.length) {
+    tbody.innerHTML = '<tr><td colspan="3" class="p-4 text-center text-gray-400">Nenhum usuário encontrado.</td></tr>';
+    return;
+  }
+  lista.forEach(u => {
+    const cor = u.adulterado ? 'bg-red-100 text-red-700 border-red-200' : classeCargo(u.cargo);
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-gray-50';
+    tr.innerHTML = `
+      <td class="p-2.5 font-medium">${esc(u.nome)}</td>
+      <td class="p-2.5"><span class="px-2 py-0.5 rounded border text-[10px] font-bold ${cor}">${esc(u.cargo)}${u.adulterado ? ' (Adulterado)' : ''}</span></td>
+      <td class="p-2.5 text-center space-x-2">
+        <button class="btn-editar text-blue-600 hover:text-blue-800 p-1" title="Editar"><i class="fa-solid fa-pen-to-square"></i></button>
+        <button class="btn-excluir text-red-500 hover:text-red-700 p-1" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      </td>`;
+    tr.querySelector('.btn-editar').onclick = () => prepararEdicaoUsuario(u);
+    tr.querySelector('.btn-excluir').onclick = () => confirmarDelecaoUsuario(u);
+    tbody.appendChild(tr);
+  });
+}
+
+async function enviarUsuario(e) {
+  e.preventDefault();
+  const res = await Api.chamar('usuarios.salvar', {
+    indexLinha: $('usrIndexLinha').value,
+    nome: $('novoUsuarioNome').value,
+    cargo: $('novoUsuarioCargo').value,
+    senha: $('novoUsuarioSenha').value
+  }, { sucesso: true });
+  if (res) { resetarFormularioUsuario(); renderizarUsuarios(res.data); }
+}
+
+function prepararEdicaoUsuario(u) {
+  $('usrIndexLinha').value = u.linha;
+  $('novoUsuarioNome').value = u.nome;
+  popularSelectCargos(u.cargo);
+  $('novoUsuarioSenha').value = '';
+  $('novoUsuarioSenha').placeholder = 'Deixe em branco para manter a atual';
+  $('formUsuarioTitulo').innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-600"></i> Editar Usuário';
+  $('btnSalvarUsuario').innerText = 'Salvar Edição';
+  $('btnSalvarUsuario').className = 'flex-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold py-2.5 rounded-lg text-sm transition';
+  $('btnCancelarUsuario').classList.remove('hidden');
+}
+
+function resetarFormularioUsuario() {
+  $('formUsuario').reset();
+  if (Cargos.lista.length) popularSelectCargos('Operador');
+  $('usrIndexLinha').value = '';
+  $('novoUsuarioSenha').placeholder = 'Digite a senha...';
+  $('formUsuarioTitulo').innerHTML = '<i class="fa-solid fa-user-plus text-slate-800"></i> Cadastrar Usuário';
+  $('btnSalvarUsuario').innerText = 'Cadastrar Usuário';
+  $('btnSalvarUsuario').className = 'flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2.5 rounded-lg text-sm transition';
+  $('btnCancelarUsuario').classList.add('hidden');
+}
+
+async function confirmarDelecaoUsuario(u) {
+  const sim = await Modal.confirmar(`Deseja remover o usuário '${u.nome}'?`,
+                                    { titulo: 'Excluir usuário', textoOk: 'Excluir', perigo: true });
+  if (!sim) return;
+  const res = await Api.chamar('usuarios.excluir', { linha: u.linha, nome: u.nome }, { sucesso: true });
+  if (res) renderizarUsuarios(res.data); else carregarListaUsuarios();
+}
+</script>
