@@ -90,7 +90,7 @@ func TestAuditMostraQuaisProcessosForamSubidos(t *testing.T) {
 	}
 	var detalhes string
 	var procs []byte
-	err := a.app.DB.QueryRow(`SELECT detalhes, array_to_string(processos, ' | ') FROM auditoria WHERE acao = 'PENDENTE_CADASTRO' ORDER BY id LIMIT 1`).Scan(&detalhes, &procs)
+	err := a.app.DB.QueryRow(`SELECT detalhes, array_to_string(processos, ' | ') FROM auditoria WHERE acao = 'PENDENTE_CADASTRO' AND detalhes LIKE 'Cadastrou 2 pedido%' ORDER BY id LIMIT 1`).Scan(&detalhes, &procs)
 	if err != nil {
 		t.Fatal(err)
 	}
