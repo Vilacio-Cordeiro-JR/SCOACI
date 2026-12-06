@@ -147,7 +147,11 @@ func (a *App) pendenciasCadastrar(c *rpc.Chamada) (rpc.Resultado, error) {
 		if err != nil {
 			return rpc.Resultado{}, err
 		}
-		itens = append(itens, pendencias.Item{Numero: n, Ano: a})
+		cx, err := comum.CaixaOuNula(p.Caixa) // cadastro unitário pode informar a caixa (0 é válida)
+		if err != nil {
+			return rpc.Resultado{}, err
+		}
+		itens = append(itens, pendencias.Item{Numero: n, Ano: a, Caixa: cx})
 	}
 	return a.registrarPedidos(c, d.Tipo, "lote", itens, "PENDENTE_CADASTRO", "Cadastrou")
 }

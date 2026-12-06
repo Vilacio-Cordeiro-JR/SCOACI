@@ -2,6 +2,7 @@ package aplicacao_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -100,5 +101,23 @@ func TestAuditMostraQuaisProcessosForamSubidos(t *testing.T) {
 	_ = a.app.DB.QueryRow(`SELECT array_to_string(processos, ' | ') FROM auditoria WHERE acao = 'PENDENTE_CADASTRO' ORDER BY id DESC LIMIT 1`).Scan(&procs)
 	if string(procs) != "101/2024 · repetido" {
 		t.Fatalf("repetido: %q", procs)
+	}
+}
+
+func TestCadastroUnitarioComCaixa(t *testing.T) {
+	a := novoAmbiente(t)
+	c := a.cliente()
+	c.entrar("Administrador", "1234")
+	if e := c.api("pendencias.cadastrar", map[string]any{"tipo": "rearquivo", "processos": []map[string]any{
+		{"numeroProcesso": "4321", "anoProcesso": "2024", "caixa": "0"}}}); !e.OK {
+		t.Fatalf("unitário com caixa 0: %+v", e)
+	}
+	var cx sql.NullInt64
+	if err := a.app.DB.QueryRow(`SELECT p.caixa FROM pendencias p JOIN processos x ON x.id = p.processo_id WHERE x.numero = 4321`).Scan(&cx); err != nil || !cx.Valid || cx.Int64 != 0 {
+		t.Fatalf("caixa 0 deve ser gravada: %v %v", cx, err)
+	}
+	if e := c.api("pendencias.cadastrar", map[string]any{"tipo": "rearquivo", "processos": []map[string]any{
+		{"numeroProcesso": "4322", "anoProcesso": "2024", "caixa": "999999"}}}); e.OK || !strings.Contains(e.Message, "Caixa inválida") {
+		t.Fatalf("caixa fora da faixa deve ser recusada com mensagem clara: %+v", e)
 	}
 }

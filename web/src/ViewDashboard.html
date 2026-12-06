@@ -153,7 +153,7 @@
     </div>
   </div>
 
-  <!-- MODAL: CADASTRAR PENDÊNCIAS EM LOTE -->
+  <!-- MODAL: CADASTRAR PENDÊNCIAS (unitário, lote ou TXT) -->
   <div id="modalPendenciasLote" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md p-6 space-y-4">
       <div class="flex justify-between items-center border-b pb-3">
@@ -164,13 +164,24 @@
 
       <!-- TABS DE MODOS -->
       <div class="flex border-b text-xs font-semibold">
-        <button type="button" onclick="alternarTabLote('manual')" class="py-2 px-4 border-b-2 border-blue-600 text-blue-600 focus:outline-none">Manual (Digitação)</button>
-        <button type="button" onclick="alternarTabLote('txt')" class="py-2 px-4 text-gray-500 hover:text-gray-700 focus:outline-none">Importar TXT</button>
+        <button type="button" id="tabLoteUnitario" onclick="alternarTabLote('unitario')" class="aba-lote py-2 px-4 border-b-2 border-blue-600 text-blue-600 focus:outline-none">Unitário</button>
+        <button type="button" id="tabLoteManual" onclick="alternarTabLote('manual')" class="aba-lote py-2 px-4 text-gray-500 hover:text-gray-700 focus:outline-none">Lote (Digitação)</button>
+        <button type="button" id="tabLoteTxt" onclick="alternarTabLote('txt')" class="aba-lote py-2 px-4 text-gray-500 hover:text-gray-700 focus:outline-none">Importar TXT</button>
       </div>
 
-      <!-- PAINEL MANUAL -->
-      <div id="painelLoteManual" class="space-y-3">
-        <p class="text-xs text-gray-500">Digite o número do processo (Ex: 1234/2026):</p>
+      <!-- PAINEL UNITÁRIO (padrão): um processo por vez, Enter cadastra -->
+      <div id="painelLoteUnitario" class="space-y-3">
+        <p class="text-xs text-gray-500">Digite o processo e tecle Enter. O espaço vira "/"; um segundo espaço pula para a caixa (opcional).</p>
+        <div class="flex gap-2">
+          <input id="unitarioProcesso" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="send" placeholder="Processo (ex: 1234/98)" class="flex-1 min-w-0 p-2 border rounded text-xs outline-none focus:ring-2 focus:ring-blue-500">
+          <input id="unitarioCaixa" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="send" maxlength="6" placeholder="Caixa" class="w-24 p-2 border rounded text-xs outline-none focus:ring-2 focus:ring-blue-500">
+        </div>
+        <div id="unitarioUltimos" class="space-y-1 max-h-32 overflow-y-auto text-[11px]"></div>
+      </div>
+
+      <!-- PAINEL MANUAL (lote) -->
+      <div id="painelLoteManual" class="space-y-3 hidden">
+        <p class="text-xs text-gray-500">Digite o número do processo (Ex: 1234/2026). O espaço vira "/" e o Enter vai para a próxima linha:</p>
         <div id="inputsLoteContainer" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
       </div>
 
@@ -186,7 +197,7 @@
 
       <div class="flex gap-2 pt-3 border-t">
         <button type="button" onclick="fecharModalPendencias()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Cancelar</button>
-        <button type="button" onclick="processarEnvioLote()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-xs transition">Salvar Lote</button>
+        <button type="button" id="btnSalvarLote" onclick="processarEnvioLote()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-xs transition">Cadastrar</button>
       </div>
     </div>
   </div>

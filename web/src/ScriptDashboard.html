@@ -239,17 +239,17 @@ function abrirModalPendencias(tipo) {
   if ($('modalLoteTipo')) $('modalLoteTipo').value = tipo;
   if ($('modalLoteTitulo')) {
     $('modalLoteTitulo').innerHTML = tipo === 'rearquivo' 
-      ? '<i class="fa-solid fa-boxes-stacked text-amber-600"></i> Lote Rearquivo' 
-      : '<i class="fa-solid fa-hand text-blue-600"></i> Lote Desarquivo';
+      ? '<i class="fa-solid fa-boxes-stacked text-amber-600"></i> Cadastro Rearquivo' 
+      : '<i class="fa-solid fa-hand text-blue-600"></i> Cadastro Desarquivo';
   }
   if ($('arquivoTxtLote')) $('arquivoTxtLote').value = '';
   if ($('nomeArquivoSelecionado')) $('nomeArquivoSelecionado').innerText = 'Clique para selecionar';
-  alternarTabLote('manual');
+  if ($('unitarioProcesso')) $('unitarioProcesso').value = '';
+  if ($('unitarioCaixa')) $('unitarioCaixa').value = '';
+  if ($('unitarioUltimos')) $('unitarioUltimos').innerHTML = '';
+  if ($('inputsLoteContainer')) $('inputsLoteContainer').innerHTML = '';
   if ($('modalPendenciasLote')) $('modalPendenciasLote').classList.remove('hidden');
-  if ($('inputsLoteContainer')) {
-    $('inputsLoteContainer').innerHTML = ''; 
-    adicionarCampoLote();
-  }
+  alternarTabLote('unitario');
 }
 
 function fecharModalPendencias() { 
@@ -258,24 +258,103 @@ function fecharModalPendencias() {
 
 function alternarTabLote(modo) {
   modoLote = modo;
-  if (modo === 'manual') { 
-    if ($('painelLoteManual')) $('painelLoteManual').classList.remove('hidden'); 
-    if ($('painelLoteTxt')) $('painelLoteTxt').classList.add('hidden'); 
-  } else { 
-    if ($('painelLoteManual')) $('painelLoteManual').classList.add('hidden'); 
-    if ($('painelLoteTxt')) $('painelLoteTxt').classList.remove('hidden'); 
+  const paineis = { unitario: 'painelLoteUnitario', manual: 'painelLoteManual', txt: 'painelLoteTxt' };
+  const abas = { unitario: 'tabLoteUnitario', manual: 'tabLoteManual', txt: 'tabLoteTxt' };
+  Object.keys(paineis).forEach(k => {
+    if ($(paineis[k])) $(paineis[k]).classList.toggle('hidden', k !== modo);
+    const aba = $(abas[k]);
+    if (aba) {
+      aba.classList.toggle('border-b-2', k === modo);
+      aba.classList.toggle('border-blue-600', k === modo);
+      aba.classList.toggle('text-blue-600', k === modo);
+      aba.classList.toggle('text-gray-500', k !== modo);
+    }
+  });
+  if ($('btnSalvarLote')) $('btnSalvarLote').textContent = modo === 'unitario' ? 'Cadastrar' : 'Salvar Lote';
+  if (modo === 'unitario' && $('unitarioProcesso')) setTimeout(() => $('unitarioProcesso').focus(), 50);
+  if (modo === 'manual' && $('inputsLoteContainer') && !$('inputsLoteContainer').children.length) adicionarCampoLote();
+}
+
+/* Campo de processo: só números e uma "/" (teclado numérico do celular). Espaço, ponto, vírgula ou hífen viram "/".
+   Retorna true quando o usuário digitou um separador depois do ano completo (usado para pular para a caixa). */
+function mascararProcesso(input) {
+  const bruto = input.value;
+  const pediuProximo = /\/\d{2,4}[\s.,\-\/]$/.test(bruto);
+  let v = bruto.replace(/[\s.,\-]+/g, '/').replace(/[^\d\/]/g, '');
+  const i = v.indexOf('/');
+  if (i !== -1) v = v.slice(0, i + 1) + v.slice(i + 1).replace(/\//g, '');
+  const partes = v.split('/');
+  partes[0] = partes[0].slice(0, 9);
+  if (partes.length > 1) partes[1] = partes[1].slice(0, 4);
+  v = partes.join('/');
+  if (v !== bruto) input.value = v;
+  return pediuProximo;
+}
+
+/* Campo de caixa: só números, até 6 dígitos (0 é válida). */
+function mascararCaixa(input) {
+  const v = input.value.replace(/\D/g, '').slice(0, 6);
+  if (v !== input.value) input.value = v;
+}
+
+let enviandoUnitario = false;
+async function cadastrarUnitario() {
+  if (enviandoUnitario) return;
+  const tipo = $('modalLoteTipo') ? $('modalLoteTipo').value : 'rearquivo';
+  const campo = $('unitarioProcesso'), campoCx = $('unitarioCaixa');
+  const r = parseProcessoEAno(campo ? campo.value.trim() : '');
+  if (!r.valido) { Modal.erro(r.mensagem); return; }
+  const caixa = campoCx ? campoCx.value.trim() : '';
+  const item = { numeroProcesso: r.numeroProcesso, anoProcesso: r.anoProcesso };
+  if (caixa !== '') item.caixa = caixa;
+  enviandoUnitario = true;
+  try {
+    const res = await Api.chamar('pendencias.cadastrar', { processos: [item], tipo });
+    if (!res) return;
+    aplicarDashboard(res.data);
+    const linha = document.createElement('div');
+    linha.className = 'flex items-start gap-1 text-emerald-600';
+    linha.innerHTML = '<i class="fa-solid fa-check mt-0.5"></i><span><b>' + esc(r.numeroProcesso + '/' + r.anoProcesso) + '</b>' +
+      (caixa !== '' ? ' · cx ' + esc(caixa) : '') + ' — ' + esc(res.message || 'cadastrado') + '</span>';
+    if ($('unitarioUltimos')) $('unitarioUltimos').prepend(linha);
+    if (campo) campo.value = '';
+    if (campoCx) campoCx.value = '';
+  } finally {
+    enviandoUnitario = false;
+    if (campo) campo.focus();
   }
 }
+
+document.addEventListener('DOMContentLoaded', () => {
+  const p = $('unitarioProcesso'), c = $('unitarioCaixa');
+  if (p) {
+    p.addEventListener('input', () => { if (mascararProcesso(p) && c) c.focus(); });
+    p.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cadastrarUnitario(); } });
+  }
+  if (c) {
+    c.addEventListener('input', () => mascararCaixa(c));
+    c.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cadastrarUnitario(); } });
+  }
+});
 
 function adicionarCampoLote() {
   const c = $('inputsLoteContainer');
   if (!c) return;
   const i = document.createElement('input');
   i.type = 'text'; i.placeholder = 'Processo (ex: 1234/98)...'; 
+  i.inputMode = 'numeric'; i.autocomplete = 'off'; i.setAttribute('enterkeyhint', 'next');
   i.className = 'w-full p-2 border rounded text-xs outline-none focus:ring-2 focus:ring-blue-500 lote-input';
   i.oninput = () => { 
+    mascararProcesso(i);
     const ins = c.querySelectorAll('.lote-input'); 
     if (ins[ins.length-1] === i && i.value.trim() !== '') adicionarCampoLote(); 
+  };
+  i.onkeydown = (e) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const ins = Array.from(c.querySelectorAll('.lote-input'));
+    const prox = ins[ins.indexOf(i) + 1];
+    if (prox) prox.focus();
   };
   c.appendChild(i); 
   if (c.children.length === 1) i.focus();
@@ -283,6 +362,7 @@ function adicionarCampoLote() {
 
 async function processarEnvioLote() {
   const tipo = $('modalLoteTipo') ? $('modalLoteTipo').value : 'rearquivo';
+  if (modoLote === 'unitario') { cadastrarUnitario(); return; }
   if (modoLote === 'manual') {
     const processos = [];
     document.querySelectorAll('.lote-input').forEach(i => {
