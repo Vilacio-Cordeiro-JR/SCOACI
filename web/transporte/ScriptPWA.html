@@ -1,0 +1,6 @@
+<!-- PWA: registra o service worker (instalável no celular/desktop). Injetado pelo cmd/buildweb. -->
+<script>
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+}
+</script>

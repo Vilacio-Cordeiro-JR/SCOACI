@@ -1,0 +1,66 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "go",
+  "regions": [
+    "gru1"
+  ],
+  "buildCommand": "bash scripts/vercel-build.sh",
+  "crons": [
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 10 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 11 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 12 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 13 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 14 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 15 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 16 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 17 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 18 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 19 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 20 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 21 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/recorrentes",
+      "schedule": "0 22 * * 1-6"
+    },
+    {
+      "path": "/interno/cron/limpeza",
+      "schedule": "30 15 * * 1-5"
+    }
+  ]
+}

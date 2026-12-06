@@ -1,0 +1,99 @@
+package pendencias_test
+
+import (
+	"context"
+	"sync"
+	"testing"
+
+	"scoaci/internal/model/erros"
+	"scoaci/internal/model/pendencias"
+	"scoaci/internal/testsupport"
+)
+
+var ctx = context.Background()
+
+func TestDeduplicacaoSobConcorrencia(t *testing.T) {
+	db := testsupport.Banco(t)
+	var wg sync.WaitGroup
+	erroCh := make(chan error, 40)
+	for i := 0; i < 40; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := pendencias.RegistrarPedidos(ctx, db, pendencias.Desarquivo, "Ana", "lote", []pendencias.Item{{Numero: 777, Ano: 2025}})
+			if err != nil {
+				erroCh <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(erroCh)
+	for err := range erroCh {
+		t.Fatal(err)
+	}
+	fila, _ := pendencias.Fila(ctx, db, pendencias.Desarquivo)
+	if len(fila) != 1 || fila[0].PedidoVezes != 40 {
+		t.Fatalf("40 pedidos simultâneos => 1 registro com pedidoVezes=40; obtido %d registro(s) %+v", len(fila), fila)
+	}
+	var log int
+	_ = db.QueryRow(`SELECT count(*) FROM pendencia_pedidos`).Scan(&log)
+	if log != 40 {
+		t.Fatalf("cada pedido fica no histórico: %d", log)
+	}
+}
+
+func TestLoteFIFOCaixaEMensagem(t *testing.T) {
+	db := testsupport.Banco(t)
+	cx := 12
+	r, err := pendencias.RegistrarPedidos(ctx, db, pendencias.Rearquivo, "Ana", "txt", []pendencias.Item{{Numero: 1, Ano: 2024}, {Numero: 2, Ano: 2024, Caixa: &cx}, {Numero: 1, Ano: 2024}})
+	if err != nil || r.Novos != 2 || r.Repetidos != 1 {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if m := pendencias.MensagemPedidos("rearquivo", r); m != "2 processo(s) adicionado(s) à fila de rearquivo; 1 já constava(m) na fila e teve(tiveram) o contador de pedidos incrementado!" {
+		t.Fatal(m)
+	}
+	fila, _ := pendencias.Fila(ctx, db, pendencias.Rearquivo)
+	if fila[0].Numero != 1 || fila[0].PedidoVezes != 2 || fila[1].Caixa == nil || *fila[1].Caixa != 12 {
+		t.Fatalf("FIFO/caixa: %+v", fila)
+	}
+	// o mesmo processo em OUTRA fila é outro pedido
+	if r, _ := pendencias.RegistrarPedidos(ctx, db, pendencias.Desarquivo, "Ana", "lote", []pendencias.Item{{Numero: 1, Ano: 2024}}); r.Novos != 1 {
+		t.Fatal("tipos diferentes não se misturam")
+	}
+}
+
+func TestConfirmarEditarExcluir(t *testing.T) {
+	db := testsupport.Banco(t)
+	_, _ = pendencias.RegistrarPedidos(ctx, db, pendencias.Rearquivo, "Ana", "lote", []pendencias.Item{{Numero: 10, Ano: 2023}, {Numero: 11, Ano: 2023}})
+	fila, _ := pendencias.Fila(ctx, db, pendencias.Rearquivo)
+	if err := pendencias.EditarPendente(ctx, db, fila[0].ID, 11, 2023, nil); erros.Como(err).Codigo != erros.Duplicado {
+		t.Fatalf("editar para um processo já na fila: %v", err)
+	}
+	if _, err := pendencias.Confirmar(ctx, db, fila[0].ID, "Bia"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pendencias.Confirmar(ctx, db, fila[0].ID, "Bia"); erros.Como(err).Codigo != erros.Desatualizado {
+		t.Fatal("confirmar duas vezes")
+	}
+	l, total, _ := pendencias.Concluidos(ctx, db, pendencias.Rearquivo)
+	if total != 1 || l[0].AtendidoPor != "Bia" {
+		t.Fatalf("%+v", l)
+	}
+	if tipo, proc, err := pendencias.Excluir(ctx, db, l[0].ID); err != nil || tipo != "rearquivo" || proc != "10/2023" {
+		t.Fatal(tipo, proc, err)
+	}
+	if _, _, err := pendencias.Excluir(ctx, db, 999999); erros.Como(err).Codigo != erros.NaoEncontrado {
+		t.Fatal("excluir inexistente")
+	}
+}
+
+func TestLerTxtIgualAoGAS(t *testing.T) {
+	txt := "Processo   Ano   Local\r\n00123   2024   Caixa: 45\n456   2023   CX 0\nlixo\n789  1800  caixa 3\n\n999   2022   sem caixa\n321   2021   99999"
+	itens := pendencias.LerTxt(txt)
+	if len(itens) != 4 {
+		t.Fatalf("esperava 4 válidos: %+v", itens)
+	}
+	if itens[0].Numero != 123 || *itens[0].Caixa != 45 || *itens[1].Caixa != 0 || itens[2].Caixa != nil || itens[3].Caixa != nil {
+		t.Fatalf("caixas: %+v", itens)
+	}
+}

@@ -1,0 +1,64 @@
+<!-- ÁREA DE TOASTS (avisos que aparecem enquanto o site está aberto) -->
+<div id="toastArea" aria-live="polite"></div>
+
+<!-- PAINEL DO SINO -->
+<div id="notifFundo" onclick="Notif.fechar()" class="fixed inset-0 z-[55] hidden bg-slate-900/40 md:bg-transparent"></div>
+<div id="notifPainel" class="fixed z-[56] hidden flex-col inset-x-3 top-16 md:inset-x-auto md:left-72 md:top-6 md:w-[26rem] max-h-[78vh] bg-white rounded-xl shadow-2xl border border-gray-200 overflow-hidden sca-pop">
+  <div class="flex items-center justify-between px-4 py-3 border-b border-gray-200">
+    <h3 class="font-bold text-sm text-gray-800 flex items-center gap-2"><i class="fa-solid fa-bell text-blue-600"></i> Notificações <span id="notifTotalTxt" class="sca-badge sca-badge-gold hidden"></span></h3>
+    <div class="flex items-center gap-1">
+      <button id="notifBtnTodas" onclick="Notif.marcarTodas()" class="text-[11px] font-semibold text-blue-600 hover:underline px-2 py-1">Marcar todas como lidas</button>
+      <button onclick="Notif.fechar()" class="text-gray-400 hover:text-gray-600 p-1" title="Fechar"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+  </div>
+
+  <div class="overflow-y-auto flex-1">
+    <div id="notifAtendimento" class="hidden px-4 pt-3">
+      <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2"><i class="fa-solid fa-person-digging mr-1"></i> Em atendimento agora</p>
+      <div id="notifAtendimentoLista" class="space-y-1.5"></div>
+    </div>
+    <div class="px-4 pt-3 pb-2">
+      <p class="text-[10px] font-bold uppercase tracking-wider text-gray-400 mb-2">Pendentes</p>
+      <div id="notifLista" class="space-y-1.5"></div>
+    </div>
+  </div>
+
+  <div class="px-4 py-3 border-t border-gray-200 space-y-2 bg-gray-50">
+    <div class="flex flex-wrap gap-2">
+      <button onclick="Notif.abrirCelular()" class="flex-1 min-w-[10rem] bg-blue-600 hover:bg-blue-700 font-semibold text-xs px-3 py-2 rounded-lg transition"><i class="fa-solid fa-mobile-screen-button mr-1"></i> Avisos no celular</button>
+      <button id="notifBtnNavegador" onclick="Notif.ativarNavegador()" class="flex-1 min-w-[10rem] bg-gray-200 hover:bg-gray-300 font-semibold text-xs px-3 py-2 rounded-lg transition"><i class="fa-solid fa-desktop mr-1"></i> Avisos do navegador</button>
+    </div>
+    <p id="notifNavegadorStatus" class="text-[11px] text-gray-400"></p>
+  </div>
+</div>
+
+<!-- CONFIGURAÇÃO: AVISOS NO CELULAR (ntfy) -->
+<div id="notifCelularModal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-900/70 backdrop-blur-sm p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden flex flex-col max-h-[92vh] sca-pop">
+    <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+      <h3 class="font-bold text-gray-800 text-base flex items-center gap-2"><i class="fa-solid fa-mobile-screen-button text-blue-600"></i> Avisos no celular</h3>
+      <button onclick="Notif.fecharCelular()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+    </div>
+    <div class="p-5 space-y-4 overflow-y-auto text-xs text-gray-600">
+      <p>Receba como <b>notificação do sistema</b> do celular (mesmo com o site fechado): nova OS, OS recorrente e novas listas de rearquivo/desarquivo. Usa o app gratuito <b>ntfy</b> (Android e iPhone).</p>
+      <div id="celularInativo" class="hidden">
+        <button onclick="Notif.configurarCelular(true)" class="w-full bg-blue-600 hover:bg-blue-700 font-semibold py-2.5 rounded-lg text-sm transition">Ativar avisos no celular</button>
+      </div>
+      <div id="celularAtivo" class="hidden space-y-3">
+        <ol class="list-decimal pl-4 space-y-2">
+          <li>Instale o app <b>ntfy</b> (Google Play, F-Droid ou App Store).</li>
+          <li>No app, toque em <b>+</b> (Assinar tópico) e informe o servidor <b id="celularServidor"></b> e este tópico:</li>
+        </ol>
+        <div class="flex items-center gap-2">
+          <code id="celularTopico" class="flex-1 bg-gray-100 border border-gray-200 rounded-lg px-3 py-2 text-[11px] break-all select-all"></code>
+          <button onclick="Notif.copiarTopico()" class="bg-gray-200 hover:bg-gray-300 font-semibold px-3 py-2 rounded-lg text-xs shrink-0"><i class="fa-regular fa-copy"></i></button>
+        </div>
+        <p class="text-[11px] text-gray-400">Trate o tópico como uma senha: quem o souber pode ler os seus avisos. Os avisos não trazem números de processo nem a descrição das OS. Para trocar o tópico, desative e ative de novo.</p>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button onclick="Notif.testarCelular()" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-lg text-xs"><i class="fa-solid fa-paper-plane mr-1"></i> Enviar teste</button>
+          <button onclick="Notif.configurarCelular(false)" class="flex-1 bg-red-100 hover:bg-red-200 text-red-700 font-semibold py-2 rounded-lg text-xs">Desativar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

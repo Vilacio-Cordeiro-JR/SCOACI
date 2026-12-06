@@ -1,0 +1,212 @@
+<script>
+/* NOTIFICAÇÕES NO SITE
+   - Sino + painel: pendentes do usuário e OS em atendimento, atualizados a cada 45 s enquanto o site está aberto.
+   - A consulta periódica é um sinal de fundo (modo silencioso, sem overlay), como a presença; ações do usuário
+     (marcar como lida, configurar celular) usam Api.chamar com loading normal.
+   - Aviso do navegador (Notification API): só funciona se o navegador permitir neste ambiente; o aviso garantido
+     para quando o site está fechado é o do celular (ntfy). */
+window.Notif = (function () {
+  const INTERVALO_MS = 45000;
+  let timer = null, ativo = false, aberto = false, primeira = true;
+  let vistos = new Set(), atendVistos = new Set();
+  let dados = { pendentes: [], emAtendimento: [], push: { ativo: false } };
+  let push = { ativo: false, topico: '', servidor: '' };
+
+  const TIPOS = {
+    os_aberta:        { icone: 'fa-clipboard-list', tela: 'os' },
+    os_recorrente:    { icone: 'fa-repeat',         tela: 'os' },
+    os_atendida:      { icone: 'fa-person-digging', tela: 'os' },
+    lista_desarquivo: { icone: 'fa-box-open',       tela: 'dashboard' },
+    lista_rearquivo:  { icone: 'fa-folder-plus',    tela: 'dashboard' }
+  };
+
+  /* ------------------------------ ciclo de vida ------------------------------ */
+  function iniciar() {
+    if (ativo) return;
+    ativo = true; primeira = true; vistos = new Set(); atendVistos = new Set();
+    dados = { pendentes: [], emAtendimento: [], push: { ativo: false } };
+    renderBadge();
+    sincronizar();
+    timer = setInterval(sincronizar, INTERVALO_MS);
+    document.addEventListener('visibilitychange', aoVisibilidade);
+  }
+  function parar() {
+    ativo = false; clearInterval(timer); timer = null;
+    document.removeEventListener('visibilitychange', aoVisibilidade);
+    fechar(); fecharCelular();
+    const t = $('toastArea'); if (t) t.innerHTML = '';
+    dados = { pendentes: [], emAtendimento: [], push: { ativo: false } }; renderBadge();
+  }
+  const aoVisibilidade = () => { if (!document.hidden) sincronizar(); };
+
+  async function sincronizar() {
+    if (!ativo || !Sessao.token) return;
+    const res = await Api.rpc('api', [Sessao.token, 'notificacoes.sincronizar', {}], true);
+    if (res && res.ok && ativo) aplicar(res.data, false);
+  }
+
+  /* --------------------------------- dados --------------------------------- */
+  function aplicar(d, semAvisos) {
+    const novas = d.pendentes.filter(n => !vistos.has(n.id));
+    const novosAt = d.emAtendimento.filter(o => !atendVistos.has(o.id) && o.atendidoPor !== Sessao.nome);
+    d.pendentes.forEach(n => vistos.add(n.id));
+    d.emAtendimento.forEach(o => atendVistos.add(o.id));
+    dados = d;
+    if (!primeira && !semAvisos) {          // a 1ª leitura só define a base: não despeja avisos antigos
+      novas.slice(0, 3).forEach(n => avisar(n));
+      if (novas.length > 3) avisar({ id: 'resumo', tipo: '', titulo: `+${novas.length - 3} notificações novas`, corpo: 'Abra o sino para ver todas.' });
+      novosAt.slice(0, 2).forEach(o => avisar({ id: 'at_' + o.id, tipo: 'os_atendida', titulo: 'OS em atendimento', corpo: `${o.codigo} — ${o.atendidoPor}` }));
+    }
+    primeira = false;
+    renderBadge();
+    if (aberto) renderPainel();
+  }
+
+  /* ------------------------------ avisos na tela ------------------------------ */
+  function avisar(n) {
+    toast(n);
+    try {   // aviso do navegador/sistema: só quando a aba está em segundo plano e o navegador permitiu
+      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
+        const x = new Notification(n.titulo, { body: n.corpo, tag: n.id });
+        x.onclick = () => { window.focus(); abrir(); x.close(); };
+      }
+    } catch (e) { /* alguns navegadores só aceitam via service worker */ }
+  }
+
+  function toast(n) {
+    const area = $('toastArea'); if (!area) return;
+    const t = TIPOS[n.tipo] || { icone: 'fa-bell' };
+    const el = document.createElement('div');
+    el.className = 'sca-toast';
+    el.innerHTML = `<i class="fa-solid ${t.icone}"></i><div class="min-w-0"><p class="sca-toast-t">${esc(n.titulo)}</p><p class="sca-toast-c">${esc(n.corpo)}</p></div>`;
+    el.onclick = () => { el.remove(); abrir(); };
+    area.appendChild(el);
+    while (area.children.length > 4) area.firstChild.remove();
+    setTimeout(() => el.remove(), 9000);
+  }
+
+  /* ---------------------------------- sino ---------------------------------- */
+  function renderBadge() {
+    const n = dados.pendentes.length;
+    ['notifBadgeSidebar', 'notifBadgeMobile'].forEach(id => {
+      const b = $(id); if (!b) return;
+      b.textContent = n > 99 ? '99+' : String(n);
+      b.classList.toggle('hidden', n === 0);
+    });
+  }
+
+  function abrir() {
+    if (!ativo) return;
+    aberto = true;
+    $('notifFundo').classList.remove('hidden');
+    $('notifPainel').classList.remove('hidden'); $('notifPainel').classList.add('flex');
+    renderPainel(); statusNavegador();
+    sincronizar();
+  }
+  function fechar() {
+    aberto = false;
+    const f = $('notifFundo'), p = $('notifPainel');
+    if (f) f.classList.add('hidden');
+    if (p) { p.classList.add('hidden'); p.classList.remove('flex'); }
+  }
+  const alternar = () => (aberto ? fechar() : abrir());
+
+  function renderPainel() {
+    const n = dados.pendentes.length;
+    const tot = $('notifTotalTxt'); tot.textContent = n; tot.classList.toggle('hidden', n === 0);
+    $('notifBtnTodas').classList.toggle('hidden', n === 0);
+
+    $('notifAtendimento').classList.toggle('hidden', !dados.emAtendimento.length);
+    $('notifAtendimentoLista').innerHTML = dados.emAtendimento.map(o => `
+      <button data-os="1" class="w-full text-left flex items-start gap-2.5 p-2.5 rounded-lg border border-gray-200 hover:bg-gray-50 transition">
+        <i class="fa-solid fa-person-digging text-green-600 mt-0.5"></i>
+        <span class="min-w-0"><span class="block text-xs font-bold text-gray-800">${esc(o.codigo)} <span class="font-normal text-gray-500">· ${esc(o.classeServico)}</span></span>
+        <span class="block text-[11px] text-gray-500">Atendimento de ${esc(o.atendidoPor)}${o.atendidoEm ? ' desde ' + esc(new Date(o.atendidoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })) : ''}</span></span>
+      </button>`).join('');
+
+    $('notifLista').innerHTML = n ? dados.pendentes.map(x => {
+      const t = TIPOS[x.tipo] || { icone: 'fa-bell' };
+      return `
+      <div class="flex items-start gap-2.5 p-2.5 rounded-lg border border-gray-200 hover:bg-gray-50 transition">
+        <button data-ir="${esc(x.id)}" class="flex items-start gap-2.5 text-left min-w-0 flex-1">
+          <i class="fa-solid ${t.icone} text-blue-600 mt-0.5"></i>
+          <span class="min-w-0"><span class="block text-xs font-bold text-gray-800">${esc(x.titulo)}</span>
+          <span class="block text-[11px] text-gray-500">${esc(x.corpo)}</span>
+          <span class="block text-[10px] text-gray-400 mt-0.5">${esc(x.quando)}${x.autor ? ' · ' + esc(x.autor) : ''}</span></span>
+        </button>
+        <button data-lida="${esc(x.id)}" title="Marcar como lida" class="text-gray-400 hover:text-green-600 p-1 shrink-0"><i class="fa-solid fa-check"></i></button>
+      </div>`;
+    }).join('') : '<p class="text-xs text-gray-400 text-center py-6">Nenhuma notificação pendente.</p>';
+  }
+
+  async function marcar(args) {
+    const res = await Api.chamar('notificacoes.marcarLidas', args);
+    if (res) aplicar(res.data, true);
+  }
+  const marcarTodas = () => marcar({ todas: true });
+
+  /* ------------------------------ avisos do navegador ------------------------------ */
+  function statusNavegador() {
+    const el = $('notifNavegadorStatus'), btn = $('notifBtnNavegador');
+    if (!el) return;
+    let txt;
+    if (!('Notification' in window)) txt = 'Este navegador não oferece avisos do sistema. Use os avisos no celular.';
+    else if (Notification.permission === 'granted') txt = 'Avisos do navegador ativos (aparecem quando esta aba está em segundo plano).';
+    else if (Notification.permission === 'denied') txt = 'Avisos do navegador bloqueados. Libere nas configurações do site, ou use os avisos no celular.';
+    else txt = 'Avisos do navegador ainda não ativados.';
+    el.textContent = txt;
+    if (btn) btn.classList.toggle('hidden', !('Notification' in window) || Notification.permission !== 'default');
+  }
+
+  async function ativarNavegador() {
+    if (!('Notification' in window)) { statusNavegador(); return; }
+    let r = 'denied';
+    try { r = await Notification.requestPermission(); } catch (e) { r = 'denied'; }
+    statusNavegador();
+    if (r === 'granted') toast({ id: 'ok', tipo: '', titulo: 'Avisos do navegador ativados', corpo: 'Você será avisado mesmo com esta aba em segundo plano.' });
+    else Modal.aviso('O navegador não liberou os avisos neste ambiente (o Apps Script roda dentro de um quadro embutido, e alguns navegadores bloqueiam isso).\n\nPara receber avisos como notificação do sistema, use "Avisos no celular".', { titulo: 'Avisos do navegador indisponíveis' });
+  }
+
+  /* ------------------------------ avisos no celular (ntfy) ------------------------------ */
+  async function abrirCelular() {
+    const res = await Api.chamar('notificacoes.pushInfo');
+    if (!res) return;
+    push = res.data; renderCelular();
+    const m = $('notifCelularModal'); m.classList.remove('hidden'); m.classList.add('flex');
+  }
+  function fecharCelular() { const m = $('notifCelularModal'); if (m) { m.classList.add('hidden'); m.classList.remove('flex'); } }
+  function renderCelular() {
+    $('celularInativo').classList.toggle('hidden', !!push.ativo);
+    $('celularAtivo').classList.toggle('hidden', !push.ativo);
+    $('celularTopico').textContent = push.topico || '';
+    $('celularServidor').textContent = (push.servidor || '').replace(/^https?:\/\//, '');
+  }
+  async function configurarCelular(ativar) {
+    if (!ativar && !(await Modal.confirmar('Desativar os avisos no celular? O tópico atual deixará de funcionar.', { titulo: 'Desativar avisos', textoOk: 'Desativar', perigo: true }))) return;
+    const res = await Api.chamar('notificacoes.pushConfigurar', { ativar }, { sucesso: false });
+    if (res) { push = res.data; renderCelular(); }
+  }
+  async function testarCelular() { await Api.chamar('notificacoes.pushTeste', {}, { sucesso: true }); }
+  async function copiarTopico() {
+    const t = push.topico || '';
+    try { await navigator.clipboard.writeText(t); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e2) {} ta.remove(); }
+    toast({ id: 'cp', tipo: '', titulo: 'Tópico copiado', corpo: 'Cole no app ntfy.' });
+  }
+
+  /* ------------------------------ eventos ------------------------------ */
+  window.addEventListener('DOMContentLoaded', () => {
+    $('notifLista').addEventListener('click', ev => {
+      const l = ev.target.closest('[data-lida]'); if (l) { marcar({ ids: [l.dataset.lida] }); return; }
+      const i = ev.target.closest('[data-ir]'); if (!i) return;
+      const n = dados.pendentes.find(x => x.id === i.dataset.ir); if (!n) return;
+      fechar(); marcar({ ids: [n.id] });
+      const t = TIPOS[n.tipo]; if (t) navegarPara(t.tela);
+    });
+    $('notifAtendimentoLista').addEventListener('click', ev => { if (ev.target.closest('[data-os]')) { fechar(); navegarPara('os'); } });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && aberto) fechar(); });
+  });
+
+  return { iniciar, parar, abrir, fechar, alternar, marcarTodas, ativarNavegador, abrirCelular, fecharCelular, configurarCelular, testarCelular, copiarTopico };
+})();
+</script>

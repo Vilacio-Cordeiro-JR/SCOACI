@@ -1,0 +1,51 @@
+# Pipeline de deploy (gatilho do Cloud Build a cada push na branch principal).
+# Ordem: testes+imagem -> migração do banco (Job) -> nova revisão do Cloud Run -> front no Firebase Hosting.
+# Se a migração falhar, o deploy para e a versão anterior continua no ar.
+substitutions:
+  _REGIAO: southamerica-east1
+  _REPO: scoaci
+  _SERVICO: scoaci-api
+  _JOB_MIGRAR: scoaci-migrar
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+
+steps:
+  - id: imagem
+    name: gcr.io/cloud-builders/docker
+    args: ["build", "--build-arg", "VERSAO_BUILD=$BUILD_ID",
+           "-t", "${_REGIAO}-docker.pkg.dev/$PROJECT_ID/${_REPO}/scoaci:$BUILD_ID", "."]
+
+  - id: publicar
+    name: gcr.io/cloud-builders/docker
+    args: ["push", "${_REGIAO}-docker.pkg.dev/$PROJECT_ID/${_REPO}/scoaci:$BUILD_ID"]
+
+  - id: migrar
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -ceu
+      - |
+        gcloud run jobs update ${_JOB_MIGRAR} --region=${_REGIAO} \
+          --image=${_REGIAO}-docker.pkg.dev/$PROJECT_ID/${_REPO}/scoaci:$BUILD_ID
+        gcloud run jobs execute ${_JOB_MIGRAR} --region=${_REGIAO} --wait
+
+  - id: api
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args: ["run", "deploy", "${_SERVICO}", "--region=${_REGIAO}",
+           "--image=${_REGIAO}-docker.pkg.dev/$PROJECT_ID/${_REPO}/scoaci:$BUILD_ID",
+           "--update-env-vars=VERSAO_BUILD=$BUILD_ID"]
+
+  - id: front
+    name: golang:1.24
+    entrypoint: go
+    args: ["run", "./cmd/buildweb"]
+
+  - id: hosting
+    name: node:22
+    entrypoint: npx
+    args: ["--yes", "firebase-tools@latest", "deploy", "--only", "hosting", "--project", "$PROJECT_ID", "--non-interactive"]
+
+images:
+  - "${_REGIAO}-docker.pkg.dev/$PROJECT_ID/${_REPO}/scoaci:$BUILD_ID"

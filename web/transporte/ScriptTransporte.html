@@ -1,0 +1,83 @@
+<script>
+/**
+ * TRANSPORTE SCOACI (substitui o google.script.run do Apps Script)
+ * Mantém exatamente a mesma API encadeável usada pelo front:
+ *   google.script.run.withSuccessHandler(ok).withFailureHandler(falha).nomeDaFuncao(...args)
+ * e a converte em:  POST /api/rpc/nomeDaFuncao  { "args": [...] }
+ *
+ * - Resposta com envelope { ok, code, message, data } -> withSuccessHandler (inclusive erros de negócio, como no GAS).
+ * - Falha de rede / resposta sem envelope              -> withFailureHandler(Error) (o Api.rpc mostra ERRO_REDE).
+ * Injetado automaticamente pelo build (cmd/buildweb); os arquivos originais do front não são alterados.
+ */
+(function () {
+  'use strict';
+  var BASE = (window.SCOACI_API_BASE || '') + '/api/rpc/';
+  var TIMEOUT_MS = 60000;
+
+  // Economia de cota do banco (Neon Free dorme após 5 min sem uso): a sincronização de fundo das
+  // notificações é adiada com a aba oculta ou sem interação há 10 min. Ao voltar, o próprio front
+  // sincroniza (visibilitychange / próximo ciclo de 45 s).
+  var OCIOSO_MS = 10 * 60 * 1000;
+  var ultimaInteracao = Date.now();
+  ['mousemove', 'keydown', 'click', 'scroll', 'touchstart'].forEach(function (ev) {
+    window.addEventListener(ev, function () { ultimaInteracao = Date.now(); }, { passive: true });
+  });
+  function adiavel(funcao, args) {
+    if (funcao !== 'api' || !args || args[1] !== 'notificacoes.sincronizar') return false;
+    return document.hidden || Date.now() - ultimaInteracao > OCIOSO_MS;
+  }
+
+  // X-Requested-With: proteção CSRF. X-Scoaci-Portao: prova do captcha (lista de usuários e login).
+  function cabecalhos() {
+    var h = { 'Content-Type': 'application/json', 'X-Requested-With': 'scoaci' };
+    try { var p = sessionStorage.getItem('scoaci_portao'); if (p) h['X-Scoaci-Portao'] = p; } catch (e) {}
+    return h;
+  }
+
+  function chamar(funcao, args, aoSucesso, aoFalhar) {
+    if (adiavel(funcao, args)) {
+      if (aoSucesso) setTimeout(function () { aoSucesso({ ok: false, code: 'ADIADO', message: '', data: null }); }, 0);
+      return;
+    }
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, TIMEOUT_MS) : null;
+    fetch(BASE + encodeURIComponent(funcao), {
+      method: 'POST',
+      headers: cabecalhos(),
+      credentials: 'same-origin',
+      body: JSON.stringify({ args: args }),
+      signal: ctrl ? ctrl.signal : undefined
+    })
+      .then(function (r) {
+        return r.text().then(function (txt) {
+          var env = null;
+          try { env = txt ? JSON.parse(txt) : null; } catch (e) { /* não é JSON */ }
+          if (env && typeof env.ok === 'boolean') return env;
+          throw new Error('Falha de comunicação com o servidor (HTTP ' + r.status + ').');
+        });
+      })
+      .then(function (env) { if (aoSucesso) aoSucesso(env); })
+      .catch(function (e) {
+        var erro = e && e.name === 'AbortError' ? new Error('O servidor demorou demais para responder.') : e;
+        if (aoFalhar) aoFalhar(erro); else console.error('[transporte]', funcao, erro);
+      })
+      .finally(function () { if (timer) clearTimeout(timer); });
+  }
+
+  function construtor(aoSucesso, aoFalhar) {
+    return new Proxy({}, {
+      get: function (_alvo, prop) {
+        if (prop === 'withSuccessHandler') return function (f) { return construtor(f, aoFalhar); };
+        if (prop === 'withFailureHandler') return function (f) { return construtor(aoSucesso, f); };
+        if (prop === 'withUserObject') return function () { return construtor(aoSucesso, aoFalhar); };
+        if (typeof prop !== 'string' || prop === 'then') return undefined; // não é "thenable"
+        return function () { chamar(prop, Array.prototype.slice.call(arguments), aoSucesso, aoFalhar); };
+      }
+    });
+  }
+
+  window.google = window.google || {};
+  window.google.script = window.google.script || {};
+  window.google.script.run = construtor(null, null);
+})();
+</script>

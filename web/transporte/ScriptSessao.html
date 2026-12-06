@@ -1,0 +1,32 @@
+<!-- ÁREA PROTEGIDA (/app): esta página só é entregue pelo servidor com sessão válida.
+     Se a sessão expirar ou o usuário sair, volta para a entrada pública. Injetado pelo cmd/buildweb. -->
+<script>
+(function () {
+  'use strict';
+  if (typeof Auth === 'undefined') return;
+
+  // Sem sessão válida aqui = voltar para a entrada (captcha + login).
+  Auth.mostrarLogin = function () { location.replace('/'); };
+
+  var encerrarOriginal = Auth.encerrarLocal.bind(Auth);
+  Auth.encerrarLocal = function () {
+    encerrarOriginal();
+    // keepalive: a requisição sobrevive à troca de página; o servidor apaga a sessão do cookie HttpOnly.
+    try {
+      fetch('/api/rpc/logout', { method: 'POST', keepalive: true, credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'scoaci' }, body: '{"args":[]}' })
+        .finally(function () { location.replace('/'); });
+    } catch (e) { location.replace('/'); }
+  };
+
+  var aplicarOriginal = Auth.aplicar.bind(Auth);
+  Auth.aplicar = function (d) {
+    aplicarOriginal(d);
+    var aviso = false;
+    try { aviso = sessionStorage.getItem('scoaci_aviso_senha') === '1'; sessionStorage.removeItem('scoaci_aviso_senha'); } catch (e) {}
+    if (aviso && typeof Modal !== 'undefined') {
+      Modal.aviso('Você está usando a senha padrão (1234). Troque-a em Gestão de Usuários.', { titulo: 'Senha insegura' });
+    }
+  };
+})();
+</script>

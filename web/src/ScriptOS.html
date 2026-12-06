@@ -1,0 +1,362 @@
+<script>
+/* OS: toda comunicação passa por Api.chamar -> Api.rpc (showLoading(true) antes, showLoading(false) em sucesso e falha) */
+window.OSModule = (function () {
+  let lista = [];
+  let filtroStatus = 'FILA';
+  let acaoId = null;
+
+  const ABERTAS = ['Pendente', 'Agendada', 'Em Andamento'];
+  const BADGE_STATUS = {
+    'Pendente': 'bg-amber-100 text-amber-700', 'Agendada': 'bg-blue-100 text-blue-700', 'Em Andamento': 'bg-green-100 text-green-700',
+    'Concluída': 'bg-emerald-100 text-emerald-700', 'Recusada': 'bg-rose-100 text-rose-700'
+  };
+  const BADGE_PRIO = { 5: 'bg-red-50 text-red-700 border-red-200', 4: 'bg-red-50 text-red-700 border-red-200', 3: 'bg-orange-50 text-orange-700 border-orange-200', 2: 'bg-amber-50 text-amber-700 border-amber-200', 1: 'bg-slate-50 text-slate-600 border-slate-200' };
+
+  Views.os = {
+    async aoAbrir() {
+      const b = $('btnOSRecorrentes');
+      if (b) { b.classList.toggle('hidden', !Sessao.ehAdm()); b.classList.toggle('inline-flex', Sessao.ehAdm()); }
+      await Cargos.carregar();
+      carregar();
+    }
+  };
+
+  /* Caixas de seleção de cargos (destino da OS e das recorrentes) */
+  function renderizarDestinos(id, marcados = []) {
+    $(id).innerHTML = Cargos.lista.map(c => `
+      <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs cursor-pointer">
+        <input type="checkbox" value="${esc(c.nome)}" ${marcados.includes(c.nome) ? 'checked' : ''}> ${esc(c.nome)}
+      </label>`).join('');
+  }
+  const lerDestinos = id => [...$(id).querySelectorAll('input:checked')].map(i => i.value);
+  window.renderizarDestinos = renderizarDestinos;   // usados também por OSRec
+  window.lerDestinos = lerDestinos;
+
+  const fmt = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+  const abrir = id => { const m = $(id); m.classList.remove('hidden'); m.classList.add('flex'); };
+  const fechar = id => { const m = $(id); m.classList.add('hidden'); m.classList.remove('flex'); };
+  const achar = id => lista.find(o => o.id === id);
+
+  async function carregar() {
+    const res = await Api.chamar('os.listar');
+    if (res) { lista = res.data || []; renderizar(); }
+    else $('osTableBody').innerHTML = '<tr><td colspan="8" class="text-center py-6 text-red-500">Não foi possível carregar as ordens de serviço.</td></tr>';
+  }
+
+  /** Aplica a resposta de qualquer ação (o servidor devolve a lista já reordenada pela fila). */
+  function aplicar(res) { if (res) { lista = res.data || []; renderizar(); } return !!res; }
+
+  function filtrada() {
+    const t = ($('osSearchInput').value || '').toLowerCase().trim();
+    const ordem = $('osSortSelect').value;
+    const itens = lista.filter(o => {
+      const okStatus = filtroStatus === 'TODAS' || (filtroStatus === 'FILA' ? ABERTAS.includes(o.status) : o.status === filtroStatus);
+      const okBusca = !t || [o.codigo, o.descricao, o.solicitanteNome, o.classeServico].some(v => String(v).toLowerCase().includes(t));
+      return okStatus && okBusca;
+    });
+    if (ordem === 'data_desc') itens.sort((a, b) => new Date(b.criadoEm) - new Date(a.criadoEm));
+    else if (ordem === 'data_asc') itens.sort((a, b) => new Date(a.criadoEm) - new Date(b.criadoEm));
+    else if (ordem === 'codigo_asc') itens.sort((a, b) => String(a.codigo).localeCompare(String(b.codigo)));
+    return itens;   // 'fila': mantém a ordem do servidor
+  }
+
+  function botao(acao, id, cor, icone, titulo) {
+    return `<button onclick="OSModule.${acao}('${id}')" title="${titulo}" class="px-2 py-1 rounded text-[10px] font-bold ${cor} transition"><i class="fa-solid ${icone} mr-1"></i>${titulo}</button>`;
+  }
+
+  function acoes(o) {
+    const g = [];
+    if (o.podeAgir && (o.status === 'Pendente' || o.status === 'Agendada')) {
+      g.push(botao('atender', o.id, 'bg-green-100 text-green-700', 'fa-play', 'Atender'));
+      g.push(botao('abrirAgenda', o.id, 'bg-blue-100 text-blue-700', 'fa-calendar-plus', o.status === 'Agendada' ? 'Reagendar' : 'Agendar'));
+      g.push(botao('abrirRecusa', o.id, 'bg-red-100 text-red-700', 'fa-ban', 'Recusar'));
+    }
+    if (o.podeAgir && o.status === 'Em Andamento') g.push(botao('concluir', o.id, 'bg-emerald-100 text-emerald-700', 'fa-check', 'Concluir'));
+    const ico = (acao, cls, icone, tit) => `<button onclick="OSModule.${acao}('${o.id}')" title="${tit}" class="p-1.5 text-slate-500 ${cls} rounded transition"><i class="fa-solid ${icone}"></i></button>`;
+    g.push(ico('detalhe', 'hover:text-blue-600', 'fa-eye', 'Detalhes'));
+    if (o.status === 'Pendente' || o.status === 'Agendada') g.push(ico('abrirEdicao', 'hover:text-amber-600', 'fa-pen', 'Editar'));
+    if (Sessao.ehAdm()) g.push(ico('excluir', 'hover:text-red-600', 'fa-trash', 'Excluir'));
+    return `<div class="flex flex-wrap justify-end items-center gap-1">${g.join('')}</div>`;
+  }
+
+  function renderizar() {
+    const tb = $('osTableBody');
+    const itens = filtrada();
+    if (!itens.length) { tb.innerHTML = '<tr><td colspan="8" class="text-center py-6 text-slate-400">Nenhuma ordem de serviço encontrada.</td></tr>'; return; }
+    tb.innerHTML = itens.map(o => `
+      <tr class="hover:bg-slate-50 transition">
+        <td class="p-3.5 font-mono font-bold text-blue-600">${o.posicaoFila ? '#' + o.posicaoFila : '—'}</td>
+        <td class="p-3.5 font-bold text-slate-800 whitespace-nowrap">${esc(o.codigo)}</td>
+        <td class="p-3.5 font-medium">${esc(o.classeServico)}
+          <div class="flex flex-wrap gap-1 mt-1">
+            ${o.recorrente ? `<span class="sca-badge sca-badge-cyan" title="${esc(o.recorrenteNome)}"><i class="fa-solid fa-repeat"></i> Recorrente ${esc(o.ocorrencia)}</span>` : ''}
+            ${o.destinos.length ? `<span class="sca-badge sca-badge-gold" title="Direcionada a estes cargos"><i class="fa-solid fa-bullseye"></i> ${esc(o.destinos.join(', '))}</span>` : ''}
+          </div></td>
+        <td class="p-3.5 text-slate-500" title="${esc(o.descricao)}">${esc(o.descricao.length > 45 ? o.descricao.slice(0, 45) + '…' : o.descricao)}</td>
+        <td class="p-3.5">${esc(o.solicitanteNome)}<div class="text-[10px] text-slate-400">${esc(o.solicitanteCargo)}</div></td>
+        <td class="p-3.5"><span class="inline-block px-2 py-0.5 border text-[10px] font-semibold rounded-md ${BADGE_PRIO[o.prioridadeValor] || BADGE_PRIO[1]}">${o.prioridadeValor} · ${esc(o.prioridade)}</span></td>
+        <td class="p-3.5">
+          <span class="inline-block px-2.5 py-1 text-[11px] font-semibold rounded-full ${BADGE_STATUS[o.status] || 'bg-slate-100 text-slate-600'}">${esc(o.status)}</span>
+          ${o.status === 'Agendada' && o.agendadoPara ? `<div class="text-[10px] text-slate-400 mt-1">${fmt(o.agendadoPara)}</div>` : ''}
+          ${o.status === 'Em Andamento' && o.atendidoPor ? `<div class="text-[10px] text-slate-400 mt-1">${esc(o.atendidoPor)}</div>` : ''}
+        </td>
+        <td class="p-3.5">${acoes(o)}</td>
+      </tr>`).join('');
+  }
+
+  /* ----------------------------- Ações de gestão ----------------------------- */
+  async function atender(id) {
+    const o = achar(id); if (!o) return;
+    const sim = await Modal.confirmar(`Iniciar o atendimento da OS ${o.codigo}?\nVocê ficará registrado como atendente.`, { titulo: 'Atender OS', textoOk: 'Atender' });
+    if (!sim) return;
+    const res = await Api.chamar('os.atender', { id }, { sucesso: true });
+    if (!aplicar(res)) await carregar();
+  }
+
+  function abrirRecusa(id) {
+    const o = achar(id); if (!o) return;
+    acaoId = id; $('osRecusarCodigo').textContent = o.codigo; $('osRecusarJustificativa').value = '';
+    abrir('osRecusarModal'); $('osRecusarJustificativa').focus();
+  }
+  async function confirmarRecusa() {
+    const justificativa = $('osRecusarJustificativa').value.trim();
+    if (justificativa.length < 5) { Modal.aviso('Informe a justificativa da recusa (mínimo 5 caracteres).', { titulo: 'Justificativa obrigatória' }); return; }
+    const id = acaoId;
+    const res = await Api.chamar('os.recusar', { id, justificativa }, { sucesso: true });
+    if (res) { fechar('osRecusarModal'); aplicar(res); } else { await carregar(); }
+  }
+
+  function abrirAgenda(id) {
+    const o = achar(id); if (!o) return;
+    acaoId = id; $('osAgendarCodigo').textContent = o.codigo;
+    const base = new Date(Date.now() + 3600000); base.setMinutes(0, 0, 0);
+    const pad = n => String(n).padStart(2, '0');
+    const local = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    $('osAgendarData').value = local(o.agendadoPara ? new Date(o.agendadoPara) : base);
+    $('osAgendarData').min = local(new Date());
+    $('osAgendarObs').value = o.agendadoObs || '';
+    abrir('osAgendarModal');
+  }
+  async function confirmarAgenda() {
+    const dataHora = $('osAgendarData').value;
+    if (!dataHora) { Modal.aviso('Selecione a data e a hora do agendamento.', { titulo: 'Data obrigatória' }); return; }
+    const id = acaoId;
+    const res = await Api.chamar('os.agendar', { id, dataHora, observacao: $('osAgendarObs').value.trim() }, { sucesso: true });
+    if (res) { fechar('osAgendarModal'); aplicar(res); } else { await carregar(); }
+  }
+
+  async function concluir(id) {
+    const o = achar(id); if (!o) return;
+    const sim = await Modal.confirmar(`Concluir a OS ${o.codigo}?`, { titulo: 'Concluir OS', textoOk: 'Concluir' });
+    if (!sim) return;
+    const res = await Api.chamar('os.concluir', { id }, { sucesso: true });
+    if (!aplicar(res)) await carregar();
+  }
+
+  async function excluir(id) {
+    const o = achar(id); if (!o) return;
+    const sim = await Modal.confirmar(`Excluir definitivamente a OS ${o.codigo}?`, { titulo: 'Excluir OS', textoOk: 'Excluir', perigo: true });
+    if (!sim) return;
+    const res = await Api.chamar('os.excluir', { id }, { sucesso: true });
+    if (!aplicar(res)) await carregar();
+  }
+
+  /* ------------------------------ Criar / editar ------------------------------ */
+  function abrirCriacao() {
+    $('osForm').reset(); $('osDocId').value = '';
+    renderizarDestinos('osDestinos', []);
+    $('osModalTitle').textContent = 'Nova Ordem de Serviço';
+    abrir('osFormModal');
+  }
+  function abrirEdicao(id) {
+    const o = achar(id); if (!o) return;
+    $('osDocId').value = o.id; $('osClasseServico').value = o.classeServico;
+    $('osPrioridade').value = String(o.prioridadeValor); $('osDescricao').value = o.descricao;
+    renderizarDestinos('osDestinos', o.destinos || []);
+    $('osModalTitle').textContent = 'Editar OS: ' + o.codigo;
+    abrir('osFormModal');
+  }
+  async function salvarForm(e) {
+    e.preventDefault();
+    const id = $('osDocId').value;
+    const args = { classeServico: $('osClasseServico').value, prioridade: $('osPrioridade').value, descricao: $('osDescricao').value, destinos: lerDestinos('osDestinos') };
+    if (id) args.id = id;
+    const btn = $('btnSaveOS'); btn.disabled = true;
+    try {
+      const res = await Api.chamar(id ? 'os.editar' : 'os.criar', args, { sucesso: true });
+      if (res) { fechar('osFormModal'); aplicar(res); }
+    } finally { btn.disabled = false; }
+  }
+
+  /* -------------------------------- Detalhes -------------------------------- */
+  function detalhe(id) {
+    const o = achar(id); if (!o) return;
+    const linha = (r, v) => v ? `<p><strong class="text-slate-900">${r}:</strong> ${v}</p>` : '';
+    const hist = (o.historico || []).slice().reverse().map(h => `
+      <li class="border-l-2 border-slate-300 pl-3 py-1">
+        <div class="font-semibold text-slate-800">${esc(h.acao)} <span class="font-normal text-slate-400">· ${esc(h.usuario)} · ${fmt(h.ts)}</span></div>
+        ${h.de !== h.para && h.para ? `<div class="text-[11px] text-slate-500">${esc(h.de || '—')} → ${esc(h.para)}</div>` : ''}
+        ${h.obs ? `<div class="text-[11px] text-slate-500 whitespace-pre-wrap">${esc(h.obs)}</div>` : ''}
+      </li>`).join('');
+    $('osDetailContent').innerHTML = `
+      ${linha('Código OS', esc(o.codigo))}
+      ${linha('Posição na fila', o.posicaoFila ? '#' + o.posicaoFila : '')}
+      ${linha('Solicitante', `${esc(o.solicitanteNome)} (${esc(o.solicitanteCargo)})`)}
+      ${linha('Aberta em', fmt(o.criadoEm))}
+      ${o.destinos.length ? linha('Direcionada a', esc(o.destinos.join(', '))) : ''}
+      ${o.recorrente ? linha('Recorrência', `${esc(o.recorrenteNome)} (${esc(o.ocorrencia)})`) : ''}
+      ${linha('Classe', esc(o.classeServico))}
+      ${linha('Prioridade', `${o.prioridadeValor} — ${esc(o.prioridade)}`)}
+      ${linha('Status', esc(o.status))}
+      ${o.atendidoPor ? linha('Atendente', `${esc(o.atendidoPor)} (início em ${fmt(o.atendidoEm)})`) : ''}
+      ${o.agendadoPara ? linha('Agendada para', `${fmt(o.agendadoPara)}${o.agendadoObs ? ' — ' + esc(o.agendadoObs) : ''}`) : ''}
+      ${o.justificativaRecusa ? linha('Recusada por', `${esc(o.recusadoPor)} em ${fmt(o.recusadoEm)}`) + linha('Justificativa', esc(o.justificativaRecusa)) : ''}
+      ${o.concluidoPor ? linha('Concluída por', `${esc(o.concluidoPor)} em ${fmt(o.concluidoEm)}`) : ''}
+      <div class="pt-2 border-t border-slate-100"><strong class="text-slate-900 block mb-1">Descrição integral</strong>
+        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 whitespace-pre-wrap">${esc(o.descricao)}</div></div>
+      <div class="pt-2 border-t border-slate-100"><strong class="text-slate-900 block mb-2">Histórico</strong>
+        <ul class="space-y-1">${hist || '<li class="text-slate-400">Sem registros.</li>'}</ul></div>`;
+    abrir('osDetailModal');
+  }
+
+  /* ------------------------------- Eventos da tela ------------------------------- */
+  function iniciar() {
+    $('osStatusTabs').addEventListener('click', e => {
+      const b = e.target.closest('.os-tab-btn'); if (!b) return;
+      document.querySelectorAll('.os-tab-btn').forEach(x => { x.className = 'os-tab-btn px-3 py-1.5 rounded-md text-slate-600 transition'; });
+      b.className = 'os-tab-btn px-3 py-1.5 rounded-md bg-blue-600 transition';
+      filtroStatus = b.dataset.status; renderizar();
+    });
+    $('osSearchInput').addEventListener('input', window.SCOACI.Utils.debounce(renderizar, 200));
+    $('osSortSelect').addEventListener('change', renderizar);
+    $('osForm').addEventListener('submit', salvarForm);
+  }
+  window.addEventListener('DOMContentLoaded', iniciar);
+
+  return { carregar, abrirCriacao, abrirEdicao, fechar, detalhe, atender, abrirRecusa, confirmarRecusa, abrirAgenda, confirmarAgenda, concluir, excluir };
+})();
+
+/* ============================ OS RECORRENTES (ADM) ============================ */
+window.OSRec = (function () {
+  let lista = [], horarios = [];
+  const DIAS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const abrir = id => { const m = $(id); m.classList.remove('hidden'); m.classList.add('flex'); };
+  const fechar = id => { const m = $(id); m.classList.add('hidden'); m.classList.remove('flex'); };
+  const fmt = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—';
+
+  async function abrirPainel() {
+    abrir('osRecPainel');
+    await Cargos.carregar();
+    const [r, g] = [await Api.chamar('recorrentes.listar'), await Api.chamar('recorrentes.statusGatilho')];
+    if (r) { lista = r.data; renderizar(); }
+    renderizarGatilho(g && g.data.gatilho);
+  }
+
+  function renderizarGatilho(ativo) {
+    $('osRecGatilho').innerHTML = ativo
+      ? '<span class="sca-badge sca-badge-cyan"><i class="fa-solid fa-circle-check"></i> Gatilho de horário ativo (a cada 5 min)</span>'
+      : `<span class="sca-badge sca-badge-red"><i class="fa-solid fa-triangle-exclamation"></i> Gatilho não instalado</span>
+         <button onclick="OSRec.instalarGatilho()" class="ml-2 text-blue-600 hover:underline font-semibold">Instalar agora</button>
+         <div class="text-[11px] text-slate-400 mt-1">Sem o gatilho, as OS só são abertas enquanto alguém estiver usando o sistema.</div>`;
+  }
+
+  async function instalarGatilho() {
+    const res = await Api.chamar('recorrentes.instalarGatilho', {}, { sucesso: true });
+    if (res) renderizarGatilho(true);
+  }
+
+  function renderizar() {
+    const c = $('osRecLista');
+    if (!lista.length) { c.innerHTML = '<p class="text-center text-xs text-slate-400 py-8">Nenhuma OS recorrente cadastrada.</p>'; return; }
+    c.innerHTML = lista.map(m => `
+      <div class="border border-slate-200 rounded-xl p-4 ${m.ativo ? '' : 'opacity-60'}">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-bold text-slate-800 text-sm">${esc(m.nome)} ${m.ativo ? '' : '<span class="sca-badge sca-badge-red">Pausada</span>'}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">${esc(m.classeServico)} · prioridade ${esc(m.prioridadeValor)} (${esc(m.prioridade)})</div>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button data-a="agora" data-id="${esc(m.id)}" class="px-2 py-1 rounded text-[10px] font-bold bg-green-100 text-green-700"><i class="fa-solid fa-bolt mr-1"></i>Abrir agora</button>
+            <button data-a="alternar" data-id="${esc(m.id)}" class="px-2 py-1 rounded text-[10px] font-bold bg-amber-100 text-amber-700"><i class="fa-solid ${m.ativo ? 'fa-pause' : 'fa-play'} mr-1"></i>${m.ativo ? 'Pausar' : 'Ativar'}</button>
+            <button data-a="editar" data-id="${esc(m.id)}" class="px-2 py-1 rounded text-[10px] font-bold bg-blue-100 text-blue-700"><i class="fa-solid fa-pen mr-1"></i>Editar</button>
+            <button data-a="excluir" data-id="${esc(m.id)}" class="px-2 py-1 rounded text-[10px] font-bold bg-red-100 text-red-700"><i class="fa-solid fa-trash mr-1"></i>Excluir</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-1.5 mt-3">
+          ${m.horarios.map(h => `<span class="sca-badge sca-badge-gold">${esc(h)}</span>`).join('')}
+          <span class="sca-badge sca-badge-cyan">${m.horarios.length}x ao dia</span>
+          <span class="text-[11px] text-slate-400 self-center">${m.dias.length === 7 ? 'Todos os dias' : m.dias.map(d => DIAS[d]).join(', ')}</span>
+        </div>
+        <div class="text-[11px] text-slate-500 mt-2">Para: ${m.destinos.length ? esc(m.destinos.join(', ')) : 'todos os cargos'} · Última abertura: ${m.ultimaGeracaoEm ? fmt(m.ultimaGeracaoEm) + ' (' + esc(m.ultimaOcorrencia) + ')' : 'ainda não abriu'}</div>
+      </div>`).join('');
+  }
+
+  const achar = id => lista.find(m => m.id === id);
+
+  async function acao(a, id) {
+    const m = achar(id); if (!m) return;
+    if (a === 'editar') return editar(m);
+    if (a === 'excluir') {
+      if (!(await Modal.confirmar(`Excluir a recorrência '${m.nome}'? As OS já abertas por ela permanecem.`, { titulo: 'Excluir recorrente', textoOk: 'Excluir', perigo: true }))) return;
+    }
+    if (a === 'agora' && !(await Modal.confirmar(`Abrir agora uma OS de '${m.nome}'?`, { titulo: 'Abrir OS agora', textoOk: 'Abrir' }))) return;
+    const rota = { agora: 'recorrentes.abrirAgora', alternar: 'recorrentes.alternar', excluir: 'recorrentes.excluir' }[a];
+    const res = await Api.chamar(rota, { id }, { sucesso: true });
+    if (res) { lista = res.data; renderizar(); if (a === 'agora') OSModule.carregar(); }
+  }
+
+  /* ----------------------------- formulário ----------------------------- */
+  function preparar(m) {
+    $('osRecFormEl').reset();
+    $('recId').value = m ? m.id : '';
+    $('osRecFormTitulo').textContent = m ? 'Editar OS recorrente' : 'Nova OS recorrente';
+    $('recClasse').innerHTML = $('osClasseServico').innerHTML;
+    $('recClasse').value = m ? m.classeServico : '';
+    $('recPrioridade').value = String(m ? m.prioridadeValor : 2);
+    $('recNome').value = m ? m.nome : '';
+    $('recDescricao').value = m ? m.descricao : '';
+    $('recAtivo').checked = m ? m.ativo : true;
+    renderizarDestinos('recDestinos', m ? m.destinos : []);
+    const dias = m ? m.dias : [0, 1, 2, 3, 4, 5, 6];
+    $('recDias').innerHTML = DIAS.map((d, i) => `<label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs cursor-pointer"><input type="checkbox" value="${i}" ${dias.includes(i) ? 'checked' : ''}> ${d}</label>`).join('');
+    horarios = m ? [...m.horarios] : [];
+    renderizarHorarios();
+    abrir('osRecForm');
+  }
+  const novo = () => preparar(null);
+  const editar = m => preparar(m);
+
+  function renderizarHorarios() {
+    horarios.sort();
+    $('recHorarios').innerHTML = horarios.map(h => `<span class="sca-badge sca-badge-gold">${esc(h)} <button type="button" data-h="${esc(h)}" class="ml-1" title="Remover"><i class="fa-solid fa-xmark"></i></button></span>`).join('')
+      || '<span class="text-[11px] text-slate-400">Nenhum horário adicionado.</span>';
+    $('recVezes').textContent = horarios.length ? `${horarios.length}x ao dia` : '';
+  }
+
+  function addHorario() {
+    const v = $('recHorarioInput').value;
+    if (!v) { Modal.aviso('Selecione um horário (HH:MM).'); return; }
+    if (!horarios.includes(v)) horarios.push(v);
+    $('recHorarioInput').value = '';
+    renderizarHorarios();
+  }
+
+  async function salvar(e) {
+    e.preventDefault();
+    const dias = [...$('recDias').querySelectorAll('input:checked')].map(i => Number(i.value));
+    const res = await Api.chamar('recorrentes.salvar', {
+      id: $('recId').value, nome: $('recNome').value, classeServico: $('recClasse').value, prioridade: $('recPrioridade').value,
+      descricao: $('recDescricao').value, destinos: lerDestinos('recDestinos'), horarios, dias, ativo: $('recAtivo').checked
+    }, { sucesso: true });
+    if (res) { lista = res.data; fechar('osRecForm'); renderizar(); }
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    $('osRecFormEl').addEventListener('submit', salvar);
+    $('recHorarios').addEventListener('click', ev => { const b = ev.target.closest('button[data-h]'); if (b) { horarios = horarios.filter(h => h !== b.dataset.h); renderizarHorarios(); } });
+    $('osRecLista').addEventListener('click', ev => { const b = ev.target.closest('button[data-a]'); if (b) acao(b.dataset.a, b.dataset.id); });
+  });
+
+  return { abrirPainel, fechar, novo, addHorario, instalarGatilho };
+})();
+</script>

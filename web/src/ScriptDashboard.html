@@ -1,0 +1,388 @@
+<script>
+let meuGrafico = null, graficoPerd = null, graficoDesarquivados = null;
+let pendentesGlobais = [], peticoesGlobais = [];
+let itemPerdido = null, modoLote = 'manual';
+let dashOSList = [];
+
+// Roteador da View no ciclo SPA
+Views.dashboard = { 
+  aoAbrir(preload) { 
+    preload ? aplicarDashboard(preload) : carregarTelemetria(); 
+  } 
+};
+
+/* Tema dos gráficos (Chart.js é carregado com defer, então só configuramos quando for usar) */
+function temaGraficos() {
+  if (!window.Chart || temaGraficos.ok) return;
+  Chart.defaults.color = '#a8b2d1';
+  Chart.defaults.borderColor = 'rgba(100,255,218,0.08)';
+  temaGraficos.ok = true;
+}
+const cxTxt = c => (c === null || c === undefined) ? 'N/A' : (Number(c) === 0 ? '0 (sequencial)' : c);
+const badgePedido = n => (n || 1) > 1 ? `<span class="sca-badge sca-badge-gold" title="Este processo já constava na fila e foi pedido novamente">Pedido ${n}x</span>` : '';
+
+async function carregarTelemetria() {
+  const res = await Api.chamar('dashboard.carregar');
+  if (res && res.data) aplicarDashboard(res.data);
+}
+
+function aplicarDashboard(d) {
+  if (!d) return;
+  if ($('card-total-rearquivos')) $('card-total-rearquivos').innerText = d.totalRearquivados || 0;
+  if ($('card-total-pendentes')) $('card-total-pendentes').innerText = d.totalPendentes || 0;
+  if ($('card-total-perdidos')) $('card-total-perdidos').innerText = d.perdidos ? d.perdidos.length : 0;
+  if ($('card-a-pegar')) $('card-a-pegar').innerText = d.peticoes ? d.peticoes.length : 0;
+  
+  if (d.grafico) renderizarGraficoTempo(d.grafico);
+  if (d.graficoDesarquivados) renderizarGraficoDesarquivados(d.graficoDesarquivados);
+  if (d.graficoPerdidos) renderizarGraficoPerdidos(d.graficoPerdidos);
+  
+  pendentesGlobais = d.pendentes || [];  filtrarListaPendentes();
+  peticoesGlobais = d.peticoes || [];    filtrarListaPeticoes();
+  renderizarPerdidosResumo(d.perdidos || []);
+  renderizarResumoOS(d.os || { lista: [], totalAbertas: 0 });
+}
+
+function renderizarGraficoTempo(g) {
+  const canvas = $('graficoRearquivoTempo');
+  if (!canvas) return;
+  temaGraficos();
+  const ctx = canvas.getContext('2d');
+  if (meuGrafico) meuGrafico.destroy();
+  meuGrafico = new Chart(ctx, { 
+    type: 'line', 
+    data: { 
+      labels: (g && g.labels && g.labels.length) ? g.labels : ['Sem Dados'], 
+      datasets: [{ label: 'Rearquivados', data: (g && g.valores && g.valores.length) ? g.valores : [0], borderColor: '#64ffda', backgroundColor: 'rgba(100, 255, 218, 0.10)', fill: true, tension: 0.3 }] 
+    }, 
+    options: { responsive: true, maintainAspectRatio: false } 
+  });
+}
+
+function renderizarGraficoDesarquivados(g) {
+  const canvas = $('graficoDesarquivadosTempo');
+  if (!canvas) return;
+  temaGraficos();
+  const ctx = canvas.getContext('2d');
+  if (graficoDesarquivados) graficoDesarquivados.destroy();
+  graficoDesarquivados = new Chart(ctx, { 
+    type: 'bar', 
+    data: { 
+      labels: (g && g.labels && g.labels.length) ? g.labels : ['Sem Dados'], 
+      datasets: [{ label: 'Desarquivados', data: (g && g.valores && g.valores.length) ? g.valores : [0], backgroundColor: '#d4af37', borderRadius: 4 }] 
+    }, 
+    options: { responsive: true, maintainAspectRatio: false } 
+  });
+}
+
+function renderizarGraficoPerdidos(g) {
+  const canvas = $('graficoPerdidos');
+  if (!canvas) return;
+  const vazio = !g || !g.labels || !g.labels.length;
+  const serie = (nome, dados, cor) => ({ label: nome, data: vazio ? [0] : dados, backgroundColor: cor, borderRadius: 3 });
+  temaGraficos();
+  if (graficoPerd) graficoPerd.destroy();
+  graficoPerd = new Chart(canvas.getContext('2d'), {
+    type: 'bar',
+    data: {
+      labels: vazio ? ['Sem Dados'] : g.labels,
+      datasets: [
+        serie('Registrados como perdidos', vazio ? [0] : g.registrados, '#f87171'),
+        serie('Encontrados', vazio ? [0] : g.encontrados, '#64ffda'),
+        serie('Esgotados', vazio ? [0] : g.esgotados, '#8892b0')
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+      scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } }, x: { grid: { display: false } } }
+    }
+  });
+}
+
+function renderizarPerdidosResumo(lista) {
+  const c = $('containerListaPerdidos');
+  if (!c) return;
+  c.innerHTML = '';
+  if (!lista || !lista.length) { 
+    c.innerHTML = '<p class="text-gray-400 text-xs text-center py-8">Nenhum processo em pesquisa.</p>'; 
+    return; 
+  }
+  lista.forEach(p => {
+    const pct = p.totalPlano ? Math.round(100 * p.verificadas / p.totalPlano) : 0;
+    const div = document.createElement('div');
+    div.className = 'p-3 border border-red-100 hover:bg-red-50 rounded-lg cursor-pointer transition';
+    div.innerHTML = `
+      <div class="flex justify-between items-center">
+        <p class="font-bold text-xs font-mono text-gray-800">${esc(p.numeroProcesso)}/${esc(p.anoProcesso)} ${(p.requisitadoVezes || 1) > 1 ? `<span class="sca-badge sca-badge-red">Requisitado ${esc(p.requisitadoVezes)} vezes</span>` : ''}</p>
+        <span class="text-[10px] text-gray-500">cx ${esc(p.caixaOrigem)} • ${esc(p.verificadas)}/${esc(p.totalPlano)}</span>
+      </div>
+      <div class="mt-2 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+        <div class="h-full bg-red-500" style="width:${pct}%"></div>
+      </div>`;
+    div.onclick = () => navegarPara('perdidos', { abrir: p.id });
+    c.appendChild(div);
+  });
+}
+
+function filtrarListaPendentes() {
+  const el = $('pesquisaPendente');
+  const t = el ? el.value.toLowerCase().trim() : '';
+  renderizarPendentes(pendentesGlobais.filter(p => `${p.numeroProcesso}/${p.anoProcesso}`.toLowerCase().includes(t)));
+}
+
+/* ---------- COPIAR LISTA (WhatsApp) ----------
+   Formato:  Lista (rearquivo)
+             Processo 12345/2025 ; Caixa 102
+   Copia o que está na tela: respeita o filtro da caixa de pesquisa (vazio = lista inteira, na ordem da fila). */
+function textoListaPendencias(tipo) {
+  const rearq = tipo === 'rearquivo';
+  const termo = ($(rearq ? 'pesquisaPendente' : 'pesquisaPeticao') || { value: '' }).value.toLowerCase().trim();
+  const base = rearq ? pendentesGlobais : peticoesGlobais;
+  const itens = base.filter(p => `${p.numeroProcesso}/${p.anoProcesso}`.toLowerCase().includes(termo));
+  const linhas = itens.map(p => `Processo ${p.numeroProcesso}/${p.anoProcesso} ; Caixa ${(p.caixa === null || p.caixa === undefined) ? 'N/A' : p.caixa}`);
+  return { itens: itens.length, texto: [`Lista (${tipo})`].concat(linhas).join('\n') };
+}
+
+async function copiarTexto(texto) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(texto); return true; }
+  } catch (e) { /* o iframe do Apps Script pode bloquear a Clipboard API: usa o método alternativo */ }
+  const ta = document.createElement('textarea');
+  ta.value = texto; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:-1000px;opacity:0;';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, texto.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+async function copiarListaPendencias(tipo) {
+  const r = textoListaPendencias(tipo);
+  if (!r.itens) { Modal.aviso('Não há processos na lista para copiar.', { titulo: 'Lista vazia' }); return; }
+  const btn = $(tipo === 'rearquivo' ? 'btnCopiarRearquivo' : 'btnCopiarDesarquivo');
+  const original = btn ? btn.innerHTML : '';
+  if (await copiarTexto(r.texto)) {
+    if (btn) { btn.innerHTML = '<i class="fa-solid fa-check"></i> COPIADO'; setTimeout(() => { btn.innerHTML = original; }, 1800); }
+  } else {
+    Modal.erro('Não foi possível copiar automaticamente. Selecione e copie o texto abaixo:\n\n' + r.texto, { titulo: 'Falha ao copiar' });
+  }
+}
+
+function renderizarPendentes(lista) {
+  const c = $('containerListaPendentes'); 
+  if (!c) return;
+  c.innerHTML = '';
+  if (!lista || !lista.length) { c.innerHTML = '<p class="text-center py-4 text-xs text-gray-400">Nenhum processo.</p>'; return; }
+  lista.forEach(item => {
+    const div = document.createElement('div'); 
+    div.className = 'p-2.5 flex justify-between items-center bg-gray-50 rounded';
+    div.innerHTML = `<div><p class="font-bold text-xs">${esc(item.numeroProcesso)}/${esc(item.anoProcesso)}</p><p class="text-[10px] text-gray-400">cx ${cxTxt(item.caixa)}</p></div>
+                     <div class="flex items-center gap-1">${badgePedido(item.pedidoVezes)}<button class="btn-edit text-blue-500 hover:text-blue-700 p-1"><i class="fa-solid fa-pen"></i></button><button class="btn-ok bg-amber-100 text-amber-700 px-2 py-1 rounded text-[10px] font-bold">Rearquivar</button></div>`;
+    div.querySelector('.btn-edit').onclick = () => abrirEdicaoPendente(item, 'rearquivo');
+    div.querySelector('.btn-ok').onclick = () => confirmarPendente(item, 'rearquivo');
+    c.appendChild(div);
+  });
+}
+
+function filtrarListaPeticoes() {
+  const el = $('pesquisaPeticao');
+  const t = el ? el.value.toLowerCase().trim() : '';
+  renderizarPeticoes(peticoesGlobais.filter(p => `${p.numeroProcesso}/${p.anoProcesso}`.toLowerCase().includes(t)));
+}
+
+function renderizarPeticoes(lista) {
+  const c = $('containerListaPeticoes'); 
+  if (!c) return;
+  c.innerHTML = '';
+  if (!lista || !lista.length) { c.innerHTML = '<p class="text-center py-4 text-xs text-gray-400">Nenhum processo.</p>'; return; }
+  lista.forEach(item => {
+    const div = document.createElement('div'); 
+    div.className = 'p-2.5 flex justify-between items-center bg-gray-50 rounded border-b';
+    div.innerHTML = `<div><p class="font-bold text-xs">${esc(item.numeroProcesso)}/${esc(item.anoProcesso)}</p><p class="text-[10px] text-gray-400">cx ${cxTxt(item.caixa)}</p></div>
+                     <div class="flex items-center gap-1">${badgePedido(item.pedidoVezes)}<button class="btn-edit text-blue-500 hover:text-blue-700 p-1"><i class="fa-solid fa-pen"></i></button><button class="btn-perd bg-red-100 text-red-700 px-2 py-1 rounded text-[10px] font-bold">Perdido</button><button class="btn-ok bg-green-100 text-green-700 px-2 py-1 rounded text-[10px] font-bold">Peguei</button></div>`;
+    div.querySelector('.btn-edit').onclick = () => abrirEdicaoPendente(item, 'desarquivo');
+    div.querySelector('.btn-perd').onclick = () => abrirModalPerdido(item);
+    div.querySelector('.btn-ok').onclick = () => confirmarPendente(item, 'desarquivo');
+    c.appendChild(div);
+  });
+}
+
+function abrirEdicaoPendente(item, tipo) {
+  if ($('editPendId')) $('editPendId').value = item.id;
+  if ($('editPendProcesso')) $('editPendProcesso').value = `${item.numeroProcesso}/${item.anoProcesso}`;
+  if ($('editPendCaixa')) $('editPendCaixa').value = (item.caixa === null || item.caixa === undefined) ? '' : item.caixa;
+  if ($('modalEditarPendente')) $('modalEditarPendente').classList.remove('hidden');
+}
+
+async function salvarEdicaoPendente() {
+  const r = parseProcessoEAno($('editPendProcesso') ? $('editPendProcesso').value : '');
+  if (!r.valido) { Modal.erro(r.mensagem); return; }
+  const res = await Api.chamar('pendencias.editar', { 
+    id: $('editPendId') ? $('editPendId').value : '', 
+    numeroProcesso: r.numeroProcesso, 
+    anoProcesso: r.anoProcesso, 
+    caixa: $('editPendCaixa') ? $('editPendCaixa').value : '' 
+  }, { sucesso: true });
+  if (res) { 
+    if ($('modalEditarPendente')) $('modalEditarPendente').classList.add('hidden'); 
+    aplicarDashboard(res.data); 
+  }
+}
+
+async function confirmarPendente(item, tipo) {
+  const res = await Api.chamar('pendencias.confirmar', { id: item.id, tipo: tipo }, { sucesso: true });
+  if (res && res.data) aplicarDashboard(res.data); else carregarTelemetria();
+}
+
+function abrirModalPendencias(tipo) {
+  if ($('modalLoteTipo')) $('modalLoteTipo').value = tipo;
+  if ($('modalLoteTitulo')) {
+    $('modalLoteTitulo').innerHTML = tipo === 'rearquivo' 
+      ? '<i class="fa-solid fa-boxes-stacked text-amber-600"></i> Lote Rearquivo' 
+      : '<i class="fa-solid fa-hand text-blue-600"></i> Lote Desarquivo';
+  }
+  if ($('arquivoTxtLote')) $('arquivoTxtLote').value = '';
+  if ($('nomeArquivoSelecionado')) $('nomeArquivoSelecionado').innerText = 'Clique para selecionar';
+  alternarTabLote('manual');
+  if ($('modalPendenciasLote')) $('modalPendenciasLote').classList.remove('hidden');
+  if ($('inputsLoteContainer')) {
+    $('inputsLoteContainer').innerHTML = ''; 
+    adicionarCampoLote();
+  }
+}
+
+function fecharModalPendencias() { 
+  if ($('modalPendenciasLote')) $('modalPendenciasLote').classList.add('hidden'); 
+}
+
+function alternarTabLote(modo) {
+  modoLote = modo;
+  if (modo === 'manual') { 
+    if ($('painelLoteManual')) $('painelLoteManual').classList.remove('hidden'); 
+    if ($('painelLoteTxt')) $('painelLoteTxt').classList.add('hidden'); 
+  } else { 
+    if ($('painelLoteManual')) $('painelLoteManual').classList.add('hidden'); 
+    if ($('painelLoteTxt')) $('painelLoteTxt').classList.remove('hidden'); 
+  }
+}
+
+function adicionarCampoLote() {
+  const c = $('inputsLoteContainer');
+  if (!c) return;
+  const i = document.createElement('input');
+  i.type = 'text'; i.placeholder = 'Processo (ex: 1234/98)...'; 
+  i.className = 'w-full p-2 border rounded text-xs outline-none focus:ring-2 focus:ring-blue-500 lote-input';
+  i.oninput = () => { 
+    const ins = c.querySelectorAll('.lote-input'); 
+    if (ins[ins.length-1] === i && i.value.trim() !== '') adicionarCampoLote(); 
+  };
+  c.appendChild(i); 
+  if (c.children.length === 1) i.focus();
+}
+
+async function processarEnvioLote() {
+  const tipo = $('modalLoteTipo') ? $('modalLoteTipo').value : 'rearquivo';
+  if (modoLote === 'manual') {
+    const processos = [];
+    document.querySelectorAll('.lote-input').forEach(i => {
+      const v = i.value.trim(); if (!v) return;
+      const r = parseProcessoEAno(v); 
+      if (r.valido) processos.push({ numeroProcesso: r.numeroProcesso, anoProcesso: r.anoProcesso });
+    });
+    if (!processos.length) { Modal.erro('Informe ao menos um processo válido.'); return; }
+    const res = await Api.chamar('pendencias.cadastrar', { processos, tipo }, { sucesso: true });
+    if (res) { fecharModalPendencias(); aplicarDashboard(res.data); }
+  } else {
+    const file = $('arquivoTxtLote') ? $('arquivoTxtLote').files[0] : null;
+    if (!file) { Modal.erro('Selecione um arquivo .txt.'); return; }
+    const reader = new FileReader();
+    reader.onload = async (e) => {
+      const res = await Api.chamar('pendencias.importarTxt', { conteudoTxt: e.target.result, tipo }, { sucesso: true });
+      if (res) { fecharModalPendencias(); aplicarDashboard(res.data); }
+    };
+    reader.onerror = () => Modal.erro('Não foi possível ler o arquivo selecionado.');
+    reader.readAsText(file);
+  }
+}
+
+function atualizarNomeArquivo(i) { 
+  if (i.files[0] && $('nomeArquivoSelecionado')) $('nomeArquivoSelecionado').innerText = i.files[0].name; 
+}
+
+function abrirModalPerdido(item) {
+  itemPerdido = item;
+  if ($('perdidoProcesso')) $('perdidoProcesso').textContent = `${item.numeroProcesso}/${item.anoProcesso}`;
+  if ($('perdidoCaixa')) $('perdidoCaixa').value = (item.caixa === null || item.caixa === undefined) ? '' : item.caixa;
+  if ($('perdidoRaio')) $('perdidoRaio').value = 5;
+  if ($('modalPerdido')) $('modalPerdido').classList.remove('hidden');
+}
+
+function fecharModalPerdido() { 
+  if ($('modalPerdido')) $('modalPerdido').classList.add('hidden'); 
+  itemPerdido = null; 
+}
+
+async function confirmarPerdido() {
+  if (!itemPerdido) return;
+  const res = await Api.chamar('perdidos.registrar', { 
+    id: itemPerdido.id, 
+    caixa: $('perdidoCaixa') ? $('perdidoCaixa').value : '', 
+    raio: $('perdidoRaio') ? $('perdidoRaio').value : 5 
+  }, { sucesso: true });
+  if (res) { fecharModalPerdido(); aplicarDashboard(res.data); }
+}
+
+/* =========================================================================
+   RESUMO DE OS NO DASHBOARD (vem no payload do dashboard, já na ordem da fila de prioridade)
+   ========================================================================= */
+function renderizarResumoOS(resumo) {
+  const container = $('dashboardOSListSummary');
+  if (!container) return;
+  dashOSList = resumo.lista || [];
+  if ($('dashOSTotal')) $('dashOSTotal').textContent = resumo.totalAbertas || 0;
+
+  if (!dashOSList.length) {
+    container.innerHTML = '<div class="py-4 text-center text-xs text-slate-400">Nenhuma ordem de serviço em aberto.</div>';
+    return;
+  }
+  const badgePrio = { 5: 'bg-red-100 text-red-700', 4: 'bg-red-100 text-red-700', 3: 'bg-orange-50 text-orange-700', 2: 'bg-amber-100 text-amber-700', 1: 'bg-slate-100 text-slate-600' };
+  container.innerHTML = dashOSList.map(os => `
+    <div onclick="openDashOSDetail('${esc(os.id)}')" class="py-3 flex items-center justify-between hover:bg-slate-50 cursor-pointer px-2 rounded-lg transition">
+      <div class="min-w-0">
+        <div class="font-bold text-xs text-slate-800"><span class="text-blue-600 font-mono">#${esc(os.posicaoFila)}</span> ${esc(os.codigo)} - <span class="font-normal text-slate-600">${esc(os.classeServico)}</span></div>
+        <div class="text-[11px] text-slate-500 mt-0.5 truncate">${esc(os.descricao)}</div>
+      </div>
+      <div class="text-right shrink-0 pl-3">
+        <span class="inline-block px-2 py-0.5 text-[10px] font-semibold rounded ${badgePrio[os.prioridadeValor] || badgePrio[1]} mb-1">${esc(os.prioridadeValor)} · ${esc(os.prioridade)}</span>
+        <div class="text-[10px] text-slate-400 font-medium">${esc(os.status)} · ${esc(os.solicitanteCargo)}</div>
+      </div>
+    </div>`).join('');
+}
+
+function openDashOSDetail(id) {
+  const os = dashOSList.find(i => i.id === id);
+  if (!os) return;
+  const fmtD = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '-';
+  const bodyEl = $('dashOSModalBody');
+  if (bodyEl) {
+    bodyEl.innerHTML = `
+      <p><strong class="text-slate-900">Código OS:</strong> ${esc(os.codigo)} (posição #${esc(os.posicaoFila)} na fila)</p>
+      <p><strong class="text-slate-900">Solicitante:</strong> ${esc(os.solicitanteNome)} (${esc(os.solicitanteCargo)})</p>
+      <p><strong class="text-slate-900">Aberta em:</strong> ${fmtD(os.criadoEm)}</p>
+      <p><strong class="text-slate-900">Status:</strong> ${esc(os.status)}${os.atendidoPor ? ' — ' + esc(os.atendidoPor) : ''}${os.agendadoPara ? ' — ' + fmtD(os.agendadoPara) : ''}</p>
+      <div class="pt-2 border-t border-slate-100 mt-2">
+        <strong class="text-slate-900 block mb-1">Ordem / Texto Integral:</strong>
+        <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 whitespace-pre-wrap">${esc(os.descricao)}</div>
+      </div>
+      <button onclick="closeDashOSModal(); navegarPara('os')" class="mt-2 text-xs text-blue-600 hover:underline">Abrir no módulo de OS</button>`;
+  }
+  const modal = $('dashOSModal');
+  if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+}
+
+function closeDashOSModal() {
+  const modal = $('dashOSModal');
+  if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+}
+</script>

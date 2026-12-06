@@ -1,0 +1,243 @@
+<section id="view-dashboard" class="space-y-6 hidden">
+  <!-- CABEÇALHO DA DASHBOARD -->
+  <div class="flex justify-between items-center">
+    <h1 class="text-xl sm:text-2xl font-bold text-gray-800">Telemetria & Dashboard</h1>
+  </div>
+
+  <!-- TOP 4 CARDS -->
+  <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6 mb-6">
+    <!-- CARD 1: REARQUIVADOS -->
+    <div class="bg-white p-3.5 sm:p-5 rounded-xl shadow-sm border border-gray-200 flex items-center justify-between">
+      <div>
+        <p class="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wider">Rearquivados</p>
+        <h3 id="card-total-rearquivos" class="text-lg sm:text-2xl font-extrabold text-gray-800 mt-1">0</h3>
+      </div>
+      <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+        <i class="fa-solid fa-box-archive text-base sm:text-xl"></i>
+      </div>
+    </div>
+
+    <!-- CARD 2: PENDENTES DE REARQUIVO -->
+    <div class="bg-white p-3.5 sm:p-5 rounded-xl shadow-sm border border-gray-200 flex items-center justify-between">
+      <div>
+        <p class="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wider">Pendentes Rearq.</p>
+        <h3 id="card-total-pendentes" class="text-lg sm:text-2xl font-extrabold text-amber-600 mt-1">0</h3>
+      </div>
+      <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+        <i class="fa-solid fa-list-check text-base sm:text-xl"></i>
+      </div>
+    </div>
+
+    <!-- CARD 3: PERDIDOS -->
+    <div class="bg-white p-3.5 sm:p-5 rounded-xl shadow-sm border border-gray-200 flex items-center justify-between">
+      <div>
+        <p class="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wider">Perdidos</p>
+        <h3 id="card-total-perdidos" class="text-lg sm:text-2xl font-extrabold text-red-600 mt-1">0</h3>
+      </div>
+      <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg bg-red-50 text-red-600 flex items-center justify-center shrink-0">
+        <i class="fa-solid fa-magnifying-glass-location text-base sm:text-xl"></i>
+      </div>
+    </div>
+
+    <!-- CARD 4: PENDENTES DE DESARQUIVO -->
+    <div class="bg-white p-3.5 sm:p-5 rounded-xl shadow-sm border border-gray-200 flex items-center justify-between">
+      <div>
+        <p class="text-[10px] sm:text-xs font-semibold text-gray-500 uppercase tracking-wider">Pendentes Desarq.</p>
+        <h3 id="card-a-pegar" class="text-lg sm:text-2xl font-extrabold text-blue-600 mt-1">0</h3>
+      </div>
+      <div class="w-9 h-9 sm:w-12 sm:h-12 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+        <i class="fa-solid fa-hand text-base sm:text-xl"></i>
+      </div>
+    </div>
+  </div>
+
+  <!-- PRIMEIRA ÁREA: REARQUIVOS NO TEMPO + LISTA PENDENTES DE REARQUIVO -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 mb-6">
+    <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-gray-200 lg:col-span-2 flex flex-col justify-between">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-sm sm:text-base font-bold text-gray-800 flex items-center gap-2">
+          <i class="fa-solid fa-chart-line text-blue-600"></i> Processos Rearquivados no Tempo
+        </h2>
+      </div>
+      <div class="relative h-56 sm:h-64 w-full"><canvas id="graficoRearquivoTempo"></canvas></div>
+    </div>
+
+    <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-gray-200 lg:col-span-1 flex flex-col h-[380px]">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-gray-800 flex items-center gap-2">
+          <i class="fa-solid fa-list-ul text-amber-600"></i> Pendentes de Rearquivo
+        </h2>
+        <div class="flex items-center gap-1.5">
+          <button id="btnCopiarRearquivo" onclick="copiarListaPendencias('rearquivo')" title="Copia a lista em texto para colar no WhatsApp" class="bg-gray-200 hover:bg-gray-300 font-bold px-2.5 py-1 rounded text-xs transition"><i class="fa-regular fa-copy"></i> COPIAR</button>
+          <button onclick="abrirModalPendencias('rearquivo')" class="bg-amber-600 hover:bg-amber-700 text-white font-bold px-2.5 py-1 rounded text-xs transition">+ CADASTRAR</button>
+        </div>
+      </div>
+      <input type="text" id="pesquisaPendente" oninput="filtrarListaPendentes()" placeholder="🔍 Pesquisar processo..." class="w-full p-2 mb-3 border rounded text-xs outline-none focus:ring-2 focus:ring-amber-500">
+      <div id="containerListaPendentes" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- SEGUNDA ÁREA: DESARQUIVOS NO TEMPO + LISTA PENDENTES DE DESARQUIVO -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 mb-6">
+    <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-gray-200 lg:col-span-2 flex flex-col justify-between">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-sm sm:text-base font-bold text-gray-800 flex items-center gap-2">
+          <i class="fa-solid fa-chart-simple text-blue-600"></i> Processos Desarquivados no Tempo
+        </h2>
+      </div>
+      <div class="relative h-56 sm:h-64 w-full"><canvas id="graficoDesarquivadosTempo"></canvas></div>
+    </div>
+
+    <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-gray-200 lg:col-span-1 flex flex-col h-[380px]">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-gray-800 flex items-center gap-2">
+          <i class="fa-solid fa-hand text-blue-600"></i> Pendentes de Desarquivo
+        </h2>
+        <div class="flex items-center gap-1.5">
+          <button id="btnCopiarDesarquivo" onclick="copiarListaPendencias('desarquivo')" title="Copia a lista em texto para colar no WhatsApp" class="bg-gray-200 hover:bg-gray-300 font-bold px-2.5 py-1 rounded text-xs transition"><i class="fa-regular fa-copy"></i> COPIAR</button>
+          <button onclick="abrirModalPendencias('desarquivo')" class="bg-blue-600 hover:bg-blue-700 text-white font-bold px-2.5 py-1 rounded text-xs transition">+ CADASTRAR</button>
+        </div>
+      </div>
+      <input type="text" id="pesquisaPeticao" oninput="filtrarListaPeticoes()" placeholder="🔍 Pesquisar processo..." class="w-full p-2 mb-3 border rounded text-xs outline-none focus:ring-2 focus:ring-blue-500">
+      <div id="containerListaPeticoes" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- TERCEIRA ÁREA: GRÁFICO PERDIDOS POR DIA + LISTA PERDIDOS EM PESQUISA -->
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+    <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-gray-200 lg:col-span-2 flex flex-col justify-between">
+      <div class="flex justify-between items-center mb-4">
+        <h2 class="text-sm sm:text-base font-bold text-gray-800 flex items-center gap-2">
+          <i class="fa-solid fa-chart-column text-red-600"></i> Processos Perdidos por Dia
+        </h2>
+        <span class="text-[10px] sm:text-xs text-gray-400">Registrados, encontrados e esgotados</span>
+      </div>
+      <div class="relative h-56 sm:h-64 w-full"><canvas id="graficoPerdidos"></canvas></div>
+    </div>
+
+    <div class="bg-white p-4 sm:p-6 rounded-xl shadow-sm border border-gray-200 lg:col-span-1 flex flex-col h-[380px]">
+      <div class="flex justify-between items-center mb-3">
+        <h2 class="text-sm sm:text-base font-bold text-gray-800 flex items-center gap-2">
+          <i class="fa-solid fa-magnifying-glass-location text-red-600"></i> Perdidos em Pesquisa
+        </h2>
+        <button onclick="navegarPara('perdidos')" class="text-xs text-blue-600 hover:underline font-medium">Ver painel completo</button>
+      </div>
+      <div id="containerListaPerdidos" class="flex-1 overflow-y-auto space-y-2 pr-1"></div>
+    </div>
+  </div>
+
+  <!-- Seção: Resumo de Ordens de Serviço (Ordem da fila) -->
+  <div class="mt-6 bg-white p-5 rounded-xl shadow-sm border border-slate-200">
+    <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+      <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+        <i class="fa-solid fa-list-check text-blue-600"></i> Próximas Ordens de Serviço (<span id="dashOSTotal">0</span> em aberto)
+      </h3>
+      <span class="text-[10px] font-semibold uppercase bg-slate-100 text-slate-600 px-2.5 py-1 rounded-md">Ordem da fila</span>
+    </div>
+    <div id="dashboardOSListSummary" class="divide-y divide-slate-100">
+      <div class="py-4 text-center text-xs text-slate-400">Carregando...</div>
+    </div>
+  </div>
+
+  <!-- Modal de Detalhes da OS no Dashboard -->
+  <div id="dashOSModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-md overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200">
+        <h3 class="font-bold text-slate-800 text-sm">Detalhamento da Ordem de Serviço</h3>
+        <button onclick="closeDashOSModal()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div id="dashOSModalBody" class="p-5 text-xs text-slate-700 space-y-2"></div>
+      <div class="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+        <button onclick="closeDashOSModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold rounded-lg text-xs">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CADASTRAR PENDÊNCIAS EM LOTE -->
+  <div id="modalPendenciasLote" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-md p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 id="modalLoteTitulo" class="text-base font-bold text-gray-800 flex items-center gap-2"></h3>
+        <button onclick="fecharModalPendencias()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <input type="hidden" id="modalLoteTipo">
+
+      <!-- TABS DE MODOS -->
+      <div class="flex border-b text-xs font-semibold">
+        <button type="button" onclick="alternarTabLote('manual')" class="py-2 px-4 border-b-2 border-blue-600 text-blue-600 focus:outline-none">Manual (Digitação)</button>
+        <button type="button" onclick="alternarTabLote('txt')" class="py-2 px-4 text-gray-500 hover:text-gray-700 focus:outline-none">Importar TXT</button>
+      </div>
+
+      <!-- PAINEL MANUAL -->
+      <div id="painelLoteManual" class="space-y-3">
+        <p class="text-xs text-gray-500">Digite o número do processo (Ex: 1234/2026):</p>
+        <div id="inputsLoteContainer" class="space-y-2 max-h-48 overflow-y-auto pr-1"></div>
+      </div>
+
+      <!-- PAINEL TXT -->
+      <div id="painelLoteTxt" class="space-y-3 hidden">
+        <label class="block text-xs font-semibold text-gray-600">Selecione o arquivo .txt:</label>
+        <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center cursor-pointer hover:bg-gray-50 transition" onclick="$('arquivoTxtLote').click()">
+          <i class="fa-solid fa-file-arrow-up text-2xl text-gray-400 mb-1"></i>
+          <p id="nomeArquivoSelecionado" class="text-xs text-gray-600">Clique para selecionar</p>
+        </div>
+        <input type="file" id="arquivoTxtLote" accept=".txt" class="hidden" onchange="atualizarNomeArquivo(this)">
+      </div>
+
+      <div class="flex gap-2 pt-3 border-t">
+        <button type="button" onclick="fecharModalPendencias()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Cancelar</button>
+        <button type="button" onclick="processarEnvioLote()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-xs transition">Salvar Lote</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR PENDÊNCIA -->
+  <div id="modalEditarPendente" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-sm p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="text-base font-bold text-gray-800 flex items-center gap-2">
+          <i class="fa-solid fa-pen text-blue-600"></i> Editar Pendência
+        </h3>
+        <button onclick="$('modalEditarPendente').classList.add('hidden')" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <input type="hidden" id="editPendId">
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Processo / Ano</label>
+        <input type="text" id="editPendProcesso" placeholder="Ex: 1234/98" class="w-full p-2 border rounded-lg text-sm font-mono outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Caixa (Opcional)</label>
+        <input type="number" id="editPendCaixa" min="0" placeholder="Ex: 102 (0 = caixa sequencial)" class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+      <div class="flex gap-2 pt-3 border-t">
+        <button type="button" onclick="$('modalEditarPendente').classList.add('hidden')" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Cancelar</button>
+        <button type="button" onclick="salvarEdicaoPendente()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-xs transition">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: REGISTRAR COMO PERDIDO -->
+  <div id="modalPerdido" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-sm p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="text-base font-bold text-gray-800 flex items-center gap-2">
+          <i class="fa-solid fa-triangle-exclamation text-red-600"></i> Processo Perdido
+        </h3>
+        <button onclick="fecharModalPerdido()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-gray-600">Cadastrar processo <b id="perdidoProcesso" class="font-mono text-gray-800"></b> na lista de pesquisas de perdidos?</p>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Caixa de Origem</label>
+        <input type="number" id="perdidoCaixa" min="0" max="12500" placeholder="Ex: 102 (0 = caixa sequencial)" class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-red-500">
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-gray-600 mb-1">Raio X (± caixas) — base dos POPs</label>
+        <input type="number" id="perdidoRaio" value="5" min="1" max="50" class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-red-500">
+      </div>
+      <div class="flex gap-2 pt-3 border-t">
+        <button type="button" onclick="fecharModalPerdido()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Cancelar</button>
+        <button type="button" onclick="confirmarPerdido()" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded-lg text-xs transition">Confirmar</button>
+      </div>
+    </div>
+  </div>
+</section>

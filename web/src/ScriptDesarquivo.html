@@ -1,0 +1,143 @@
+<script>
+let desarqGlobais = [];
+let ordenacaoDesarq = { coluna: 'dataHora', asc: false };
+
+Views.desarquivo = { aoAbrir() { resetFormDesarq(); carregarDesarquivo(); } };
+
+async function carregarDesarquivo() {
+  const res = await Api.chamar('desarquivo.listar');
+  desarqGlobais = (res && res.data && res.data.lista) ? res.data.lista : [];
+  filtrarEOrdenarDesarquivo();
+}
+
+function alternarOrdenacaoDesarq(coluna) {
+  if (ordenacaoDesarq.coluna === coluna) {
+    ordenacaoDesarq.asc = !ordenacaoDesarq.asc;
+  } else {
+    ordenacaoDesarq.coluna = coluna;
+    ordenacaoDesarq.asc = true;
+  }
+  filtrarEOrdenarDesarquivo();
+}
+
+function parseDataBrSortDesarq(s) {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}):(\d{2})/.exec(s || '');
+  return m ? `${m[3]}${m[2]}${m[1]}${m[4]}${m[5]}` : '';
+}
+
+function filtrarEOrdenarDesarquivo() {
+  const termo = ($('pesquisaDesarq') ? $('pesquisaDesarq').value : '').toLowerCase().trim();
+
+  let filtrados = desarqGlobais.filter(r => {
+    if (!termo) return true;
+    const procAno = `${r.numeroProcesso}/${r.anoProcesso}`.toLowerCase();
+    const numero = String(r.numeroProcesso || '').toLowerCase();
+    const ano = String(r.anoProcesso || '').toLowerCase();
+    const nome = String(r.nome || '').toLowerCase();
+    const caixa = String(r.caixa || '').toLowerCase();
+    return procAno.includes(termo) || numero.includes(termo) || ano.includes(termo) || nome.includes(termo) || caixa.includes(termo);
+  });
+
+  const { coluna, asc } = ordenacaoDesarq;
+  const mult = asc ? 1 : -1;
+
+  filtrados.sort((a, b) => {
+    if (coluna === 'dataHora') {
+      return parseDataBrSortDesarq(a.dataHora).localeCompare(parseDataBrSortDesarq(b.dataHora)) * mult;
+    }
+    if (coluna === 'nome') {
+      return String(a.nome || '').localeCompare(String(b.nome || ''), 'pt-BR') * mult;
+    }
+    if (coluna === 'proc') {
+      if (Number(a.anoProcesso) !== Number(b.anoProcesso)) {
+        return (Number(a.anoProcesso) - Number(b.anoProcesso)) * mult;
+      }
+      return (Number(a.numeroProcesso) - Number(b.numeroProcesso)) * mult;
+    }
+    if (coluna === 'caixa') {
+      const cxA = a.caixa !== null && a.caixa !== undefined ? Number(a.caixa) : -1;
+      const cxB = b.caixa !== null && b.caixa !== undefined ? Number(b.caixa) : -1;
+      return (cxA - cxB) * mult;
+    }
+    return 0;
+  });
+
+  ['dataHora', 'nome', 'proc', 'caixa'].forEach(c => {
+    const el = $(`sortIconDesarq_${c}`);
+    if (!el) return;
+    if (c === coluna) {
+      el.className = `fa-solid fa-sort-${asc ? 'up' : 'down'} text-blue-600 ml-1`;
+    } else {
+      el.className = 'fa-solid fa-sort text-gray-400 ml-1';
+    }
+  });
+
+  renderizarTabelaDesarquivo(filtrados);
+}
+
+function renderizarTabelaDesarquivo(lista) {
+  const tb = $('tbDesarq');
+  if (!tb) return;
+  tb.innerHTML = '';
+
+  if (!lista || !lista.length) {
+    tb.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-gray-400">Nenhum registro encontrado.</td></tr>';
+    return;
+  }
+
+  lista.forEach(r => {
+    const tr = document.createElement('tr');
+    tr.className = 'hover:bg-gray-50';
+    tr.innerHTML = `
+      <td class="p-2.5 font-mono text-[11px] whitespace-nowrap">${esc(r.dataHora)}</td>
+      <td class="p-2.5 font-medium">${esc(r.nome)}</td>
+      <td class="p-2.5 font-mono">${esc(r.numeroProcesso)}/${esc(r.anoProcesso)} ${(r.pedidoVezes || 1) > 1 ? `<span class="sca-badge sca-badge-gold">Pedido ${esc(r.pedidoVezes)}x</span>` : ''}</td>
+      <td class="p-2.5">${(r.caixa !== null && r.caixa !== undefined) ? esc(r.caixa) : '<span class="text-gray-400">N/A</span>'}</td>
+      <td class="p-2.5 text-center space-x-2">
+        <button class="btn-edit text-blue-600 hover:text-blue-800 p-1" title="Editar"><i class="fa-solid fa-pen"></i></button>
+        <button class="btn-del text-red-500 hover:text-red-700 p-1" title="Excluir"><i class="fa-solid fa-trash"></i></button>
+      </td>`;
+    tr.querySelector('.btn-edit').onclick = () => preEditDesarq(r);
+    tr.querySelector('.btn-del').onclick = () => delDesarq(r);
+    tb.appendChild(tr);
+  });
+}
+
+async function enviarDesarquivo(e) {
+  e.preventDefault();
+  const r = parseProcessoEAno($('procDesarq').value);
+  if (!r.valido) { Modal.erro(r.mensagem); return; }
+  const res = await Api.chamar('desarquivo.salvar', { 
+    id: $('idDesarq').value, 
+    numeroProcesso: r.numeroProcesso, 
+    anoProcesso: r.anoProcesso, 
+    caixa: $('caixaDesarq').value, 
+    dataHora: $('dataDesarq').value 
+  }, { sucesso: true });
+
+  if (res) { resetFormDesarq(); carregarDesarquivo(); }
+}
+
+function preEditDesarq(r) {
+  $('idDesarq').value = r.id; 
+  $('procDesarq').value = `${r.numeroProcesso}/${r.anoProcesso}`; 
+  $('caixaDesarq').value = r.caixa ?? '';
+  $('btnCancDesarq').classList.remove('hidden'); 
+  $('btnSalvarDesarq').innerText = 'Salvar';
+}
+
+function resetFormDesarq() { 
+  $('formDesarquivo').reset(); 
+  $('idDesarq').value = ''; 
+  $('btnCancDesarq').classList.add('hidden'); 
+  $('btnSalvarDesarq').innerText = 'Gravar'; 
+}
+
+async function delDesarq(r) {
+  const sim = await Modal.confirmar(`Remover o registro do processo ${r.numeroProcesso}/${r.anoProcesso}?`, { perigo: true });
+  if (sim) { 
+    const res = await Api.chamar('desarquivo.excluir', { id: r.id }, { sucesso: true }); 
+    if (res) carregarDesarquivo(); 
+  }
+}
+</script>
