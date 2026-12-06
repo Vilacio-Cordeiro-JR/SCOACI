@@ -119,13 +119,15 @@ type OS struct {
 	Historico        []Evento
 	PodeAgir         bool
 	PosicaoFila      int // 0 = fora da fila (fechada)
+	Comentarios      int
 }
 
 const selOS = `SELECT o.id, o.codigo, o.sequencial, o.classe_servico, o.descricao, o.prioridade, o.status, o.solicitante_nome, o.solicitante_cargo,
 	COALESCE(c.peso, CASE WHEN o.solicitante_cargo = 'Administrador' THEN 3 ELSE 1 END), array_to_json(o.destinos)::text,
 	COALESCE(o.atendido_por,''), o.atendido_em, o.agendado_para, COALESCE(o.agendado_por,''), COALESCE(o.agendado_obs,''),
 	COALESCE(o.recusado_por,''), o.recusado_em, COALESCE(o.justificativa_recusa,''), COALESCE(o.concluido_por,''), o.concluido_em,
-	COALESCE(o.recorrente_id, 0), COALESCE(o.recorrente_nome,''), COALESCE(o.ocorrencia,''), o.criado_em, o.atualizado_em
+	COALESCE(o.recorrente_id, 0), COALESCE(o.recorrente_nome,''), COALESCE(o.ocorrencia,''), o.criado_em, o.atualizado_em,
+	(SELECT count(*) FROM os_comentarios k WHERE k.os_id = o.id)
 	FROM ordens_servico o LEFT JOIN cargos c ON c.nome = o.solicitante_cargo`
 
 func nt(n sql.NullTime) *time.Time {
@@ -142,7 +144,7 @@ func scanOS(s interface{ Scan(...any) error }) (OS, error) {
 	var at, ag, rc, cc sql.NullTime
 	err := s.Scan(&o.ID, &o.Codigo, &o.Sequencial, &o.Classe, &o.Descricao, &o.Prioridade, &o.Status, &o.SolicitanteNome, &o.SolicitanteCargo,
 		&o.SolicitantePeso, &dest, &o.AtendidoPor, &at, &ag, &o.AgendadoPor, &o.AgendadoObs, &o.RecusadoPor, &rc, &o.Justificativa,
-		&o.ConcluidoPor, &cc, &o.RecorrenteID, &o.RecorrenteNome, &o.Ocorrencia, &o.CriadoEm, &o.AtualizadoEm)
+		&o.ConcluidoPor, &cc, &o.RecorrenteID, &o.RecorrenteNome, &o.Ocorrencia, &o.CriadoEm, &o.AtualizadoEm, &o.Comentarios)
 	o.Destinos = jsonLista(dest)
 	o.AtendidoEm, o.AgendadoPara, o.RecusadoEm, o.ConcluidoEm = nt(at), nt(ag), nt(rc), nt(cc)
 	return o, err

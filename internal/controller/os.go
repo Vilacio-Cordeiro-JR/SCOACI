@@ -23,6 +23,8 @@ func (a *App) registrarOS(api *rpc.Servidor) {
 	api.RegistrarRota("os.agendar", rpc.Rota{Fn: a.osAgendar})
 	api.RegistrarRota("os.concluir", rpc.Rota{Fn: a.osConcluir})
 	api.RegistrarRota("os.excluir", rpc.Rota{Fn: a.osExcluir, SoAdmin: true})
+	api.RegistrarRota("os.comentarios", rpc.Rota{Fn: a.osComentarios})
+	api.RegistrarRota("os.comentar", rpc.Rota{Fn: a.osComentar})
 
 	adm := func(fn rpc.Handler) rpc.Rota { return rpc.Rota{Fn: fn, SoAdmin: true} }
 	api.RegistrarRota("recorrentes.listar", adm(a.recListar))
@@ -371,4 +373,48 @@ func (a *App) avisarRecorrentes(ctx context.Context, criadas []ordens.Gerada) {
 		a.Notif.Notificar(ctx, notificacoes.Evento{Tipo: "os_recorrente", Titulo: "OS recorrente: " + g.Modelo, Destinos: g.Destinos,
 			Prioridade: notificacoes.PrioridadePush(g.Prioridade), Corpo: "Aberta automaticamente às " + g.Horario + " (" + g.Codigo + ") · " + g.Classe, Tags: []string{"alarm_clock"}})
 	}
+}
+
+// ----------------------------------------------------------------- Comentários
+
+func (a *App) osComentarios(c *rpc.Chamada) (rpc.Resultado, error) {
+	var d struct {
+		ID any `json:"id"`
+	}
+	if err := c.Decodificar(&d); err != nil {
+		return rpc.Resultado{}, err
+	}
+	o, err := ordens.Buscar(c.Ctx(), a.DB, idDe(d.ID), modelSessao(c.Sessao))
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	l, err := ordens.Comentarios(c.Ctx(), a.DB, o.ID)
+	return rpc.Resultado{Dados: view.ComentariosOS(l)}, err
+}
+
+// osComentar grava o comentário e avisa quem abriu a OS (aviso pessoal: sino, navegador e push).
+func (a *App) osComentar(c *rpc.Chamada) (rpc.Resultado, error) {
+	var d struct {
+		ID    any    `json:"id"`
+		Texto string `json:"texto"`
+	}
+	if err := c.Decodificar(&d); err != nil {
+		return rpc.Resultado{}, err
+	}
+	ctx := c.Ctx()
+	o, err := ordens.Buscar(ctx, a.DB, idDe(d.ID), modelSessao(c.Sessao))
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	if err := ordens.Comentar(ctx, a.DB, o.ID, c.Sessao.Nome, d.Texto); err != nil {
+		return rpc.Resultado{}, err
+	}
+	a.auditar(ctx, c.Sessao.Nome, "OS_COMENTARIO", fmt.Sprintf("Comentou na OS %s: %s", o.Codigo, strings.TrimSpace(d.Texto)))
+	if o.SolicitanteNome != "" && o.SolicitanteNome != c.Sessao.Nome {
+		a.Notif.Notificar(ctx, notificacoes.Evento{Tipo: "os_comentario", Titulo: "Comentário na sua OS " + o.Codigo,
+			Corpo: c.Sessao.Nome + ": " + strings.TrimSpace(d.Texto), Autor: c.Sessao.Nome,
+			Destinos: []string{"@" + o.SolicitanteNome}, Prioridade: 3, Tags: []string{"speech_balloon"}})
+	}
+	l, err := ordens.Comentarios(ctx, a.DB, o.ID)
+	return rpc.Resultado{Dados: view.ComentariosOS(l), Mensagem: "Comentário enviado."}, err
 }

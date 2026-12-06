@@ -152,3 +152,62 @@ func TestCaixasPermissoes(t *testing.T) {
 		t.Fatalf("detalhe da caixa perdida: %+v", e)
 	}
 }
+
+func TestComentariosNaOSAvisamQuemAbriu(t *testing.T) {
+	a := novoAmbiente(t)
+	adm := a.cliente()
+	adm.entrar("Administrador", "1234")
+	if e := adm.api("usuarios.salvar", map[string]any{"nome": "Ana", "cargo": "Operador", "senha": "ana123"}); !e.OK {
+		t.Fatalf("criar Ana: %+v", e)
+	}
+	if e := adm.api("usuarios.salvar", map[string]any{"nome": "Beto", "cargo": "Operador", "senha": "beto123"}); !e.OK {
+		t.Fatalf("criar Beto: %+v", e)
+	}
+	ana := a.cliente()
+	ana.entrar("Ana", "ana123")
+	l := dados[[]map[string]any](t, ana.api("os.criar", map[string]any{"classeServico": "Higienização", "descricao": "Caixas 1-10", "prioridade": "2"}))
+	id := l[0]["id"]
+
+	// ADM comenta: Ana (quem abriu) recebe aviso pessoal; Beto não
+	e := adm.api("os.comentar", map[string]any{"id": id, "texto": "Separei as caixas, pode buscar."})
+	if !e.OK {
+		t.Fatalf("comentar: %+v", e)
+	}
+	notifs := func(c *cliente) []map[string]any {
+		s := dados[map[string]any](t, c.api("notificacoes.sincronizar", map[string]any{}))
+		out, _ := s["pendentes"].([]any)
+		var r []map[string]any
+		for _, x := range out {
+			if m, ok := x.(map[string]any); ok && m["tipo"] == "os_comentario" {
+				r = append(r, m)
+			}
+		}
+		return r
+	}
+	if n := notifs(ana); len(n) != 1 || !strings.Contains(n[0]["corpo"].(string), "Separei as caixas") {
+		t.Fatalf("Ana deveria receber o aviso do comentário: %+v", n)
+	}
+	beto := a.cliente()
+	beto.entrar("Beto", "beto123")
+	if n := notifs(beto); len(n) != 0 {
+		t.Fatalf("Beto não abriu a OS e não deve ser avisado: %+v", n)
+	}
+	// Ana responde: ela mesma não se avisa; ADM não recebe aviso pessoal de outra pessoa
+	if e := ana.api("os.comentar", map[string]any{"id": id, "texto": "Obrigada!"}); !e.OK {
+		t.Fatalf("resposta: %+v", e)
+	}
+	if n := notifs(adm); len(n) != 0 {
+		t.Fatalf("aviso pessoal não vai para o ADM: %+v", n)
+	}
+	k := dados[[]map[string]any](t, beto.api("os.comentarios", map[string]any{"id": id}))
+	if len(k) != 2 || k[0]["usuario"] != "Administrador" || k[1]["texto"] != "Obrigada!" {
+		t.Fatalf("lista de comentários: %+v", k)
+	}
+	if e := ana.api("os.comentar", map[string]any{"id": id, "texto": "   "}); e.OK {
+		t.Fatal("comentário vazio deve ser recusado")
+	}
+	lista := dados[[]map[string]any](t, ana.api("os.listar", map[string]any{}))
+	if lista[0]["comentarios"] != float64(2) {
+		t.Fatalf("contador de comentários na lista: %v", lista[0]["comentarios"])
+	}
+}

@@ -187,7 +187,7 @@ func OS(o ordens.OS) M {
 		"recusadoPor": o.RecusadoPor, "recusadoEm": isoP(o.RecusadoEm), "justificativaRecusa": o.Justificativa,
 		"concluidoPor": o.ConcluidoPor, "concluidoEm": isoP(o.ConcluidoEm), "destinos": destinos,
 		"recorrenteId": recID, "recorrenteNome": o.RecorrenteNome, "ocorrencia": o.Ocorrencia, "recorrente": o.RecorrenteID > 0,
-		"historico": hist, "podeAgir": o.PodeAgir, "posicaoFila": pos}
+		"historico": hist, "podeAgir": o.PodeAgir, "posicaoFila": pos, "comentarios": o.Comentarios}
 }
 
 func ListaOS(l []ordens.OS) []M {
@@ -283,4 +283,12 @@ func Sincronizacao(pend []notificacoes.Notificacao, abertas []ordens.OS, s *aces
 
 func PushInfo(i notificacoes.InfoPush) M {
 	return M{"ativo": i.Ativo, "topico": i.Topico, "servidor": i.Servidor}
+}
+
+func ComentariosOS(l []ordens.Comentario) []M {
+	out := make([]M, 0, len(l))
+	for _, c := range l {
+		out = append(out, M{"id": c.ID, "usuario": c.Usuario, "texto": c.Texto, "ts": comum.ISO(c.CriadoEm)})
+	}
+	return out
 }

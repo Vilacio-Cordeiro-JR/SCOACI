@@ -55,6 +55,7 @@ var Tabelas = []Tabela{
 		"solicitante_nome", "solicitante_cargo", "destinos", "atendido_por", "atendido_em", "agendado_para", "agendado_por", "agendado_obs",
 		"recusado_por", "recusado_em", "justificativa_recusa", "concluido_por", "concluido_em", "recorrente_id", "recorrente_nome", "ocorrencia"),
 	t("os_eventos", []string{"id"}, "id", "os_id", "acao", "status_de", "status_para", "usuario", "observacao", "criado_em"),
+	t("os_comentarios", []string{"id"}, "id", "os_id", "usuario", "texto", "criado_em"),
 	t("os_recorrentes", []string{"id"}, "id", "nome", "classe_servico", "descricao", "prioridade", "dias_semana", "horarios", "destinos",
 		"ativo", "ativo_desde", "criado_por", "criado_cargo", "ultima_ocorrencia", "ultima_geracao_em", "criado_em", "atualizado_em"),
 	{Nome: "usuarios", Planilha: PlanilhaEspelho, PK: []string{"id"},

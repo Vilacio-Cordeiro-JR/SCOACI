@@ -117,23 +117,31 @@ func (s *Servico) destinatarios(ctx context.Context, canal string, e Evento) ([]
 	return out, rows.Err()
 }
 
-// Visivel: quem fez a ação não é avisado; destinos vazios = todos; ADM vê tudo.
+// Visivel: quem fez a ação não é avisado; destinos vazios = todos. Destino "@Nome" é aviso pessoal
+// (só aquela pessoa); os demais destinos são cargos, e ADM vê todos os avisos de cargo.
 func Visivel(autor string, destinos []string, s *acesso.Sessao) bool {
 	if autor != "" && autor == s.Nome {
 		return false
 	}
-	if len(destinos) == 0 || s.Admin {
+	if len(destinos) == 0 {
 		return true
 	}
+	porCargo := false
 	for _, d := range destinos {
+		if nome, pessoal := strings.CutPrefix(d, "@"); pessoal {
+			if nome == s.Nome {
+				return true
+			}
+			continue
+		}
+		porCargo = true
 		if d == s.Cargo {
 			return true
 		}
 	}
-	return false
+	return porCargo && s.Admin
 }
 
-// Pendentes: não lidas, visíveis, mais recentes primeiro (até 50).
 func Pendentes(ctx context.Context, ex database.Executor, s *acesso.Sessao) ([]Notificacao, error) {
 	rows, err := ex.QueryContext(ctx, `SELECT n.id, n.tipo, n.titulo, n.corpo, n.autor, array_to_json(n.destinos)::text, n.criado_em
 		FROM notificacoes n, usuarios u
