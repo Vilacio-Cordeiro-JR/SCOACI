@@ -100,6 +100,13 @@ tolerância de 3 h em `ordens.SlotsDevidos`.
 Atenção: o plano Hobby da Vercel é para uso pessoal/não comercial. Para produção oficial da Prefeitura, migrar para o plano Pro
 ou para o Google Cloud (seção abaixo) — o código roda igual nos dois.
 
+## Espelho no Google Sheets
+
+Espelho total do banco, auditoria em planilha própria e espelho reverso (planilha → banco → site).
+Código do Apps Script e passo a passo de ativação: `integracoes/planilha/LEIAME.md`.
+Servidor: `internal/model/espelho` (fila + envio + regras de edição), rotas `/interno/espelho/*`, migração `00004`.
+Desligado enquanto `ESPELHO_URL`/`ESPELHO_SEGREDO` não estiverem definidos.
+
 ## Alternativa: Google Cloud (custo zero, exige cartão no faturamento)
 
 **1. Banco no Neon** (neon.com, plano Free, sem cartão): crie o projeto `scoaci` na região **AWS São Paulo**,
