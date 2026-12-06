@@ -56,6 +56,16 @@ func main() {
 	if urlBanco == "" {
 		urlBanco = os.Getenv("DATABASE_URL")
 	}
+	// Protocolo simples: 1 ida e volta por comando (o Cloud Shell fica longe do banco; o padrão faz 2).
+	if !strings.Contains(urlBanco, "default_query_exec_mode") {
+		sep := "?"
+		if strings.Contains(urlBanco, "?") {
+			sep = "&"
+		}
+		urlBanco += sep + "default_query_exec_mode=simple_protocol"
+	}
+	etl.Andamento = func(m string) { fmt.Printf("%s  %s\n", time.Now().Format("15:04:05"), m) }
+	fmt.Println("\nGravando no banco novo (pode levar alguns minutos; não interrompa — se falhar, nada é gravado).")
 	db, err := database.Abrir(ctx, database.DriverPadrao, urlBanco, 2)
 	if err != nil {
 		log.Fatal(err)
