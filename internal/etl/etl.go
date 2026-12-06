@@ -145,6 +145,9 @@ func (r *Relatorio) aviso(f string, a ...any) { r.Avisos = append(r.Avisos, fmt.
 var statusOS = map[string]string{"Pendente": "pendente", "Agendada": "agendada", "Em Andamento": "em_andamento", "Concluída": "concluida", "Recusada": "recusada"}
 var statusPerd = map[string]string{"Em Pesquisa": "em_pesquisa", "Encontrado": "encontrado", "Esgotado": "esgotado"}
 
+// Andamento recebe mensagens de progresso da carga (o comando etl-firestore imprime na tela).
+var Andamento = func(string) {}
+
 // Carregar grava tudo em uma transação. substituir=true apaga os dados atuais antes (ensaio repetível).
 func Carregar(ctx context.Context, db *sql.DB, f Fonte, substituir bool) (*Relatorio, error) {
 	rel := &Relatorio{Origem: map[string]int{}, Destino: map[string]int{}}
@@ -163,11 +166,18 @@ func Carregar(ctx context.Context, db *sql.DB, f Fonte, substituir bool) (*Relat
 				return err
 			}
 		}
-		etapas := []func(context.Context, *sql.Tx, Fonte, *Relatorio) error{cargos, usuarios, processos, pendenciasEtl, perdidosEtl, recorrentes, ordensEtl}
+		etapas := []struct {
+			nome string
+			fn   func(context.Context, *sql.Tx, Fonte, *Relatorio) error
+		}{{"cargos", cargos}, {"usuarios", usuarios}, {"processos", processos}, {"pendencias", pendenciasEtl},
+			{"perdidos", perdidosEtl}, {"os_recorrentes", recorrentes}, {"ordens_servico", ordensEtl}}
 		for _, e := range etapas {
-			if err := e(ctx, tx, f, rel); err != nil {
-				return err
+			inicio := time.Now()
+			Andamento(fmt.Sprintf("gravando %-15s ...", e.nome))
+			if err := e.fn(ctx, tx, f, rel); err != nil {
+				return fmt.Errorf("%s: %w", e.nome, err)
 			}
+			Andamento(fmt.Sprintf("gravado  %-15s em %s", e.nome, time.Since(inicio).Round(time.Second)))
 		}
 		for _, t := range []string{"usuarios", "cargos", "processos", "pendencias", "perdido_buscas", "perdido_verificacoes", "ordens_servico", "os_recorrentes"} {
 			var n int
@@ -248,7 +258,10 @@ func pendenciasEtl(ctx context.Context, tx *sql.Tx, f Fonte, rel *Relatorio) err
 	sort.SliceStable(docs, func(i, j int) bool {
 		return docs[i].dataOu("ts", time.Time{}).Before(docs[j].dataOu("ts", time.Time{}))
 	})
-	for _, d := range docs {
+	for i, d := range docs {
+		if i > 0 && i%100 == 0 {
+			Andamento(fmt.Sprintf("  pendências: %d de %d", i, len(docs)))
+		}
 		tipo, st := d.txt("tipo"), d.txt("status")
 		if (tipo != "rearquivo" && tipo != "desarquivo") || (st != "pendente" && st != "concluido" && st != "perdido") {
 			rel.aviso("pendência %s com tipo/status inválido (%s/%s)", d.txt("_id"), tipo, st)
