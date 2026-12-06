@@ -1,4 +1,6 @@
 -- +goose Up
+-- (instalação do zero: o search_path do banco, fixado na 00002, só vale para sessões novas)
+SET LOCAL search_path = scoaci, public;
 -- CAIXAS: a tabela passa a ser o cadastro das caixas que existem fisicamente.
 -- Faixa: o campo aceita até 6 dígitos; o limite prático é a maior caixa cadastrada (hoje 12600).
 ALTER DOMAIN caixa_num DROP CONSTRAINT caixa_num_check;

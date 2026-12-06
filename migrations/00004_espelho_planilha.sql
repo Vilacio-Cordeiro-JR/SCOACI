@@ -1,4 +1,6 @@
 -- +goose Up
+-- (instalação do zero: o search_path do banco, fixado na 00002, só vale para sessões novas)
+SET LOCAL search_path = scoaci, public;
 -- ESPELHO NO GOOGLE SHEETS
 -- Toda alteração nas tabelas de negócio entra numa fila (mesma transação da alteração: nada se perde).
 -- O servidor envia a fila em lotes ao Apps Script da planilha quando o banco já está acordado (depois de

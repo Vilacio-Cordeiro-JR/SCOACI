@@ -178,7 +178,7 @@ func OS(o ordens.OS) M {
 	if destinos == nil {
 		destinos = []string{}
 	}
-	return M{"id": o.ID, "codigo": o.Codigo, "sequencial": o.Sequencial, "classeServico": o.Classe, "descricao": o.Descricao,
+	return M{"id": idTexto(o.ID), "codigo": o.Codigo, "sequencial": o.Sequencial, "classeServico": o.Classe, "descricao": o.Descricao,
 		"prioridade": ordens.Prioridades[o.Prioridade], "prioridadeValor": o.Prioridade, "status": ordens.Rotulo[o.Status],
 		"solicitanteNome": o.SolicitanteNome, "solicitanteCargo": o.SolicitanteCargo, "solicitantePeso": o.SolicitantePeso,
 		"criadoEm": comum.ISO(o.CriadoEm), "atualizadoEm": comum.ISO(o.AtualizadoEm),
@@ -205,7 +205,7 @@ func Recorrentes(l []ordens.Recorrente) []M {
 		if dias == nil {
 			dias = []int{}
 		}
-		out = append(out, M{"id": r.ID, "nome": r.Nome, "classeServico": r.Classe, "descricao": r.Descricao,
+		out = append(out, M{"id": idTexto(r.ID), "nome": r.Nome, "classeServico": r.Classe, "descricao": r.Descricao,
 			"prioridadeValor": r.Prioridade, "prioridade": ordens.Prioridades[r.Prioridade], "destinos": r.Destinos, "horarios": r.Horarios,
 			"dias": dias, "ativo": r.Ativo, "criadoPor": r.CriadoPor, "criadoEm": comum.ISO(r.CriadoEm), "ativoDesde": comum.ISO(r.AtivoDesde),
 			"ultimaGeracaoEm": isoP(r.UltimaGeracao), "ultimaOcorrencia": r.UltimaOcorrencia})
@@ -275,7 +275,7 @@ func Sincronizacao(pend []notificacoes.Notificacao, abertas []ordens.OS, s *aces
 	emAt := []M{}
 	for _, o := range ordens.ParaSessao(abertas, s) {
 		if o.Status == ordens.Andamento {
-			emAt = append(emAt, M{"id": o.ID, "codigo": o.Codigo, "classeServico": o.Classe, "atendidoPor": o.AtendidoPor, "atendidoEm": isoP(o.AtendidoEm)})
+			emAt = append(emAt, M{"id": idTexto(o.ID), "codigo": o.Codigo, "classeServico": o.Classe, "atendidoPor": o.AtendidoPor, "atendidoEm": isoP(o.AtendidoEm)})
 		}
 	}
 	return M{"pendentes": ps, "emAtendimento": emAt, "push": M{"ativo": pushAtivo}, "agora": comum.ISO(comum.Agora())}
@@ -292,3 +292,7 @@ func ComentariosOS(l []ordens.Comentario) []M {
 	}
 	return out
 }
+
+// idTexto: ids de OS e recorrentes vão como texto, igual aos ids do Firestore no sistema antigo. O front
+// compara ids com === e repassa-os entre aspas no onclick ('123'); como número, nada abria nem agia.
+func idTexto(id int64) string { return strconv.FormatInt(id, 10) }

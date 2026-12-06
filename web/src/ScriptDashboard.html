@@ -33,14 +33,16 @@ function aplicarDashboard(d) {
   if ($('card-total-perdidos')) $('card-total-perdidos').innerText = d.perdidos ? d.perdidos.length : 0;
   if ($('card-a-pegar')) $('card-a-pegar').innerText = d.peticoes ? d.peticoes.length : 0;
   
-  if (d.grafico) renderizarGraficoTempo(d.grafico);
-  if (d.graficoDesarquivados) renderizarGraficoDesarquivados(d.graficoDesarquivados);
-  if (d.graficoPerdidos) renderizarGraficoPerdidos(d.graficoPerdidos);
-  
   pendentesGlobais = d.pendentes || [];  filtrarListaPendentes();
   peticoesGlobais = d.peticoes || [];    filtrarListaPeticoes();
   renderizarPerdidosResumo(d.perdidos || []);
   renderizarResumoOS(d.os || { lista: [], totalAbertas: 0 });
+
+  // Gráficos por último e isolados: se o Chart.js falhar (CDN fora, bloqueio), listas e OS continuam funcionando.
+  const grafico = (fn, dados) => { if (!dados) return; try { fn(dados); } catch (e) { console.warn('[Dashboard] gráfico:', e); } };
+  grafico(renderizarGraficoTempo, d.grafico);
+  grafico(renderizarGraficoDesarquivados, d.graficoDesarquivados);
+  grafico(renderizarGraficoPerdidos, d.graficoPerdidos);
 }
 
 function renderizarGraficoTempo(g) {

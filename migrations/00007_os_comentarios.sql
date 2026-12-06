@@ -1,4 +1,6 @@
 -- +goose Up
+-- (instalação do zero: o search_path do banco, fixado na 00002, só vale para sessões novas)
+SET LOCAL search_path = scoaci, public;
 -- Comentários nas ordens de serviço (conversa dentro da OS, com aviso para quem abriu a OS).
 CREATE TABLE os_comentarios (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
