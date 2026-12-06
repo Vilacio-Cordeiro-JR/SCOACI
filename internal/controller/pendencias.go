@@ -95,7 +95,7 @@ func (a *App) concluidoSalvar(c *rpc.Chamada, tipo string) (rpc.Resultado, error
 	if id > 0 {
 		msg, acao, verbo = "Registro atualizado com sucesso!", strings.ToUpper(tipo)+"_EDICAO", "Atualizou "+tipo+" do processo"
 	}
-	a.auditar(c.Ctx(), c.Sessao.Nome, acao, fmt.Sprintf("%s %d/%d", verbo, num, ano))
+	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, acao, fmt.Sprintf("%s %d/%d", verbo, num, ano), fmt.Sprintf("%d/%d", num, ano))
 	dados, err := a.concluidos(c.Ctx(), tipo)
 	return rpc.Resultado{Dados: dados, Mensagem: msg}, err
 }
@@ -110,7 +110,7 @@ func (a *App) pendenciaExcluir(c *rpc.Chamada) (rpc.Resultado, error) {
 		return rpc.Resultado{}, err
 	}
 	a.mudou()
-	a.auditar(c.Ctx(), c.Sessao.Nome, "EXCLUSAO", "Excluiu o registro de "+tipo+" do processo "+proc)
+	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "EXCLUSAO", "Excluiu o registro de "+tipo+" do processo "+proc, proc)
 	dados, err := a.concluidos(c.Ctx(), tipo)
 	return rpc.Resultado{Dados: dados, Mensagem: "Registro excluído!"}, err
 }
@@ -181,7 +181,7 @@ func (a *App) registrarPedidos(c *rpc.Chamada, tipo, origem string, itens []pend
 	}
 	a.mudou()
 	a.avisarLista(ctx, c.Sessao, tipo, len(itens), r)
-	a.auditar(ctx, c.Sessao.Nome, acao, fmt.Sprintf("%s %d pedido(s) de %s (%d novo(s), %d repetido(s)).", verbo, len(itens), tipo, r.Novos, r.Repetidos))
+	a.auditarProcessos(ctx, c.Sessao.Nome, acao, fmt.Sprintf("%s %d pedido(s) de %s (%d novo(s), %d repetido(s)).", verbo, len(itens), tipo, r.Novos, r.Repetidos), r.Processos...)
 	dash, err := a.dashboardPara(ctx, c.Sessao)
 	return rpc.Resultado{Dados: dash, Mensagem: pendencias.MensagemPedidos(tipo, r)}, err
 }
@@ -197,7 +197,7 @@ func (a *App) pendenciasConfirmar(c *rpc.Chamada) (rpc.Resultado, error) {
 	}
 	a.mudou()
 	proc := fmt.Sprintf("%d/%d", r.Numero, r.Ano)
-	a.auditar(c.Ctx(), c.Sessao.Nome, "PENDENTE_CONFIRMAR", "Confirmou a pendência de "+r.Tipo+" do processo "+proc)
+	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "PENDENTE_CONFIRMAR", "Confirmou a pendência de "+r.Tipo+" do processo "+proc, proc)
 	dash, err := a.dashboardPara(c.Ctx(), c.Sessao)
 	return rpc.Resultado{Dados: dash, Mensagem: "Processo " + proc + " concluído por " + c.Sessao.Nome + "."}, err
 }
@@ -219,7 +219,7 @@ func (a *App) pendenciasEditar(c *rpc.Chamada) (rpc.Resultado, error) {
 		return rpc.Resultado{}, err
 	}
 	a.mudou()
-	a.auditar(c.Ctx(), c.Sessao.Nome, "PENDENTE_EDICAO", fmt.Sprintf("Editou a pendência do processo %d/%d", num, ano))
+	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "PENDENTE_EDICAO", fmt.Sprintf("Editou a pendência do processo %d/%d", num, ano), fmt.Sprintf("%d/%d", num, ano))
 	dash, err := a.dashboardPara(c.Ctx(), c.Sessao)
 	return rpc.Resultado{Dados: dash, Mensagem: "Pendência atualizada com sucesso!"}, err
 }

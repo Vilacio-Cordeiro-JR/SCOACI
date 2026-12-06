@@ -188,7 +188,7 @@ func RegistrarPedido(ctx context.Context, db *sql.DB, tipo, numero, ano, caixa, 
 	if err != nil {
 		return r, traduzir(err)
 	}
-	auditoria.Registrar(ctx, db, Autor(autor), "PLANILHA_PEDIDO", fmt.Sprintf("Pedido de %s pela planilha: processo %d/%d", tipo, n, a))
+	auditoria.RegistrarProcessos(ctx, db, Autor(autor), "PLANILHA_PEDIDO", fmt.Sprintf("Pedido de %s pela planilha: processo %d/%d", tipo, n, a), r.Processos)
 	return r, nil
 }
 

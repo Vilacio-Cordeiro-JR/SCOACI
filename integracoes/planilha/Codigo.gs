@@ -1,7 +1,7 @@
 /**
  * SCOACI — Espelho da base no Google Sheets (Apps Script vinculado à planilha "SCOACI - Espelho").
  *
- *  Site/banco ──► doPost (este script) ──► abas da planilha + planilha "SCOACI - Auditoria"
+ *  Site/banco ──► doPost (este script) ──► aba AUDIT (1ª aba) + uma aba por tabela do banco
  *  Planilha (edição de uma pessoa) ──► aoEditar ──► API do SCOACI ──► banco ──► site
  *
  * O servidor envia as alterações quando alguém usa o site (sem acessos extras ao banco). Nenhuma senha
@@ -13,7 +13,7 @@
 
 var PROPS = PropertiesService.getScriptProperties();
 var ABA_ENTRADA = 'Entrada';
-var ABA_AUDITORIA = 'Auditoria';
+var ABA_AUDITORIA = 'AUDIT';
 var CAB_ENTRADA = ['Tipo', 'Número', 'Ano', 'Caixa', 'Resultado', 'Registrado em'];
 
 /* ------------------------------------------------------------------ menu ------------------------------------------------------------------ */
@@ -37,11 +37,6 @@ function configurar() {
   var segredo = pedir_(ui, 'Segredo do espelho',
     'O mesmo valor da variável ESPELHO_SEGREDO na Vercel (24+ caracteres). Deixe em branco para manter o atual.', '');
   if (segredo === null) return;
-  var idAud = pedir_(ui, 'Planilha de auditoria',
-    'Cole o ID (ou link) da planilha de auditoria. Em branco = criar "SCOACI - Auditoria" automaticamente.',
-    PROPS.getProperty('ID_AUDITORIA') || '');
-  if (idAud === null) return;
-
   url = url.trim().replace(/\/+$/, '');
   if (!/^https:\/\//.test(url)) { ui.alert('O endereço precisa começar com https://'); return; }
   if (segredo) {
@@ -50,13 +45,7 @@ function configurar() {
   }
   if (!PROPS.getProperty('SEGREDO')) { ui.alert('Informe o segredo.'); return; }
 
-  idAud = extrairId_(idAud);
-  if (!idAud) {
-    var nova = SpreadsheetApp.create('SCOACI - Auditoria');
-    idAud = nova.getId();
-  }
-  SpreadsheetApp.openById(idAud); // valida o acesso
-  PROPS.setProperties({ API_URL: url, ID_ESPELHO: ss.getId(), ID_AUDITORIA: idAud });
+  PROPS.setProperties({ API_URL: url, ID_ESPELHO: ss.getId() });
 
   // gatilho de edição (instalável: pode chamar a internet e sabe quem editou)
   var existe = ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'aoEditar'; });
@@ -68,8 +57,7 @@ function configurar() {
     'Falta só publicar este script como App da Web (se ainda não fez):\n\n' +
     'Implantar → Nova implantação → Tipo: App da Web → Executar como: Eu → Quem pode acessar: Qualquer pessoa → Implantar.\n\n' +
     'Copie a URL do App da Web e coloque na Vercel como ESPELHO_URL (e ESPELHO_SEGREDO com o mesmo segredo), ' +
-    'faça um Redeploy e depois use "Copiar tudo do sistema".\n\n' +
-    'Auditoria: https://docs.google.com/spreadsheets/d/' + idAud,
+    'faça um Redeploy e depois use "Copiar tudo do sistema".',
     ui.ButtonSet.OK);
 }
 
@@ -109,7 +97,7 @@ function ajuda() {
     '• Aba Entrada: Tipo (rearquivo/desarquivo), Número, Ano e Caixa → vira pedido no site.\n' +
     '• Outras abas são somente leitura: alterações são desfeitas automaticamente.\n' +
     '• Excluir linhas na planilha não apaga nada no sistema.\n' +
-    '• Toda alteração feita pela planilha aparece na Auditoria com o seu e-mail.',
+    '• A aba AUDIT registra todas as ações do sistema (com a lista de processos envolvidos); alterações feitas pela planilha aparecem lá com o seu e-mail.',
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
@@ -143,15 +131,43 @@ function aplicarLote_(lote) {
     if (!porAba[it.aba]) { porAba[it.aba] = []; ordem.push(it.aba); }
     porAba[it.aba].push(it);
   });
+  var ss = SpreadsheetApp.openById(PROPS.getProperty('ID_ESPELHO'));
   ordem.forEach(function (aba) {
     var def = lote.abas[aba];
     if (!def) return;
     var auditoria = def.planilha === 'auditoria';
-    var ss = SpreadsheetApp.openById(PROPS.getProperty(auditoria ? 'ID_AUDITORIA' : 'ID_ESPELHO'));
     var sh = abaPreparada_(ss, auditoria ? ABA_AUDITORIA : aba, def);
     PROPS.setProperty('colunas:' + sh.getName(), JSON.stringify(def.colunas));
-    aplicarItens_(sh, def.colunas.length, porAba[aba]);
+    if (auditoria) {
+      if (sh.getIndex() !== 1) { ss.setActiveSheet(sh); ss.moveActiveSheet(1); }
+      anexarAuditoria_(sh, def.colunas.length, porAba[aba]);
+    } else {
+      aplicarItens_(sh, def.colunas.length, porAba[aba]);
+    }
   });
+}
+
+/** AUDIT só cresce: acrescenta as linhas novas no fim (sem reescrever a aba), ignorando as que já existem. */
+function anexarAuditoria_(sh, ncol, itens) {
+  var ultima = sh.getLastRow();
+  var existentes = {};
+  if (ultima > 1) sh.getRange(2, 1, ultima - 1, 1).getValues().forEach(function (l) { existentes[String(l[0])] = true; });
+  var novas = [];
+  itens.forEach(function (it) {
+    if (it.op === 'T') {
+      if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, ncol).clearContent();
+      existentes = {}; novas = []; ultima = 1;
+      return;
+    }
+    if (it.op === 'D' || existentes[it.pk]) return;
+    var linha = [String(it.pk)].concat((it.valores || []).map(seguro_));
+    while (linha.length < ncol) linha.push('');
+    existentes[it.pk] = true;
+    novas.push(linha);
+  });
+  if (!novas.length) return;
+  if (sh.getMaxRows() < ultima + novas.length) sh.insertRowsAfter(sh.getMaxRows(), ultima + novas.length - sh.getMaxRows());
+  sh.getRange(ultima + 1, 1, novas.length, ncol).setNumberFormat('@').setValues(novas).setWrap(false);
 }
 
 function abaPreparada_(ss, nome, def) {
@@ -273,7 +289,7 @@ function processarEntrada_(e) {
 }
 
 function prepararEntrada_(ss) {
-  var sh = ss.getSheetByName(ABA_ENTRADA) || ss.insertSheet(ABA_ENTRADA, 0);
+  var sh = ss.getSheetByName(ABA_ENTRADA) || ss.insertSheet(ABA_ENTRADA);
   sh.getRange(1, 1, 1, CAB_ENTRADA.length).setValues([CAB_ENTRADA]).setFontWeight('bold').setBackground('#d4af37');
   sh.setFrozenRows(1);
   var regra = SpreadsheetApp.newDataValidation().requireValueInList(['rearquivo', 'desarquivo'], true).setAllowInvalid(false).build();
@@ -313,12 +329,6 @@ function pedir_(ui, titulo, texto, padrao) {
   if (r.getSelectedButton() !== ui.Button.OK) return null;
   var v = r.getResponseText().trim();
   return v === '' ? padrao : v;
-}
-
-function extrairId_(s) {
-  s = String(s || '').trim();
-  var m = s.match(/\/d\/([a-zA-Z0-9_-]{20,})/);
-  return m ? m[1] : s;
 }
 
 function json_(o) {

@@ -74,3 +74,31 @@ func TestEspelhoPlanilhaPontaAPonta(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 }
+
+func TestAuditMostraQuaisProcessosForamSubidos(t *testing.T) {
+	a := novoAmbiente(t)
+	c := a.cliente()
+	c.entrar("Administrador", "1234")
+	e := c.api("pendencias.cadastrar", map[string]any{"tipo": "rearquivo", "processos": []map[string]any{
+		{"numeroProcesso": "101", "anoProcesso": 2024}, {"numeroProcesso": "202", "anoProcesso": 2025}}})
+	if !e.OK {
+		t.Fatalf("cadastrar lote: %+v", e)
+	}
+	e = c.api("pendencias.cadastrar", map[string]any{"tipo": "rearquivo", "processos": []map[string]any{{"numeroProcesso": "101", "anoProcesso": 2024}}})
+	if !e.OK {
+		t.Fatalf("cadastrar repetido: %+v", e)
+	}
+	var detalhes string
+	var procs []byte
+	err := a.app.DB.QueryRow(`SELECT detalhes, array_to_string(processos, ' | ') FROM auditoria WHERE acao = 'PENDENTE_CADASTRO' ORDER BY id LIMIT 1`).Scan(&detalhes, &procs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(detalhes, "2 pedido(s)") || string(procs) != "101/2024 · novo | 202/2025 · novo" {
+		t.Fatalf("AUDIT: detalhes=%q processos=%q", detalhes, procs)
+	}
+	_ = a.app.DB.QueryRow(`SELECT array_to_string(processos, ' | ') FROM auditoria WHERE acao = 'PENDENTE_CADASTRO' ORDER BY id DESC LIMIT 1`).Scan(&procs)
+	if string(procs) != "101/2024 · repetido" {
+		t.Fatalf("repetido: %q", procs)
+	}
+}
