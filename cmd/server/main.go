@@ -61,6 +61,11 @@ func executar(args []string) error {
 		if err := database.Migrar(ctx, db, sub); err != nil {
 			return err
 		}
+		// Reabre: a migração 00002 fixa o search_path no banco, e isso só vale para conexões novas.
+		db.Close()
+		if db, err = database.Abrir(ctx, database.DriverPadrao, cfg.BancoURL, 2); err != nil {
+			return err
+		}
 		return acesso.GarantirAdminPadrao(ctx, db)
 	case "versao":
 		fmt.Println(cfg.VersaoBuild)
