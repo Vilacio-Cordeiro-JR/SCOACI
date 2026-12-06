@@ -7,5 +7,5 @@ infra/
 testes/visual/
 *.zip
 node_modules/
-server
-buildweb
+/server
+/buildweb
