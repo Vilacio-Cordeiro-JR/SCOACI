@@ -17,7 +17,7 @@ import (
 	"scoaci/internal/model/comum"
 )
 
-// Planilhas de destino.
+// Destinos na planilha: "auditoria" vai para a aba AUDIT (primeira aba, só inserção); o resto, uma aba por tabela.
 const (
 	PlanilhaEspelho   = "espelho"
 	PlanilhaAuditoria = "auditoria"
@@ -64,8 +64,8 @@ var Tabelas = []Tabela{
 	t("cargos", []string{"id"}, "id", "nome", "peso", "sistema", "administrativo", "codigo_os", "criado_por", "criado_em", "atualizado_em"),
 	t("notificacoes", []string{"id"}, "id", "tipo", "titulo", "corpo", "autor", "destinos", "criado_em"),
 	{Nome: "auditoria", Planilha: PlanilhaAuditoria, PK: []string{"id"},
-		Colunas: []string{"id", "criado_em", "usuario", "acao", "detalhes", "ip"},
-		Rotulos: []string{"ID", "Data/Hora", "Usuário", "Ação", "Detalhes", "IP"}},
+		Colunas: []string{"id", "criado_em", "usuario", "acao", "detalhes", "processos", "ip"},
+		Rotulos: []string{"ID", "Data/Hora", "Usuário", "Ação", "Detalhes", "Processos", "IP"}},
 }
 
 func init() {

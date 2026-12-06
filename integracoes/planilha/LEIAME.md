@@ -1,11 +1,11 @@
 # Espelho do SCOACI no Google Sheets
 
-Três funções, um script (`Codigo.gs`) vinculado à planilha **SCOACI - Espelho**:
+Três funções, um script (`Codigo.gs`) vinculado à planilha **SCOACI - Espelho** (abas: AUDIT, uma aba por tabela do banco com o mesmo nome, e Entrada):
 
 | Função | Como funciona |
 |---|---|
 | **Espelho total** | Cada tabela de negócio vira uma aba (processos, pendências, pedidos, caixas, setores, perdidos e planos, OS e eventos, recorrentes, usuários, cargos, notificações). Atualiza sozinha quando alguém usa o site. |
-| **Auditoria** | Cada ação registrada no sistema vira uma linha na planilha **SCOACI - Auditoria** (Data/Hora, Usuário, Ação, Detalhes, IP). |
+| **AUDIT** | Primeira aba. Cada ação registrada no sistema vira uma linha (Data/Hora, Usuário, Ação, Detalhes, **Processos**, IP). Em cadastros em lote/TXT, "Processos" lista cada processo enviado (ex.: `123/2020 · cx 5 · novo`). No banco: tabela `auditoria` (coluna `processos`). |
 | **Espelho reverso** | Edições na planilha são gravadas no banco e aparecem no site. Editáveis: **processos** (caixa e linhas novas), **caixas**, **setores** e a aba **Entrada** (pedidos de rearquivo/desarquivo). O resto é somente leitura: a edição é desfeita, com uma nota explicando. |
 
 Segurança e custo:
@@ -24,7 +24,7 @@ Segurança e custo:
    - Salve.
 4. **Publicar:** *Implantar → Nova implantação → Tipo: App da Web* → *Executar como: Eu* → *Quem pode acessar: Qualquer pessoa* → *Implantar* → autorize → **copie a URL do App da Web**.
 5. **Vercel:** *Settings → Environment Variables* → adicione `ESPELHO_URL` (a URL do passo 4) e `ESPELHO_SEGREDO` (o segredo) em Production → *Deployments → Redeploy*.
-6. **Configurar:** recarregue a planilha → menu **SCOACI → 1. Configurar** (endereço do sistema, segredo; auditoria em branco cria a planilha sozinha).
+6. **Configurar:** recarregue a planilha → menu **SCOACI → 1. Configurar** (endereço do sistema e segredo).
 7. **Primeira cópia:** **SCOACI → 2. Copiar tudo do sistema**.
 
 ## Uso

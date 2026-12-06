@@ -80,6 +80,11 @@ func (a *App) auditar(ctx context.Context, usuario, acao, detalhes string) {
 	auditoria.Registrar(ctx, a.DB, usuario, acao, detalhes)
 }
 
+// auditarProcessos: igual a auditar, com a lista dos processos envolvidos (coluna "Processos" da AUDIT).
+func (a *App) auditarProcessos(ctx context.Context, usuario, acao, detalhes string, processos ...string) {
+	auditoria.RegistrarProcessos(ctx, a.DB, usuario, acao, detalhes, processos)
+}
+
 // mudou invalida os agregados após uma escrita.
 func (a *App) mudou() { dashboard.Global.Invalidar() }
 

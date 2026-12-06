@@ -61,7 +61,7 @@ func (a *App) perdidoCriar(c *rpc.Chamada) (rpc.Resultado, error) {
 		return rpc.Resultado{}, err
 	}
 	a.mudou()
-	a.auditar(c.Ctx(), c.Sessao.Nome, "PERDIDO_REGISTRO", fmt.Sprintf("Processo %d/%d: %s", num, ano, n.Mensagem()))
+	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "PERDIDO_REGISTRO", fmt.Sprintf("Processo %d/%d: %s", num, ano, n.Mensagem()), fmt.Sprintf("%d/%d", num, ano))
 	return a.detalhe(c, n.ID, n.Mensagem())
 }
 
@@ -120,7 +120,7 @@ func (a *App) perdidoEditar(c *rpc.Chamada) (rpc.Resultado, error) {
 		return rpc.Resultado{}, err
 	}
 	a.mudou()
-	a.auditar(c.Ctx(), c.Sessao.Nome, "PERDIDO_EDICAO", fmt.Sprintf("Editou a busca do processo %d/%d (caixa %d).", num, ano, cx))
+	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "PERDIDO_EDICAO", fmt.Sprintf("Editou a busca do processo %d/%d (caixa %d).", num, ano, cx), fmt.Sprintf("%d/%d · cx %d", num, ano, cx))
 	return a.detalhe(c, id, "Processo perdido atualizado.")
 }
 
@@ -169,6 +169,6 @@ func (a *App) perdidoExcluir(c *rpc.Chamada) (rpc.Resultado, error) {
 		return rpc.Resultado{}, err
 	}
 	a.mudou()
-	a.auditar(c.Ctx(), c.Sessao.Nome, "PERDIDO_EXCLUSAO", "Excluiu a busca do processo "+proc+".")
+	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "PERDIDO_EXCLUSAO", "Excluiu a busca do processo "+proc+".", proc)
 	return rpc.Resultado{Dados: view.M{"id": id}, Mensagem: "Processo excluído."}, nil
 }

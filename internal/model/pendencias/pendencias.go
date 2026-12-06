@@ -125,7 +125,10 @@ type Item struct {
 	Caixa  *int
 }
 
-type ResultadoPedidos struct{ Novos, Repetidos int }
+type ResultadoPedidos struct {
+	Novos, Repetidos int
+	Processos        []string // "123/2020 · cx 5 · novo" — vai para a AUDIT
+}
 
 // RegistrarPedidos: cada item vira pedido novo ou incrementa o existente (atômico, seguro sob concorrência).
 func RegistrarPedidos(ctx context.Context, db *sql.DB, tipo, usuario, origem string, itens []Item) (ResultadoPedidos, error) {
@@ -152,15 +155,30 @@ func RegistrarPedidos(ctx context.Context, db *sql.DB, tipo, usuario, origem str
 				pendID, usuario, ptr(it.Caixa), origem); err != nil {
 				return err
 			}
+			situacao := "repetido"
 			if novo {
 				r.Novos++
+				situacao = "novo"
 			} else {
 				r.Repetidos++
 			}
+			r.Processos = append(r.Processos, DescreverItem(it, situacao))
 		}
 		return nil
 	})
 	return r, err
+}
+
+// DescreverItem: "123/2020 · cx 5 · novo" (caixa e situação só quando houver).
+func DescreverItem(it Item, situacao string) string {
+	txt := strconv.FormatInt(it.Numero, 10) + "/" + strconv.Itoa(it.Ano)
+	if it.Caixa != nil {
+		txt += " · cx " + strconv.Itoa(*it.Caixa)
+	}
+	if situacao != "" {
+		txt += " · " + situacao
+	}
+	return txt
 }
 
 func MensagemPedidos(tipo string, r ResultadoPedidos) string {

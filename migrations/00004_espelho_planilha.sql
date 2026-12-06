@@ -90,12 +90,16 @@ CREATE TRIGGER espelho_t_os         AFTER TRUNCATE ON ordens_servico FOR EACH ST
 CREATE TRIGGER espelho_t_os_ev      AFTER TRUNCATE ON os_eventos     FOR EACH STATEMENT EXECUTE FUNCTION espelho_registrar('');
 CREATE TRIGGER espelho_t_notif      AFTER TRUNCATE ON notificacoes   FOR EACH STATEMENT EXECUTE FUNCTION espelho_registrar('');
 
+-- AUDIT: além do resumo ("cadastrou N processos"), a lista de QUAIS processos a ação envolveu.
+ALTER TABLE auditoria ADD COLUMN processos text[] NOT NULL DEFAULT '{}';
+
 -- Pedidos de rearquivo/desarquivo também podem chegar pela aba "Entrada" da planilha.
 ALTER TABLE pendencia_pedidos DROP CONSTRAINT pendencia_pedidos_origem_check;
 ALTER TABLE pendencia_pedidos ADD CONSTRAINT pendencia_pedidos_origem_check
   CHECK (origem IN ('manual', 'lote', 'txt', 'whatsapp', 'planilha'));
 
 -- +goose Down
+ALTER TABLE auditoria DROP COLUMN processos;
 ALTER TABLE pendencia_pedidos DROP CONSTRAINT pendencia_pedidos_origem_check;
 ALTER TABLE pendencia_pedidos ADD CONSTRAINT pendencia_pedidos_origem_check
   CHECK (origem IN ('manual', 'lote', 'txt', 'whatsapp'));
