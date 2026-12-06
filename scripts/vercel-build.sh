@@ -19,4 +19,4 @@ else
 fi
 
 echo "▶ binário"
-CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o server ./cmd/server
+CGO_ENABLED=0 go build -buildvcs=false -trimpath -ldflags="-s -w" -o server ./cmd/server
