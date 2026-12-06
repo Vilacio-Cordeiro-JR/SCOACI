@@ -7,6 +7,7 @@ import (
 
 func TestURLCloudSQLViaSocket(t *testing.T) {
 	t.Setenv("DATABASE_URL", "")
+	t.Setenv("DATABASE_URL_UNPOOLED", "")
 	t.Setenv("DB_USER", "scoaci_app")
 	t.Setenv("DB_PASS", "s3nh@/x")
 	t.Setenv("INSTANCE_CONNECTION_NAME", "proj:southamerica-east1:scoaci")
@@ -21,6 +22,7 @@ func TestURLCloudSQLViaSocket(t *testing.T) {
 
 func TestValidacoes(t *testing.T) {
 	t.Setenv("DATABASE_URL", "")
+	t.Setenv("DATABASE_URL_UNPOOLED", "")
 	t.Setenv("DB_USER", "")
 	t.Setenv("AMBIENTE", "marte")
 	t.Setenv("DB_MAX_CONEXOES", "99")
