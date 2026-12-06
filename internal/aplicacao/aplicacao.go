@@ -14,6 +14,7 @@ import (
 	"scoaci/internal/config"
 	"scoaci/internal/controller"
 	"scoaci/internal/health"
+	"scoaci/internal/model/espelho"
 	"scoaci/internal/model/notificacoes"
 	"scoaci/internal/model/seguranca"
 	"scoaci/internal/model/whatsapp"
@@ -33,7 +34,8 @@ func Construir(cfg config.Config, db *sql.DB) (*controller.App, error) {
 	app := &controller.App{
 		DB: db, Assinador: assinador, CookieSeguro: cfg.CookieSeguro, CronSegredo: cfg.CronSegredo, WebhookSegredo: cfg.WebhookSegredo,
 		PaginaApp: paginas.App, RecaptchaSite: cfg.RecaptchaSite,
-		Ntfy: &notificacoes.Ntfy{Servidor: cfg.NtfyURL, LinkSite: cfg.LinkSite},
+		Ntfy:    &notificacoes.Ntfy{Servidor: cfg.NtfyURL, LinkSite: cfg.LinkSite},
+		Espelho: &espelho.Cliente{URL: cfg.EspelhoURL, Segredo: cfg.EspelhoSegredo},
 	}
 	if cfg.CaptchaProvedor == "recaptcha" {
 		app.Captcha = &seguranca.ReCaptcha{SiteKey: cfg.RecaptchaSite, Segredo: cfg.RecaptchaSegredo}
@@ -77,6 +79,7 @@ func Handler(cfg config.Config, app *controller.App) http.Handler {
 		}),
 		httpx.ExigirAJAX,
 		httpx.LimitarCorpo(2<<20),
+		espelharAposEscrita(app),
 	)
 }
 
@@ -97,4 +100,17 @@ func siteEstatico(dir string) fs.FS {
 		return nil
 	}
 	return sub
+}
+
+// espelharAposEscrita: depois de cada escrita (RPC/interno), envia a fila do espelho em segundo plano.
+// O banco já está acordado nessa hora; o espelho nunca acorda o Neon por conta própria.
+func espelharAposEscrita(app *controller.App) httpx.Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			next.ServeHTTP(w, r)
+			if r.Method == http.MethodPost && (strings.HasPrefix(r.URL.Path, "/api/rpc/") || strings.HasPrefix(r.URL.Path, "/interno/")) {
+				app.Espelhar()
+			}
+		})
+	}
 }

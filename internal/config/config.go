@@ -50,6 +50,8 @@ type Config struct {
 	ProxiesConfiaveis int // saltos de proxy confiáveis no X-Forwarded-For (produção: Firebase Hosting + Google)
 
 	// Integrações
+	EspelhoURL         string // URL do Web App do Apps Script da planilha (vazio = espelho desligado)
+	EspelhoSegredo     string // segredo compartilhado com a planilha
 	NtfyURL            string
 	LinkSite           string
 	EvolutionURL       string
@@ -82,6 +84,7 @@ func Carregar() (Config, error) {
 	if c.LinkSite == "" && naVercel && os.Getenv("VERCEL_PROJECT_PRODUCTION_URL") != "" {
 		c.LinkSite = "https://" + os.Getenv("VERCEL_PROJECT_PRODUCTION_URL") + "/app"
 	}
+	c.EspelhoURL, c.EspelhoSegredo = strings.TrimSpace(os.Getenv("ESPELHO_URL")), os.Getenv("ESPELHO_SEGREDO")
 	c.EvolutionURL, c.EvolutionAPIKey, c.EvolutionInstancia = os.Getenv("EVOLUTION_URL"), os.Getenv("EVOLUTION_APIKEY"), os.Getenv("EVOLUTION_INSTANCIA")
 
 	var errs []error
@@ -112,6 +115,9 @@ func Carregar() (Config, error) {
 	}
 	// Sem CRON_SEGREDO/CRON_SECRET os endpoints de cron recusam tudo (as recorrentes seguem sendo geradas
 	// durante o uso). Se informado, precisa ser forte.
+	if c.EspelhoURL != "" && len(c.EspelhoSegredo) < 24 {
+		errs = append(errs, errors.New("ESPELHO_URL exige ESPELHO_SEGREDO com 24+ caracteres"))
+	}
 	if c.CronSegredo != "" && len(c.CronSegredo) < 24 {
 		errs = append(errs, errors.New("CRON_SEGREDO/CRON_SECRET precisa de 24+ caracteres"))
 	}

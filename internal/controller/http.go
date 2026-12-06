@@ -167,6 +167,7 @@ func (a *App) cron(fn func(r *http.Request) (any, error)) http.HandlerFunc {
 }
 
 func (a *App) cronRecorrentes(r *http.Request) (any, error) {
+	defer a.espelharAgora(r.Context())
 	criadas, err := ordens.GerarDevidas(r.Context(), a.DB)
 	if len(criadas) > 0 {
 		a.avisarRecorrentes(r.Context(), criadas)
@@ -176,6 +177,7 @@ func (a *App) cronRecorrentes(r *http.Request) (any, error) {
 }
 
 func (a *App) cronLimpeza(r *http.Request) (any, error) {
+	defer a.espelharAgora(r.Context())
 	n1, err := notificacoes.LimparAntigas(r.Context(), a.DB)
 	if err != nil {
 		return nil, err

@@ -8,6 +8,7 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"net/http"
+	"scoaci/internal/model/espelho"
 	"sync"
 	"time"
 
@@ -37,10 +38,12 @@ type App struct {
 	WebhookSegredo string
 	CronSegredo    string
 	PaginaApp      func() ([]byte, error) // HTML das telas internas (só com sessão)
+	Espelho        *espelho.Cliente       // espelho no Google Sheets (nil/vazio = desligado)
 	Agora          func() time.Time
 
 	muRec     sync.Mutex
 	ultimaRec time.Time
+	desp      despachante
 }
 
 // Registrar liga todos os controllers. Único ponto de entrada (main.go chama só isto).
@@ -55,6 +58,7 @@ func (a *App) Registrar(api *rpc.Servidor, mux *http.ServeMux) {
 	a.registrarOS(api)
 	a.registrarNotificacoes(api)
 	a.registrarPortao(mux)
+	a.registrarEspelho(mux)
 	a.registrarPaginas(mux)
 	a.registrarWebhooks(mux)
 	a.registrarCron(mux)

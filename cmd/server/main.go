@@ -20,6 +20,7 @@ import (
 	"scoaci/internal/aplicacao"
 	"scoaci/internal/config"
 	"scoaci/internal/model/acesso"
+	"scoaci/internal/model/espelho"
 	"scoaci/internal/model/seguranca"
 	"scoaci/internal/platform/database"
 	"scoaci/internal/platform/logging"
@@ -89,6 +90,9 @@ func servir(cfg config.Config) error {
 		if cfg.SegredoApp, err = seguranca.SegredoPersistente(ctx, db, "segredo_app"); err != nil {
 			return err
 		}
+	}
+	if err := espelho.Ativar(ctx, db, cfg.EspelhoURL != "" && cfg.EspelhoSegredo != ""); err != nil {
+		slog.Warn("espelho: não foi possível atualizar o estado", "erro", err.Error())
 	}
 	if cfg.CronSegredo == "" {
 		slog.Warn("CRON_SECRET ausente: endpoints de cron desligados (recorrentes seguem sendo geradas durante o uso)")
