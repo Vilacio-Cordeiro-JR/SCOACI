@@ -187,6 +187,31 @@ function abaPreparada_(ss, nome, def) {
 
 function aplicarItens_(sh, ncol, itens) {
   var ultima = sh.getLastRow();
+  // Caminho rápido: lote só com linhas novas (ex.: cópia inicial em vários lotes) → acrescenta no fim,
+  // sem ler nem reescrever a aba inteira.
+  var pks = ultima > 1 ? sh.getRange(2, 1, ultima - 1, 1).getValues() : [];
+  var conhecidos = {};
+  pks.forEach(function (l) { if (l[0] !== '') conhecidos[String(l[0])] = true; });
+  if (itens.length && itens[0].op === 'T') {
+    if (ultima > 1) sh.getRange(2, 1, ultima - 1, ncol).clearContent().clearNote();
+    var resto = itens.slice(1);
+    if (!resto.some(function (it) { return it.op === 'T'; })) {
+      if (resto.length) aplicarItens_(sh, ncol, resto);
+      return;
+    }
+    ultima = 1; pks = []; conhecidos = {};
+  }
+  var soNovas = itens.every(function (it) { return (it.op === 'I' || it.op === 'U') && !conhecidos[it.pk]; });
+  if (soNovas) {
+    var novas = itens.map(function (it) {
+      var l = [String(it.pk)].concat((it.valores || []).map(seguro_));
+      while (l.length < ncol) l.push('');
+      return l;
+    });
+    if (sh.getMaxRows() < ultima + novas.length) sh.insertRowsAfter(sh.getMaxRows(), ultima + novas.length - sh.getMaxRows());
+    sh.getRange(ultima + 1, 1, novas.length, ncol).setNumberFormat('@').setValues(novas);
+    return;
+  }
   var dados = ultima > 1 ? sh.getRange(2, 1, ultima - 1, ncol).getValues() : [];
   var indice = {};
   dados.forEach(function (l, i) { if (l[0] !== '') indice[String(l[0])] = i; });

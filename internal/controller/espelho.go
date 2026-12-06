@@ -48,7 +48,8 @@ func (a *App) espelhoAuth(fn func(r *http.Request) (any, string, error)) http.Ha
 }
 
 func (a *App) espelhoSincronizar(r *http.Request) (any, string, error) {
-	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
+	// O Apps Script desiste da chamada em 60 s: respondemos antes, com o que falta na fila.
+	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 	n, err := espelho.Despachar(ctx, a.DB, a.Espelho)
 	if err != nil {

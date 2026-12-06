@@ -18,6 +18,9 @@ import (
 // TamanhoLote: itens da fila por requisição ao Apps Script (limite de tempo de 6 min por execução lá).
 const TamanhoLote = 800
 
+// TempoMinimoLote: tempo que um lote leva, no pior caso, para ir e voltar do Apps Script.
+var TempoMinimoLote = 20 * time.Second
+
 // Cliente envia lotes para o Web App do Apps Script.
 type Cliente struct {
 	URL     string
@@ -88,8 +91,16 @@ func Despachar(ctx context.Context, db *sql.DB, c *Cliente) (enviados int, err e
 		return 0, nil
 	}
 	for ctx.Err() == nil {
+		// Não começa um lote sem tempo para terminá-lo: quem chamou (planilha, cron) tem prazo próprio,
+		// e o que sobrar continua na fila para a próxima chamada.
+		if prazo, ok := ctx.Deadline(); ok && time.Until(prazo) < TempoMinimoLote {
+			return enviados, nil
+		}
 		n, err := despacharLote(ctx, db, c)
 		enviados += n
+		if err != nil && ctx.Err() != nil {
+			return enviados, nil // prazo estourado no meio do envio: o lote volta para a fila
+		}
 		if err != nil || n == 0 {
 			return enviados, err
 		}
