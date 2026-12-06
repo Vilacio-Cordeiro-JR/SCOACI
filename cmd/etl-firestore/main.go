@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -51,7 +52,11 @@ func main() {
 		fonte[c] = docs
 		fmt.Printf("lido %-16s %6d documento(s)\n", c, len(docs))
 	}
-	db, err := database.Abrir(ctx, database.DriverPadrao, os.Getenv("DATABASE_URL"), 2)
+	urlBanco := os.Getenv("DATABASE_URL_UNPOOLED")
+	if urlBanco == "" {
+		urlBanco = os.Getenv("DATABASE_URL")
+	}
+	db, err := database.Abrir(ctx, database.DriverPadrao, urlBanco, 2)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -108,9 +113,15 @@ func lerAPI(ctx context.Context, projeto, banco, colecao, token string) ([]etl.D
 			projeto, url.PathEscape(banco), colecao, url.QueryEscape(pagina))
 		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("X-Goog-User-Project", projeto) // credencial de usuário (gcloud) exige projeto de cota
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			return nil, err
+		}
+		if resp.StatusCode != http.StatusOK {
+			corpo, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+			resp.Body.Close()
+			return nil, fmt.Errorf("HTTP %d (cota esgotada? tente após o reset das 05:00): %s", resp.StatusCode, strings.TrimSpace(string(corpo)))
 		}
 		var r struct {
 			Documents []struct {
@@ -121,8 +132,8 @@ func lerAPI(ctx context.Context, projeto, banco, colecao, token string) ([]etl.D
 		}
 		err = json.NewDecoder(resp.Body).Decode(&r)
 		resp.Body.Close()
-		if err != nil || resp.StatusCode != 200 {
-			return nil, fmt.Errorf("HTTP %d (cota esgotada? tente após o reset): %v", resp.StatusCode, err)
+		if err != nil {
+			return nil, fmt.Errorf("resposta inválida do Firestore: %w", err)
 		}
 		for _, d := range r.Documents {
 			doc := etl.Decodificar(d.Fields)
