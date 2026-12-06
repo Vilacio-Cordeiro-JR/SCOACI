@@ -76,7 +76,10 @@ body input:disabled,body button:disabled{opacity:.55;cursor:not-allowed;}
 .sca-badge-red{background:rgba(248,113,113,.15);color:#f87171;border:1px solid rgba(248,113,113,.4);}
 
 /* ===== Toasts de notificação ===== */
-#toastArea{position:fixed;top:.75rem;right:.75rem;z-index:90;display:flex;flex-direction:column;gap:.5rem;width:min(22rem,calc(100vw - 1.5rem));pointer-events:none;}
+/* Camadas: telas/modais de operação z-50 < loading 100 < confirmação/avisos 110 < toasts 120 < portão 200 */
+#loadingOverlay{z-index:100 !important;}
+#modalPadrao{z-index:110 !important;}
+#toastArea{position:fixed;top:.75rem;right:.75rem;z-index:120;display:flex;flex-direction:column;gap:.5rem;width:min(22rem,calc(100vw - 1.5rem));pointer-events:none;}
 .sca-toast{pointer-events:auto;display:flex;gap:.75rem;align-items:flex-start;cursor:pointer;background:var(--navy-800);border:1px solid rgba(212,175,55,.45);border-left:4px solid var(--gold);color:var(--txt-hi);border-radius:.6rem;padding:.7rem .85rem;box-shadow:0 10px 30px rgba(0,0,0,.45);animation:sca-pop .18s ease-out;}
 .sca-toast>i{color:var(--gold);margin-top:.15rem;}
 .sca-toast-t{font-weight:700;font-size:.8rem;line-height:1.2;}
