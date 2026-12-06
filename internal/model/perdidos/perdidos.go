@@ -345,7 +345,11 @@ func novoPerdido(ctx context.Context, tx *sql.Tx, usuario string, numero int64, 
 		return Novo{}, erros.Novo(erros.CaixaObrigatoria, "Caixa desconhecida. Informe a caixa (0 para caixa sequencial).")
 	}
 
-	plano := GerarPlano(caixa, raio, strconv.FormatInt(numero, 10), nil)
+	existe, err := CaixasExistentes(ctx, tx)
+	if err != nil {
+		return Novo{}, err
+	}
+	plano := existe.Plano(caixa, raio, strconv.FormatInt(numero, 10), nil)
 	var id int64
 	var pend any
 	if pendenciaID > 0 {
@@ -525,7 +529,11 @@ func Editar(ctx context.Context, db *sql.DB, id int64, numero int64, ano int, ca
 				}
 			}
 		}
-		plano := GerarPlano(caixa, raio, strconv.FormatInt(numero, 10), manuais)
+		existe, err := CaixasExistentes(ctx, tx)
+		if err != nil {
+			return err
+		}
+		plano := existe.Plano(caixa, raio, strconv.FormatInt(numero, 10), manuais)
 		feitas, err := verificadasSet(ctx, tx, id)
 		if err != nil {
 			return err
@@ -710,4 +718,22 @@ func Grafico(ctx context.Context, ex database.Executor) ([]DiaGrafico, error) {
 		out = append([]DiaGrafico{d}, out...)
 	}
 	return out, rows.Err()
+}
+
+// CaixasExistentes: conjunto das caixas cadastradas (planos de busca só sugerem caixas que existem).
+func CaixasExistentes(ctx context.Context, ex database.Executor) (Existe, error) {
+	rows, err := ex.QueryContext(ctx, `SELECT numero FROM caixas`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	m := map[int]bool{}
+	for rows.Next() {
+		var n int
+		if err := rows.Scan(&n); err != nil {
+			return nil, err
+		}
+		m[n] = true
+	}
+	return func(c int) bool { return m[c] }, rows.Err()
 }

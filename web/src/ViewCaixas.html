@@ -1,0 +1,134 @@
+<section id="view-caixas" class="hidden space-y-6">
+  <div class="flex flex-wrap justify-between items-center gap-3">
+    <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-box-archive text-amber-500"></i> Caixas</h1>
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex rounded-lg border overflow-hidden text-xs font-semibold">
+        <button type="button" id="cxModoSetor" onclick="cxTrocarModo('setor')" class="px-3 py-2 bg-blue-600 text-white">Por setor</button>
+        <button type="button" id="cxModoTodas" onclick="cxTrocarModo('todas')" class="px-3 py-2 bg-white text-gray-600">Todas as caixas</button>
+      </div>
+      <input id="cxBusca" type="text" inputmode="numeric" maxlength="6" autocomplete="off" placeholder="Nº da caixa..." oninput="cxBuscar()" class="w-32 p-2 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-amber-500">
+      <label class="flex items-center gap-1 text-xs text-gray-600 cursor-pointer"><input type="checkbox" id="cxSoPerdidas" onchange="cxRecarregar()"> Só perdidas</label>
+      <button type="button" onclick="cxRecarregar()" title="Recarregar" class="bg-gray-200 hover:bg-gray-300 font-semibold text-xs px-3 py-2 rounded-lg transition"><i class="fa-solid fa-rotate"></i></button>
+      <button type="button" id="cxBtnNovaCaixa" onclick="cxAbrirCadastroCaixa()" class="hidden bg-amber-500 hover:bg-amber-600 text-slate-900 font-semibold text-xs px-3 py-2 rounded-lg transition items-center gap-1"><i class="fa-solid fa-plus"></i> CAIXA</button>
+    </div>
+  </div>
+
+  <div class="flex flex-wrap gap-4 text-[11px] text-gray-500">
+    <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded bg-amber-400"></span> Caixa existente</span>
+    <span class="flex items-center gap-1"><span class="inline-block w-3 h-3 rounded bg-red-500"></span> Caixa perdida</span>
+  </div>
+
+  <!-- POR SETOR: um card por setor, com as caixas dele -->
+  <div id="cxPainelSetores" class="space-y-4"></div>
+
+  <!-- TODAS AS CAIXAS (paginado) -->
+  <div id="cxPainelTodas" class="hidden space-y-3">
+    <div id="cxGradeTodas" class="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2"></div>
+    <div class="flex justify-between items-center text-xs text-gray-500">
+      <span id="cxInfoPagina"></span>
+      <div class="flex gap-2">
+        <button type="button" onclick="cxPagina(-1)" class="bg-gray-200 hover:bg-gray-300 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-chevron-left"></i></button>
+        <button type="button" onclick="cxPagina(1)" class="bg-gray-200 hover:bg-gray-300 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-chevron-right"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Botão + (novo setor), canto inferior direito, só na visão por setor -->
+  <button type="button" id="cxBtnNovoSetor" onclick="cxAbrirSetor(null)" title="Novo setor" class="hidden fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-amber-500 hover:bg-amber-600 text-slate-900 shadow-2xl text-xl flex items-center justify-center transition">
+    <i class="fa-solid fa-plus"></i>
+  </button>
+
+  <!-- MODAL: CAIXA -->
+  <div id="cxModalCaixa" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-lg p-6 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="text-base font-bold text-gray-800 flex items-center gap-2"><i id="cxModalIcone" class="fa-solid fa-box text-amber-500"></i> Caixa <span id="cxModalNumero" class="font-mono"></span>
+          <span id="cxModalStatus" class="ml-1 px-2 py-0.5 rounded text-[10px] font-semibold"></span></h3>
+        <button onclick="cxFecharCaixa()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+
+      <div id="cxModalInfo" class="text-xs text-gray-600 space-y-1"></div>
+
+      <!-- Sugestões de busca (caixa perdida) -->
+      <div id="cxModalBusca" class="hidden border border-red-200 bg-red-50 rounded-lg p-3 space-y-2">
+        <p class="text-xs font-bold text-red-700 flex items-center gap-1"><i class="fa-solid fa-magnifying-glass"></i> Onde procurar esta caixa</p>
+        <div id="cxModalPops" class="space-y-2"></div>
+      </div>
+
+      <!-- Edição (ADM) -->
+      <div id="cxModalEdicao" class="hidden space-y-2 border-t pt-3">
+        <p class="text-xs font-semibold text-gray-600 uppercase">Dados da caixa</p>
+        <div class="grid grid-cols-2 gap-2">
+          <select id="cxEdSetor" class="col-span-2 p-2 border rounded text-xs bg-white outline-none"></select>
+          <input id="cxEdAssunto" type="text" maxlength="200" placeholder="Assunto" class="col-span-2 p-2 border rounded text-xs outline-none">
+          <input id="cxEdLocalizacao" type="text" maxlength="200" placeholder="Localização (estante, prateleira...)" class="p-2 border rounded text-xs outline-none">
+          <input id="cxEdObservacao" type="text" maxlength="500" placeholder="Observação" class="p-2 border rounded text-xs outline-none">
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" onclick="cxSalvarCaixa()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-xs transition"><i class="fa-solid fa-floppy-disk"></i> Salvar</button>
+          <button type="button" id="cxBtnPerder" onclick="cxMarcar(true)" class="flex-1 bg-red-600 hover:bg-red-700 text-white font-semibold py-2 rounded-lg text-xs transition"><i class="fa-solid fa-triangle-exclamation"></i> Marcar perdida</button>
+          <button type="button" id="cxBtnAchar" onclick="cxMarcar(false)" class="hidden flex-1 bg-green-600 hover:bg-green-700 text-white font-semibold py-2 rounded-lg text-xs transition"><i class="fa-solid fa-check"></i> Marcar achada</button>
+          <button type="button" onclick="cxExcluirCaixa()" title="Excluir caixa" class="bg-gray-200 hover:bg-red-100 text-red-600 font-semibold px-3 py-2 rounded-lg text-xs transition"><i class="fa-solid fa-trash"></i></button>
+        </div>
+      </div>
+
+      <!-- Processos da caixa -->
+      <div class="space-y-2 border-t pt-3">
+        <p class="text-xs font-semibold text-gray-600 uppercase">Processos na caixa (<span id="cxModalQtd">0</span>)</p>
+        <div class="flex gap-2">
+          <input id="cxNovoProcesso" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="send" placeholder="Processo (ex: 1234/98) e Enter" class="flex-1 min-w-0 p-2 border rounded text-xs outline-none focus:ring-2 focus:ring-amber-500">
+          <button type="button" onclick="cxAdicionarProcesso()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-semibold px-3 rounded-lg text-xs transition"><i class="fa-solid fa-plus"></i></button>
+        </div>
+        <div id="cxModalProcessos" class="max-h-56 overflow-y-auto divide-y text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVA CAIXA / FAIXA (ADM) -->
+  <div id="cxModalNova" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-sm p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 class="text-base font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-box text-amber-500"></i> Cadastrar caixas</h3>
+        <button onclick="cxFecharNova()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <p class="text-xs text-gray-500">Uma caixa: preencha só "De". Várias: informe a faixa (até 5000). Caixas que já existem são mantidas e, se escolher um setor, passam para ele.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <input id="cxNovaDe" type="text" inputmode="numeric" maxlength="6" placeholder="De (nº)" class="p-2 border rounded text-xs outline-none">
+        <input id="cxNovaAte" type="text" inputmode="numeric" maxlength="6" placeholder="Até (opcional)" class="p-2 border rounded text-xs outline-none">
+        <select id="cxNovaSetor" class="col-span-2 p-2 border rounded text-xs bg-white outline-none"></select>
+      </div>
+      <div class="flex gap-2 pt-3 border-t">
+        <button type="button" onclick="cxFecharNova()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Cancelar</button>
+        <button type="button" onclick="cxSalvarNova()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-xs transition">Cadastrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SETOR (criar pelo +; editar/excluir aqui) -->
+  <div id="cxModalSetor" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-sm p-6 space-y-4">
+      <div class="flex justify-between items-center border-b pb-3">
+        <h3 id="cxSetorTitulo" class="text-base font-bold text-gray-800 flex items-center gap-2"></h3>
+        <button onclick="cxFecharSetor()" class="text-gray-400 hover:text-gray-600"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <input type="hidden" id="cxSetorId">
+      <div class="space-y-2">
+        <input id="cxSetorNome" type="text" maxlength="80" placeholder="Nome do setor" class="w-full p-2 border rounded text-xs outline-none">
+        <input id="cxSetorGrupo" type="text" maxlength="80" placeholder="Grupo / secretaria (opcional)" class="w-full p-2 border rounded text-xs outline-none">
+      </div>
+      <div id="cxSetorFaixa" class="hidden space-y-2 border-t pt-3">
+        <p class="text-xs font-semibold text-gray-600 uppercase">Adicionar caixas a este setor</p>
+        <div class="flex gap-2">
+          <input id="cxSetorDe" type="text" inputmode="numeric" maxlength="6" placeholder="De" class="flex-1 min-w-0 p-2 border rounded text-xs outline-none">
+          <input id="cxSetorAte" type="text" inputmode="numeric" maxlength="6" placeholder="Até" class="flex-1 min-w-0 p-2 border rounded text-xs outline-none">
+          <button type="button" onclick="cxSetorAdicionarFaixa()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-semibold px-3 rounded-lg text-xs transition">Adicionar</button>
+        </div>
+      </div>
+      <div class="flex gap-2 pt-3 border-t">
+        <button type="button" id="cxBtnExcluirSetor" onclick="cxExcluirSetor()" class="hidden bg-gray-200 hover:bg-red-100 text-red-600 font-semibold px-3 py-2 rounded-lg text-xs transition"><i class="fa-solid fa-trash"></i></button>
+        <button type="button" onclick="cxFecharSetor()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Cancelar</button>
+        <button type="button" onclick="cxSalvarSetor()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-xs transition">Salvar</button>
+      </div>
+    </div>
+  </div>
+</section>

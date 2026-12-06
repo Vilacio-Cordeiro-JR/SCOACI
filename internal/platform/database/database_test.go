@@ -18,7 +18,7 @@ func TestMigracaoAplicaSchemaCompleto(t *testing.T) {
 	}
 	_ = db.QueryRow(`SELECT count(*) FROM caixas`).Scan(&caixas)
 	_ = db.QueryRow(`SELECT count(*) FROM cargos`).Scan(&cargos)
-	if tabelas < 20 || caixas != 12501 || cargos != 3 {
+	if tabelas < 20 || caixas != 12601 || cargos != 3 {
 		t.Fatalf("schema incompleto: tabelas=%d caixas=%d cargos=%d", tabelas, caixas, cargos)
 	}
 	// reaplicar é seguro (idempotente)

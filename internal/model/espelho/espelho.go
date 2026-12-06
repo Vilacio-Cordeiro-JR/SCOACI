@@ -43,7 +43,7 @@ var Tabelas = []Tabela{
 	t("pendencias", []string{"id"}, "id", "tipo", "processo_id", "caixa", "status", "pedido_vezes", "registrado_por", "criado_em",
 		"ultimo_pedido_por", "ultimo_pedido_em", "atendido_por", "atendido_em", "perdido_busca_id"),
 	t("pendencia_pedidos", []string{"id"}, "id", "pendencia_id", "usuario", "caixa_informada", "origem", "criado_em"),
-	t("caixas", []string{"numero"}, "numero", "setor_id", "assunto", "localizacao", "observacao"),
+	t("caixas", []string{"numero"}, "numero", "setor_id", "assunto", "localizacao", "observacao", "perdida", "perdida_em", "perdida_por"),
 	t("setores", []string{"id"}, "id", "nome", "grupo"),
 	t("perdido_buscas", []string{"id"}, "id", "codigo", "processo_id", "caixa_origem", "raio", "status", "plano_versao", "requisitado_vezes",
 		"busca_anterior_id", "pendencia_id", "registrado_por", "ultima_requisicao_por", "ultima_requisicao_em", "editado_por",

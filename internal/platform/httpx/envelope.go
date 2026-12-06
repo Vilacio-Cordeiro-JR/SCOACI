@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"scoaci/internal/model/erros"
@@ -38,6 +39,9 @@ func DeErro(r *http.Request, err error) Envelope {
 	}
 	if erros.Concorrencia(err) {
 		return Falha(erros.Ocupado, "O sistema está ocupado. Tente novamente em instantes.")
+	}
+	if erros.CodigoSQL(err) == "23503" && strings.Contains(err.Error(), "caixa") {
+		return Falha(erros.DadosInvalidos, "Caixa não cadastrada. Cadastre a caixa na tela Caixas antes de usá-la.")
 	}
 	if erros.CotaBanco(err) {
 		slog.ErrorContext(r.Context(), "cota do banco esgotada", "erro", err.Error())

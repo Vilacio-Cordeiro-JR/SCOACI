@@ -93,7 +93,7 @@ func TestLerTxtIgualAoGAS(t *testing.T) {
 	if len(itens) != 4 {
 		t.Fatalf("esperava 4 válidos: %+v", itens)
 	}
-	if itens[0].Numero != 123 || *itens[0].Caixa != 45 || *itens[1].Caixa != 0 || itens[2].Caixa != nil || itens[3].Caixa != nil {
+	if itens[0].Numero != 123 || *itens[0].Caixa != 45 || *itens[1].Caixa != 0 || itens[2].Caixa != nil || itens[3].Caixa == nil || *itens[3].Caixa != 99999 {
 		t.Fatalf("caixas: %+v", itens)
 	}
 }

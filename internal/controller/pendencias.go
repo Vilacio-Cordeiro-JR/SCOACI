@@ -143,7 +143,7 @@ func (a *App) pendenciasCadastrar(c *rpc.Chamada) (rpc.Resultado, error) {
 	}
 	itens := make([]pendencias.Item, 0, len(d.Processos))
 	for _, p := range d.Processos {
-		n, a, err := comum.Processo(p.NumeroProcesso, p.AnoProcesso)
+		n, ano, err := comum.Processo(p.NumeroProcesso, p.AnoProcesso)
 		if err != nil {
 			return rpc.Resultado{}, err
 		}
@@ -151,7 +151,14 @@ func (a *App) pendenciasCadastrar(c *rpc.Chamada) (rpc.Resultado, error) {
 		if err != nil {
 			return rpc.Resultado{}, err
 		}
-		itens = append(itens, pendencias.Item{Numero: n, Ano: a, Caixa: cx})
+		if cx != nil {
+			if ok, err := pendencias.CaixaExiste(c.Ctx(), a.DB, *cx); err != nil {
+				return rpc.Resultado{}, err
+			} else if !ok {
+				return rpc.Resultado{}, erros.Novof(erros.DadosInvalidos, "A caixa %d não está cadastrada. Cadastre-a na tela Caixas.", *cx)
+			}
+		}
+		itens = append(itens, pendencias.Item{Numero: n, Ano: ano, Caixa: cx})
 	}
 	return a.registrarPedidos(c, d.Tipo, "lote", itens, "PENDENTE_CADASTRO", "Cadastrou")
 }

@@ -111,6 +111,13 @@ func GarantirProcesso(ctx context.Context, ex database.Executor, numero int64, a
 	return id, err
 }
 
+// CaixaExiste: a caixa está no cadastro de caixas?
+func CaixaExiste(ctx context.Context, ex database.Executor, n int) (bool, error) {
+	var ok bool
+	err := ex.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM caixas WHERE numero = $1)`, n).Scan(&ok)
+	return ok, err
+}
+
 func ptr(c *int) any {
 	if c == nil {
 		return nil
@@ -136,6 +143,13 @@ func RegistrarPedidos(ctx context.Context, db *sql.DB, tipo, usuario, origem str
 	err := database.Transacao(ctx, db, func(tx *sql.Tx) error {
 		r = ResultadoPedidos{}
 		for _, it := range itens {
+			if it.Caixa != nil { // caixa que não existe no cadastro (ex.: TXT antigo) é ignorada
+				if ok, err := CaixaExiste(ctx, tx, *it.Caixa); err != nil {
+					return err
+				} else if !ok {
+					it.Caixa = nil
+				}
+			}
 			procID, err := GarantirProcesso(ctx, tx, it.Numero, it.Ano, it.Caixa)
 			if err != nil {
 				return err

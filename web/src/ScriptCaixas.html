@@ -1,0 +1,287 @@
+<script>
+/* CAIXAS: visão por setor (padrão) ou todas as caixas (paginada). Card amarelo = caixa existente;
+   vermelho = perdida. Clique na caixa abre o modal com os processos, cadastro de processo e ações.
+   Todos veem e cadastram processos; só ADM cria/edita/exclui caixas e setores e marca perdida/achada. */
+let cxModo = 'setor', cxSetores = [], cxSemSetor = 0, cxPaginaAtual = 1, cxTotal = 0, cxAtual = null, cxTimerBusca = null;
+const CX_POR_PAGINA = 300, CX_POR_SETOR = 2000;
+
+Views.caixas = {
+  async aoAbrir() {
+    const adm = Sessao.ehAdm();
+    $('cxBtnNovaCaixa').classList.toggle('hidden', !adm);
+    $('cxBtnNovaCaixa').classList.toggle('flex', adm);
+    cxTrocarModo(cxModo);
+  }
+};
+
+function cxTrocarModo(modo) {
+  cxModo = modo;
+  const ativo = 'bg-blue-600 text-white', inativo = 'bg-white text-gray-600';
+  $('cxModoSetor').className = 'px-3 py-2 ' + (modo === 'setor' ? ativo : inativo);
+  $('cxModoTodas').className = 'px-3 py-2 ' + (modo === 'todas' ? ativo : inativo);
+  $('cxPainelSetores').classList.toggle('hidden', modo !== 'setor');
+  $('cxPainelTodas').classList.toggle('hidden', modo !== 'todas');
+  $('cxBtnNovoSetor').classList.toggle('hidden', !(modo === 'setor' && Sessao.ehAdm()));
+  cxPaginaAtual = 1;
+  cxRecarregar();
+}
+
+function cxBuscar() {
+  const el = $('cxBusca');
+  el.value = el.value.replace(/\D/g, '').slice(0, 6);
+  clearTimeout(cxTimerBusca);
+  cxTimerBusca = setTimeout(() => { cxPaginaAtual = 1; cxRecarregar(); }, 350);
+}
+
+function cxFiltro(extra) {
+  return Object.assign({ busca: $('cxBusca').value, perdidas: $('cxSoPerdidas').checked }, extra);
+}
+
+async function cxRecarregar() {
+  if (cxModo === 'todas') return cxCarregarTodas();
+  const res = await Api.chamar('caixas.setores');
+  if (!res) return;
+  cxSetores = res.data.setores || [];
+  cxSemSetor = res.data.semSetor || 0;
+  cxRenderizarSetores();
+}
+
+function cxCartao(c) {
+  const cor = c.perdida
+    ? 'bg-red-500 hover:bg-red-600 text-white border-red-700'
+    : 'bg-amber-400 hover:bg-amber-500 text-slate-900 border-amber-600';
+  const titulo = 'Caixa ' + c.numero + (c.perdida ? ' (PERDIDA)' : '') + (c.processos ? ' — ' + c.processos + ' processo(s)' : '') + (c.assunto ? ' — ' + c.assunto : '');
+  return `<button type="button" onclick="cxAbrirCaixa(${Number(c.numero)})" title="${esc(titulo)}"
+    class="relative ${cor} border rounded-lg py-2 px-1 text-xs font-bold font-mono text-center shadow-sm transition">
+    ${c.perdida ? '<i class="fa-solid fa-triangle-exclamation text-[9px] absolute top-0.5 left-1"></i>' : ''}
+    ${esc(c.numero)}${c.processos ? `<span class="absolute -top-1.5 -right-1.5 bg-slate-800 text-white rounded-full text-[9px] px-1 leading-4">${esc(c.processos)}</span>` : ''}
+  </button>`;
+}
+
+function cxRenderizarSetores() {
+  const painel = $('cxPainelSetores');
+  if (!cxSetores.length) {
+    painel.innerHTML = '<div class="py-10 text-center text-sm text-gray-400">Nenhum setor cadastrado.' +
+      (Sessao.ehAdm() ? ' Use o botão <b>+</b> no canto inferior direito para criar o primeiro.' : '') + '</div>';
+    return;
+  }
+  painel.innerHTML = cxSetores.map(s => `
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3">
+      <div class="flex justify-between items-center gap-2">
+        <div class="min-w-0">
+          <h2 class="text-sm font-bold text-gray-800 truncate"><i class="fa-solid fa-layer-group text-amber-500"></i> ${esc(s.nome)}</h2>
+          <p class="text-[11px] text-gray-500">${esc(s.grupo ? s.grupo + ' · ' : '')}${esc(s.total)} caixa(s)${s.perdidas ? ` · <span class="text-red-600 font-semibold">${esc(s.perdidas)} perdida(s)</span>` : ''}</p>
+        </div>
+        ${Sessao.ehAdm() ? `<button type="button" onclick="cxAbrirSetor(${Number(s.id)})" title="Editar setor" class="text-gray-400 hover:text-blue-600 px-2"><i class="fa-solid fa-pen"></i></button>` : ''}
+      </div>
+      <div id="cxSetorGrade-${Number(s.id)}" class="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
+        ${s.total ? '<span class="col-span-full text-[11px] text-gray-400">Carregando...</span>' : '<span class="col-span-full text-[11px] text-gray-400">Nenhuma caixa neste setor.</span>'}
+      </div>
+    </div>`).join('');
+  cxSetores.filter(s => s.total).forEach(s => cxCarregarSetor(s.id));
+}
+
+async function cxCarregarSetor(id) {
+  const res = await Api.chamar('caixas.listar', cxFiltro({ setorId: id, porPagina: CX_POR_SETOR }), { silencioso: true });
+  const grade = $('cxSetorGrade-' + id);
+  if (!res || !grade) return;
+  const l = res.data.caixas || [];
+  grade.innerHTML = l.length ? l.map(cxCartao).join('') : '<span class="col-span-full text-[11px] text-gray-400">Nenhuma caixa com esse filtro.</span>';
+  if (res.data.total > l.length) grade.insertAdjacentHTML('beforeend', `<span class="col-span-full text-[11px] text-gray-400">Mostrando ${l.length} de ${res.data.total}. Use a busca ou a visão "Todas as caixas".</span>`);
+}
+
+async function cxCarregarTodas() {
+  const res = await Api.chamar('caixas.listar', cxFiltro({ pagina: cxPaginaAtual, porPagina: CX_POR_PAGINA }));
+  if (!res) return;
+  cxTotal = res.data.total || 0;
+  const l = res.data.caixas || [];
+  $('cxGradeTodas').innerHTML = l.length ? l.map(cxCartao).join('') : '<span class="col-span-full py-8 text-center text-sm text-gray-400">Nenhuma caixa encontrada.</span>';
+  const ini = cxTotal ? (cxPaginaAtual - 1) * CX_POR_PAGINA + 1 : 0;
+  $('cxInfoPagina').textContent = `${ini}–${ini + l.length - (l.length ? 1 : 0)} de ${cxTotal} caixa(s)`;
+}
+
+function cxPagina(d) {
+  const ult = Math.max(1, Math.ceil(cxTotal / CX_POR_PAGINA));
+  const nova = Math.min(ult, Math.max(1, cxPaginaAtual + d));
+  if (nova !== cxPaginaAtual) { cxPaginaAtual = nova; cxCarregarTodas(); }
+}
+
+function cxOpcoesSetor(sel, valor) {
+  sel.innerHTML = '<option value="">Sem setor</option>' + cxSetores.map(s => `<option value="${Number(s.id)}">${esc(s.nome)}</option>`).join('');
+  sel.value = valor ? String(valor) : '';
+}
+
+async function cxGarantirSetores() {
+  if (cxSetores.length) return;
+  const res = await Api.chamar('caixas.setores', {}, { silencioso: true });
+  if (res) { cxSetores = res.data.setores || []; cxSemSetor = res.data.semSetor || 0; }
+}
+
+/* ------------------------------------------------------------------ modal da caixa */
+
+async function cxAbrirCaixa(numero) {
+  const res = await Api.chamar('caixas.detalhe', { numero });
+  if (!res) return;
+  await cxGarantirSetores();
+  cxMostrarCaixa(res.data);
+  $('cxModalCaixa').classList.remove('hidden');
+  setTimeout(() => $('cxNovoProcesso').focus(), 50);
+}
+
+function cxMostrarCaixa(c) {
+  cxAtual = c;
+  const adm = Sessao.ehAdm();
+  $('cxModalNumero').textContent = c.numero;
+  $('cxModalIcone').className = 'fa-solid fa-box ' + (c.perdida ? 'text-red-600' : 'text-amber-500');
+  $('cxModalStatus').textContent = c.perdida ? 'PERDIDA' : 'EXISTENTE';
+  $('cxModalStatus').className = 'ml-1 px-2 py-0.5 rounded text-[10px] font-semibold ' + (c.perdida ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700');
+  const fmt = iso => iso ? new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '';
+  $('cxModalInfo').innerHTML = [
+    `<p><b>Setor:</b> ${esc(c.setor || 'sem setor')}</p>`,
+    c.assunto ? `<p><b>Assunto:</b> ${esc(c.assunto)}</p>` : '',
+    c.localizacao ? `<p><b>Localização:</b> ${esc(c.localizacao)}</p>` : '',
+    c.observacao ? `<p><b>Observação:</b> ${esc(c.observacao)}</p>` : '',
+    c.perdida ? `<p class="text-red-600"><b>Perdida</b> desde ${esc(fmt(c.perdidaEm))}${c.perdidaPor ? ' — marcada por ' + esc(c.perdidaPor) : ''}</p>` : ''
+  ].join('');
+
+  // "Pop de busca": caixas parecidas e correlatas aos processos (POP 1 a 4)
+  const pops = c.sugestoes || [];
+  $('cxModalBusca').classList.toggle('hidden', !c.perdida);
+  $('cxModalPops').innerHTML = pops.length ? pops.map(g => `
+    <div>
+      <p class="text-[11px] font-semibold text-red-700">${esc(g.titulo)}</p>
+      <div class="flex flex-wrap gap-1 mt-1">${g.caixas.map(s => `<button type="button" onclick="cxAbrirCaixa(${Number(s.caixa)})" title="${esc(s.motivo)}" class="bg-white border border-red-300 hover:bg-red-100 text-red-700 font-mono font-bold rounded px-2 py-0.5 text-[11px]">${esc(s.caixa)}</button>`).join('')}</div>
+    </div>`).join('') : '<p class="text-[11px] text-red-700">Sem sugestões: não há caixas parecidas cadastradas.</p>';
+
+  $('cxModalEdicao').classList.toggle('hidden', !adm);
+  if (adm) {
+    cxOpcoesSetor($('cxEdSetor'), c.setorId);
+    $('cxEdAssunto').value = c.assunto || '';
+    $('cxEdLocalizacao').value = c.localizacao || '';
+    $('cxEdObservacao').value = c.observacao || '';
+    $('cxBtnPerder').classList.toggle('hidden', c.perdida);
+    $('cxBtnAchar').classList.toggle('hidden', !c.perdida);
+  }
+
+  const lista = c.lista || [];
+  $('cxModalQtd').textContent = lista.length;
+  $('cxModalProcessos').innerHTML = lista.length ? lista.map(p => `
+    <div class="py-1.5 flex justify-between items-center gap-2">
+      <span class="font-mono font-semibold">${esc(p.numeroProcesso)}/${esc(p.anoProcesso)}</span>
+      ${p.pendencias ? `<span class="text-[10px] bg-amber-100 text-amber-700 rounded px-1.5 py-0.5">${esc(p.pendencias)}</span>` : ''}
+    </div>`).join('') : '<p class="py-3 text-center text-gray-400">Nenhum processo registrado nesta caixa ainda.</p>';
+}
+
+function cxFecharCaixa() { $('cxModalCaixa').classList.add('hidden'); cxAtual = null; cxRecarregar(); }
+
+async function cxAdicionarProcesso() {
+  if (!cxAtual) return;
+  const campo = $('cxNovoProcesso');
+  const r = parseProcessoEAno(campo.value.trim());
+  if (!r.valido) { Modal.erro(r.mensagem); return; }
+  const res = await Api.chamar('caixas.adicionarProcesso', { caixa: cxAtual.numero, processo: r.numeroProcesso + '/' + r.anoProcesso });
+  if (!res) return;
+  cxMostrarCaixa(res.data);
+  campo.value = '';
+  campo.focus();
+  if (typeof Toast !== 'undefined' && Toast.sucesso) Toast.sucesso(res.message);
+}
+
+async function cxSalvarCaixa() {
+  if (!cxAtual) return;
+  const res = await Api.chamar('caixas.salvar', {
+    numero: cxAtual.numero, setorId: $('cxEdSetor').value, assunto: $('cxEdAssunto').value,
+    localizacao: $('cxEdLocalizacao').value, observacao: $('cxEdObservacao').value
+  }, { sucesso: true });
+  if (res) cxAbrirCaixa(cxAtual.numero);
+}
+
+async function cxMarcar(perdida) {
+  if (!cxAtual) return;
+  if (perdida && !(await Modal.confirmar(`Marcar a caixa ${cxAtual.numero} como PERDIDA?`))) return;
+  const res = await Api.chamar(perdida ? 'caixas.perder' : 'caixas.achar', { numero: cxAtual.numero }, { sucesso: !perdida });
+  if (res) cxMostrarCaixa(res.data); // perdida: o próprio modal mostra o "pop" de busca
+}
+
+async function cxExcluirCaixa() {
+  if (!cxAtual) return;
+  const n = (cxAtual.lista || []).length;
+  const msg = n
+    ? `A caixa ${cxAtual.numero} tem ${n} processo(s) dentro. Se excluir, eles ficarão sem caixa. Tem certeza que quer excluir esta caixa?`
+    : `Excluir a caixa ${cxAtual.numero}?`;
+  if (!(await Modal.confirmar(msg, { textoOk: 'Excluir' }))) return;
+  const res = await Api.chamar('caixas.excluir', { numero: cxAtual.numero }, { sucesso: true });
+  if (res) cxFecharCaixa();
+}
+
+/* ------------------------------------------------------------------ nova caixa / faixa */
+
+async function cxAbrirCadastroCaixa() {
+  await cxGarantirSetores();
+  $('cxNovaDe').value = ''; $('cxNovaAte').value = '';
+  cxOpcoesSetor($('cxNovaSetor'), '');
+  $('cxModalNova').classList.remove('hidden');
+  setTimeout(() => $('cxNovaDe').focus(), 50);
+}
+function cxFecharNova() { $('cxModalNova').classList.add('hidden'); }
+
+async function cxSalvarNova() {
+  const de = $('cxNovaDe').value.replace(/\D/g, ''), ate = $('cxNovaAte').value.replace(/\D/g, '') || de;
+  if (de === '') { Modal.erro('Informe o número da caixa.'); return; }
+  const res = await Api.chamar('caixas.faixa', { de, ate, setorId: $('cxNovaSetor').value }, { sucesso: true });
+  if (res) { cxFecharNova(); cxRecarregar(); }
+}
+
+/* ------------------------------------------------------------------ setores */
+
+async function cxAbrirSetor(id) {
+  await cxGarantirSetores();
+  const s = id ? cxSetores.find(x => x.id === id) : null;
+  $('cxSetorId').value = s ? s.id : '';
+  $('cxSetorNome').value = s ? s.nome : '';
+  $('cxSetorGrupo').value = s ? (s.grupo || '') : '';
+  $('cxSetorDe').value = ''; $('cxSetorAte').value = '';
+  $('cxSetorTitulo').innerHTML = s
+    ? '<i class="fa-solid fa-layer-group text-amber-500"></i> Setor: ' + esc(s.nome)
+    : '<i class="fa-solid fa-plus text-amber-500"></i> Novo setor';
+  $('cxSetorFaixa').classList.toggle('hidden', !s);
+  $('cxBtnExcluirSetor').classList.toggle('hidden', !s);
+  $('cxModalSetor').classList.remove('hidden');
+  setTimeout(() => $('cxSetorNome').focus(), 50);
+}
+function cxFecharSetor() { $('cxModalSetor').classList.add('hidden'); }
+
+async function cxSalvarSetor() {
+  const res = await Api.chamar('caixas.setorSalvar', { id: $('cxSetorId').value, nome: $('cxSetorNome').value, grupo: $('cxSetorGrupo').value }, { sucesso: true });
+  if (res) { cxFecharSetor(); cxSetores = []; cxRecarregar(); }
+}
+
+async function cxExcluirSetor() {
+  const id = $('cxSetorId').value;
+  const s = cxSetores.find(x => String(x.id) === String(id));
+  if (!s) return;
+  if (!(await Modal.confirmar(`Excluir o setor "${s.nome}"? As ${s.total} caixa(s) dele continuam cadastradas, só ficam sem setor.`, { textoOk: 'Excluir' }))) return;
+  const res = await Api.chamar('caixas.setorExcluir', { id }, { sucesso: true });
+  if (res) { cxFecharSetor(); cxSetores = []; cxRecarregar(); }
+}
+
+async function cxSetorAdicionarFaixa() {
+  const id = $('cxSetorId').value;
+  const de = $('cxSetorDe').value.replace(/\D/g, ''), ate = $('cxSetorAte').value.replace(/\D/g, '') || de;
+  if (!id || de === '') { Modal.erro('Informe a faixa de caixas.'); return; }
+  const res = await Api.chamar('caixas.faixa', { de, ate, setorId: id }, { sucesso: true });
+  if (res) { cxFecharSetor(); cxSetores = []; cxRecarregar(); }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const p = $('cxNovoProcesso');
+  if (p) {
+    p.addEventListener('input', () => { if (typeof mascararProcesso === 'function') mascararProcesso(p); });
+    p.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cxAdicionarProcesso(); } });
+  }
+  ['cxNovaDe', 'cxNovaAte', 'cxSetorDe', 'cxSetorAte'].forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener('input', () => { el.value = el.value.replace(/\D/g, '').slice(0, 6); });
+  });
+});
+</script>

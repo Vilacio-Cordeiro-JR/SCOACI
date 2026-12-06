@@ -147,6 +147,11 @@
               <span class="sidebar-text truncate">Processos Perdidos</span>
             </button>
 
+            <button id="btn-caixas" onclick="navegarPara('caixas')" title="Caixas" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+              <i class="fa-solid fa-box-archive text-base shrink-0 w-5 text-center"></i>
+              <span class="sidebar-text truncate">Caixas</span>
+            </button>
+
             <button id="menu-btn-usuarios" onclick="navegarPara('usuarios')" title="Gestão de Usuários" class="nav-btn hidden w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
               <i class="fa-solid fa-users text-base shrink-0 w-5 text-center"></i>
               <span class="sidebar-text truncate">Gestão de Usuários</span>
@@ -193,6 +198,7 @@
         <?!= include('ViewRearquivo'); ?>
         <?!= include('ViewDesarquivo'); ?>
         <?!= include('ViewPerdidos'); ?>
+        <?!= include('ViewCaixas'); ?>
         <?!= include('ViewUsuarios'); ?>
         <?!= include('ViewOS'); ?>
       </main>
@@ -210,6 +216,7 @@
   <?!= include('ScriptRearquivo'); ?>
   <?!= include('ScriptDesarquivo'); ?>
   <?!= include('ScriptPerdidos'); ?>
+  <?!= include('ScriptCaixas'); ?>
   <?!= include('ScriptUsuarios'); ?>
   <?!= include('ScriptOS'); ?>
   <?!= include('ScriptNotificacoes'); ?>

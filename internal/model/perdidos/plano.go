@@ -36,10 +36,27 @@ type ItemPlano struct {
 
 type Plano map[int][]ItemPlano
 
-func caixaValidaBusca(c int) bool { return c >= 1 && c <= comum.MaxCaixa }
+// LimiteGAS: faixa de caixas do sistema antigo (planos idênticos ao GAS nos testes de paridade).
+const LimiteGAS = 12500
+
+func caixaValidaBusca(c int) bool { return c >= 1 && c <= LimiteGAS }
+
+// Existe diz se uma caixa pode entrar num plano. Em produção vem do cadastro de caixas (CaixasExistentes);
+// nil = faixa do GAS (1..12500).
+type Existe func(int) bool
+
+func (e Existe) ok(c int) bool {
+	if e == nil {
+		return caixaValidaBusca(c)
+	}
+	return c >= 1 && e(c)
+}
 
 // PermutacoesDigitos: permutações únicas (como número), sem a própria caixa, válidas, em ordem crescente.
-func PermutacoesDigitos(n int) []int {
+func PermutacoesDigitos(n int) []int { return Existe(nil).Permutacoes(n) }
+
+// Permutacoes: PermutacoesDigitos limitada às caixas existentes.
+func (e Existe) Permutacoes(n int) []int {
 	digitos := []byte(strconv.Itoa(n))
 	vistos := map[int]bool{}
 	var gerar func(restantes []byte, atual string)
@@ -62,7 +79,7 @@ func PermutacoesDigitos(n int) []int {
 	gerar(digitos, "")
 	var out []int
 	for v := range vistos {
-		if v != n && caixaValidaBusca(v) {
+		if v != n && e.ok(v) {
 			out = append(out, v)
 		}
 	}
@@ -71,7 +88,10 @@ func PermutacoesDigitos(n int) []int {
 }
 
 // VariacoesDigitos: ±1 em cada dígito, sem "dar a volta" (0-1 e 9+1 não existem).
-func VariacoesDigitos(n int) []ItemPlano {
+func VariacoesDigitos(n int) []ItemPlano { return Existe(nil).Variacoes(n) }
+
+// Variacoes: VariacoesDigitos limitada às caixas existentes.
+func (e Existe) Variacoes(n int) []ItemPlano {
 	s := strconv.Itoa(n)
 	vistos := map[int]bool{}
 	var out []ItemPlano
@@ -82,7 +102,7 @@ func VariacoesDigitos(n int) []ItemPlano {
 				continue
 			}
 			v, _ := strconv.Atoi(s[:i] + strconv.Itoa(d) + s[i+1:])
-			if v == n || !caixaValidaBusca(v) || vistos[v] {
+			if v == n || !e.ok(v) || vistos[v] {
 				continue
 			}
 			vistos[v] = true
@@ -97,7 +117,10 @@ func VariacoesDigitos(n int) []ItemPlano {
 }
 
 // CandidatasDoProcesso: nº inteiro (até 5 díg.), finais (5..2) e iniciais (4..2). Ordem = prioridade.
-func CandidatasDoProcesso(numero string) []ItemPlano {
+func CandidatasDoProcesso(numero string) []ItemPlano { return Existe(nil).Candidatas(numero) }
+
+// Candidatas: CandidatasDoProcesso limitada às caixas existentes.
+func (e Existe) Candidatas(numero string) []ItemPlano {
 	var sb strings.Builder
 	for _, r := range comum.Norm(numero) {
 		if r >= '0' && r <= '9' {
@@ -107,7 +130,7 @@ func CandidatasDoProcesso(numero string) []ItemPlano {
 	s := sb.String()
 	var out []ItemPlano
 	add := func(txt, motivo string) {
-		if v, err := strconv.Atoi(txt); err == nil && caixaValidaBusca(v) {
+		if v, err := strconv.Atoi(txt); err == nil && e.ok(v) {
 			out = append(out, ItemPlano{Caixa: v, Motivo: motivo})
 		}
 	}
@@ -155,10 +178,15 @@ func (p Plano) EtapaDaCaixa(caixa int) int {
 	return 0
 }
 
-// GerarPlano monta o plano completo (porta fiel do gerarPlano_ do GAS).
+// GerarPlano monta o plano completo (porta fiel do gerarPlano_ do GAS), na faixa do GAS.
 func GerarPlano(origem, raio int, numero string, manuais []ItemPlano) Plano {
+	return Existe(nil).Plano(origem, raio, numero, manuais)
+}
+
+// Plano: GerarPlano considerando só as caixas existentes (cadastro de caixas).
+func (e Existe) Plano(origem, raio int, numero string, manuais []ItemPlano) Plano {
 	p := Plano{1: {}, 2: {}, 3: {}, 4: {}}
-	ok := func(c int) bool { return caixaValidaBusca(c) && c != origem }
+	ok := func(c int) bool { return e.ok(c) && c != origem }
 	if origem == 0 {
 		for i := 1; i <= 2*raio; i++ {
 			if ok(i) {
@@ -174,14 +202,14 @@ func GerarPlano(origem, raio int, numero string, manuais []ItemPlano) Plano {
 				p[1] = append(p[1], ItemPlano{Caixa: origem + i, Motivo: fmt.Sprintf("+%d", i)})
 			}
 		}
-		for _, v := range PermutacoesDigitos(origem) {
+		for _, v := range e.Permutacoes(origem) {
 			p[2] = append(p[2], ItemPlano{Caixa: v, Motivo: "permutação dos dígitos"})
 		}
 		ja := map[int]bool{}
 		for _, c := range append(append([]ItemPlano{}, p[1]...), p[2]...) {
 			ja[c.Caixa] = true
 		}
-		for _, c := range VariacoesDigitos(origem) {
+		for _, c := range e.Variacoes(origem) {
 			if !ja[c.Caixa] && len(p[3]) < comum.Pop3Max {
 				p[3] = append(p[3], c)
 			}
@@ -189,7 +217,7 @@ func GerarPlano(origem, raio int, numero string, manuais []ItemPlano) Plano {
 	}
 	todas := p.CaixasUnicas()
 	todas[origem] = true
-	for _, c := range CandidatasDoProcesso(numero) {
+	for _, c := range e.Candidatas(numero) {
 		if len(p[4]) >= comum.Pop4Sugestoes || todas[c.Caixa] {
 			continue
 		}

@@ -13,7 +13,7 @@ import (
 )
 
 const (
-	MaxCaixa      = 12500
+	MaxCaixa      = 999999 // limite do campo (6 dígitos); a existência da caixa é validada no banco (tabela caixas)
 	RaioPadrao    = 5
 	RaioMax       = 50
 	LimiteLista   = 500
@@ -167,3 +167,23 @@ func TextoObrigatorio(v any, rotulo string, max int) (string, error) {
 
 // NomeSeguro bloqueia injeção de fórmula em planilhas exportadas (=, +, -, @ no início).
 func NomeSeguro(s string) bool { return s != "" && !strings.ContainsAny(s[:1], "=+-@") }
+
+var reProcessoTexto = regexp.MustCompile(`^(\d+)\s*[-/.\s]\s*(\d{2,4})$`)
+
+// ProcessoTexto interpreta "1234/2020", "1234 20", "1234-2020" (ano com 2 dígitos: >50 → 19xx, senão 20xx),
+// igual ao parseProcessoEAno do front.
+func ProcessoTexto(s string) (int64, int, error) {
+	m := reProcessoTexto.FindStringSubmatch(strings.TrimSpace(s))
+	if m == nil {
+		return 0, 0, erros.Novo(erros.DadosInvalidos, "Formato inválido. Digite no padrão NÚMERO/ANO (ex: 8214/2022).")
+	}
+	ano := m[2]
+	if len(ano) == 2 {
+		if v, _ := strconv.Atoi(ano); v > 50 {
+			ano = "19" + ano
+		} else {
+			ano = "20" + ano
+		}
+	}
+	return Processo(m[1], ano)
+}

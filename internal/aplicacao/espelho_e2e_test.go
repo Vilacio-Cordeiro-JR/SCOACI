@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"scoaci/internal/aplicacao"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -117,7 +118,37 @@ func TestCadastroUnitarioComCaixa(t *testing.T) {
 		t.Fatalf("caixa 0 deve ser gravada: %v %v", cx, err)
 	}
 	if e := c.api("pendencias.cadastrar", map[string]any{"tipo": "rearquivo", "processos": []map[string]any{
-		{"numeroProcesso": "4322", "anoProcesso": "2024", "caixa": "999999"}}}); e.OK || !strings.Contains(e.Message, "Caixa inválida") {
+		{"numeroProcesso": "4322", "anoProcesso": "2024", "caixa": "999999"}}}); e.OK || !strings.Contains(e.Message, "999999 não está cadastrada") {
 		t.Fatalf("caixa fora da faixa deve ser recusada com mensagem clara: %+v", e)
+	}
+}
+
+func TestCaixasPermissoes(t *testing.T) {
+	a := novoAmbiente(t)
+	api := aplicacao.Rotas(a.app)
+	soAdm := map[string]bool{"caixas.setores": false, "caixas.listar": false, "caixas.detalhe": false, "caixas.adicionarProcesso": false,
+		"caixas.setorSalvar": true, "caixas.setorExcluir": true, "caixas.salvar": true, "caixas.excluir": true,
+		"caixas.faixa": true, "caixas.perder": true, "caixas.achar": true}
+	for rota, adm := range soAdm {
+		if api.SoAdmin(rota) != adm {
+			t.Errorf("%s: SoAdmin=%v, esperado %v", rota, api.SoAdmin(rota), adm)
+		}
+	}
+	c := a.cliente()
+	c.entrar("Administrador", "1234")
+	if e := c.api("caixas.setorSalvar", map[string]any{"nome": "Arquivo Morto"}); !e.OK {
+		t.Fatalf("criar setor: %+v", e)
+	}
+	if e := c.api("caixas.adicionarProcesso", map[string]any{"caixa": "12", "processo": "4455 21"}); !e.OK || !strings.Contains(e.Message, "4455/2021") {
+		t.Fatalf("processo na caixa: %+v", e)
+	}
+	if e := c.api("caixas.perder", map[string]any{"numero": 12}); !e.OK {
+		t.Fatalf("perder: %+v", e)
+	}
+	e := c.api("caixas.detalhe", map[string]any{"numero": "12"})
+	var d map[string]any
+	_ = json.Unmarshal(e.Data, &d)
+	if !e.OK || d["perdida"] != true || len(d["sugestoes"].([]any)) == 0 || len(d["lista"].([]any)) != 1 {
+		t.Fatalf("detalhe da caixa perdida: %+v", e)
 	}
 }
