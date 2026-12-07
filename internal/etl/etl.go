@@ -143,7 +143,7 @@ type Relatorio struct {
 func (r *Relatorio) aviso(f string, a ...any) { r.Avisos = append(r.Avisos, fmt.Sprintf(f, a...)) }
 
 var statusOS = map[string]string{"Pendente": "pendente", "Agendada": "agendada", "Em Andamento": "em_andamento", "Concluída": "concluida", "Recusada": "recusada"}
-var statusPerd = map[string]string{"Em Pesquisa": "em_pesquisa", "Encontrado": "encontrado", "Esgotado": "esgotado"}
+var statusPerd = map[string]string{"Em Pesquisa": "em_pesquisa", "Encontrado": "encontrado", "Esgotado": "esgotado", "Extraviado": "esgotado"}
 
 // Andamento recebe mensagens de progresso da carga (o comando etl-firestore imprime na tela).
 var Andamento = func(string) {}

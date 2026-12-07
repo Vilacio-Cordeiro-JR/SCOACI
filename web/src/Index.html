@@ -43,7 +43,8 @@
     <form id="formLogin" onsubmit="Auth.entrar(event)" class="bg-white rounded-xl shadow-2xl w-full max-w-sm p-8 space-y-5 sca-pop">
       <div class="text-center">
         <i class="fa-solid fa-boxes-packing text-4xl text-blue-600"></i>
-        <h1 class="mt-3 text-xl font-bold text-gray-800">Sistema Arquivístico</h1>
+        <h1 class="mt-3 text-xl font-bold text-gray-800 tracking-wide">SCOACI</h1>
+        <p class="text-[11px] leading-snug text-gray-500 mb-2">Sistema de Controle Operacional de Arquivo Corrente e Intermediário</p>
         <p class="text-xs text-gray-500">Selecione ou digite seu usuário e informe a senha</p>
       </div>
 
@@ -96,7 +97,7 @@
           <button onclick="alternarSidebar()" class="text-white hover:text-blue-400 focus:outline-none p-1" title="Abrir menu">
             <i class="fa-solid fa-bars text-xl"></i>
           </button>
-          <span class="font-bold text-sm tracking-wide">Sistema Arquivístico</span>
+          <span class="font-bold text-sm tracking-wide" title="Sistema de Controle Operacional de Arquivo Corrente e Intermediário">SCOACI</span>
         </div>
         <div class="flex items-center gap-3">
           <button onclick="Notif.alternar()" title="Notificações" class="relative text-gray-300 hover:text-white p-1 focus:outline-none">
@@ -116,10 +117,10 @@
         <div>
           <div class="p-4 flex items-center justify-between border-b border-slate-800 h-16">
             <div class="flex items-center gap-3 overflow-hidden">
-              <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white shrink-0 shadow-sm" title="Sistema Arquivístico">
+              <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center font-bold text-white shrink-0 shadow-sm" title="SCOACI — Sistema de Controle Operacional de Arquivo Corrente e Intermediário">
                 <i class="fa-solid fa-boxes-packing text-base"></i>
               </div>
-              <span class="sidebar-text font-bold text-sm tracking-wide truncate">Sistema Arquivístico</span>
+              <span class="sidebar-text flex flex-col min-w-0 leading-tight" title="Sistema de Controle Operacional de Arquivo Corrente e Intermediário"><span class="font-bold text-sm tracking-wide">SCOACI</span><span class="text-[10px] text-gray-400 truncate">Arquivo Corrente e Intermediário</span></span>
             </div>
             <button onclick="fecharSidebarMobile()" class="md:hidden text-gray-400 hover:text-white p-2 text-xl focus:outline-none" title="Fechar Menu">
               <i class="fa-solid fa-xmark"></i>

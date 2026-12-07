@@ -91,7 +91,7 @@ function renderizarGraficoPerdidos(g) {
       datasets: [
         serie('Registrados como perdidos', vazio ? [0] : g.registrados, '#f87171'),
         serie('Encontrados', vazio ? [0] : g.encontrados, '#64ffda'),
-        serie('Esgotados', vazio ? [0] : g.esgotados, '#8892b0')
+        serie('Extraviados', vazio ? [0] : g.esgotados, '#8892b0')
       ]
     },
     options: {

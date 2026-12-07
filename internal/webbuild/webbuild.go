@@ -34,7 +34,10 @@ var (
 	reScriptApp = regexp.MustCompile(`<\?!=\s*include\(\s*'Script(Presence|Dashboard|Rearquivo|Desarquivo|Perdidos|Caixas|Usuarios|OS|Notificacoes)'\s*\)\s*;?\s*\?>`)
 )
 
-const cabecalhoPWA = `<link rel="manifest" href="/manifest.webmanifest">
+const cabecalhoPWA = `<title>SCOACI — Sistema de Controle Operacional de Arquivo Corrente e Intermediário</title>
+  <meta name="description" content="Sistema de Controle Operacional de Arquivo Corrente e Intermediário — Prefeitura de Bertioga">
+  <meta name="apple-mobile-web-app-title" content="SCOACI">
+  <link rel="manifest" href="/manifest.webmanifest">
   <meta name="theme-color" content="#0b1730">
   <link rel="icon" type="image/png" href="/icones/icone-192.png">
   <link rel="apple-touch-icon" href="/icones/icone-192.png">`

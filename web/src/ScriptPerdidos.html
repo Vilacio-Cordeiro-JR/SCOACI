@@ -63,7 +63,7 @@ function aplicarDetalhe(det) {
 const BADGE_STATUS = {
   'Em Pesquisa': 'bg-amber-100 text-amber-700',
   'Encontrado':  'bg-green-100 text-green-700',
-  'Esgotado':    'bg-gray-200 text-gray-600'
+  'Extraviado':  'bg-gray-200 text-gray-600'
 };
 
 function badgesPerdido(p) {
@@ -71,7 +71,7 @@ function badgesPerdido(p) {
   if ((p.requisitadoVezes || 1) > 1) b.push(`<span class="sca-badge sca-badge-red" title="Quantas vezes este processo foi requisitado e não localizado"><i class="fa-solid fa-rotate-right"></i> Requisitado ${esc(p.requisitadoVezes)} vezes</span>`);
   if (p.buscaAnterior) {
     const achou = p.buscaAnterior.status === 'Encontrado';
-    b.push(`<span class="sca-badge sca-badge-cyan"><i class="fa-solid fa-clock-rotate-left"></i> Processo já ${achou ? 'encontrado' : 'procurado'} em: ${esc(p.buscaAnterior.data)}${achou && p.buscaAnterior.caixa !== null && p.buscaAnterior.caixa !== undefined ? ' (cx ' + esc(p.buscaAnterior.caixa) + ')' : ''}</span>`);
+    b.push(`<span class="sca-badge sca-badge-cyan"><i class="fa-solid fa-clock-rotate-left"></i> Processo já ${achou ? 'encontrado' : (p.buscaAnterior.status === 'Extraviado' ? 'dado como extraviado' : 'procurado')} em: ${esc(p.buscaAnterior.data)}${achou && p.buscaAnterior.caixa !== null && p.buscaAnterior.caixa !== undefined ? ' (cx ' + esc(p.buscaAnterior.caixa) + ')' : ''}</span>`);
   }
   if (Number(p.caixaOrigem) === 0) b.push('<span class="sca-badge sca-badge-gold">Caixa sequencial</span>');
   return b.join('');
@@ -204,7 +204,7 @@ async function enviarVerificacao(achou) {
   const res = await Api.chamar('perdidos.verificar', { id, caixa, encontrado: achou }, { sucesso: achou });
   if (res) {
     aplicarDetalhe(res.data);
-    if (!achou && res.data.status === 'Esgotado') Modal.aviso(res.message, { titulo: 'Busca esgotada' });
+    if (!achou && res.data.status === 'Extraviado') Modal.aviso(res.message, { titulo: 'Processo extraviado' });
   } else {
     await recarregarDetalhe(id);   // em erro o estado pode ter mudado (ex.: outro operador já verificou)
   }

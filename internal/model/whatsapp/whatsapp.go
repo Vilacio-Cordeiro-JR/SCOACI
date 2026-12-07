@@ -184,7 +184,7 @@ func Situacao(ctx context.Context, ex database.Executor, numero, ano string) (st
 		case "encontrado":
 			linhas = append(linhas, fmt.Sprintf("• Encontrado na caixa %d", cxEnc.Int64))
 		case "esgotado":
-			linhas = append(linhas, "• Busca esgotada sem localizar")
+			linhas = append(linhas, "• Extraviado (todas as caixas verificadas)")
 		}
 	}
 	if len(linhas) == 0 {

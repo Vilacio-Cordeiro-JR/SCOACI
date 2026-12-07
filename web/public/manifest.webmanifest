@@ -1,7 +1,7 @@
 {
-  "name": "SCOACI — Sistema Arquivístico",
+  "name": "SCOACI — Sistema de Controle Operacional de Arquivo Corrente e Intermediário",
   "short_name": "SCOACI",
-  "description": "Controle Operacional do Arquivo Corrente e Intermediário — Prefeitura de Bertioga",
+  "description": "Sistema de Controle Operacional de Arquivo Corrente e Intermediário — Prefeitura de Bertioga",
   "lang": "pt-BR",
   "start_url": "/app",
   "scope": "/",

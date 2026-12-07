@@ -22,7 +22,7 @@ const (
 	Esgotado   = "esgotado"
 )
 
-var Rotulo = map[string]string{EmPesquisa: "Em Pesquisa", Encontrado: "Encontrado", Esgotado: "Esgotado"}
+var Rotulo = map[string]string{EmPesquisa: "Em Pesquisa", Encontrado: "Encontrado", Esgotado: "Extraviado"} // "esgotado" no banco: busca concluída sem localizar
 
 const (
 	ResAchou = "Encontrado"
@@ -456,7 +456,7 @@ func Verificar(ctx context.Context, db *sql.DB, id int64, caixa int, achou bool,
 			_, err = tx.ExecContext(ctx, `UPDATE processos SET caixa = $2, atualizado_em = now() WHERE id = (SELECT processo_id FROM perdido_buscas WHERE id = $1)`, id, caixa)
 			return err
 		case status == Esgotado:
-			msg = "Todas as caixas do plano foram verificadas: busca esgotada."
+			msg = "Todas as caixas do plano foram verificadas sem localizar o processo: processo extraviado."
 		default:
 			msg = fmt.Sprintf("Caixa %d registrada.", caixa)
 		}
