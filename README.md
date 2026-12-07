@@ -1,157 +1,105 @@
-# SCOACI — Go + PostgreSQL no Google Cloud (MVC)
+<p align="center">
+  <img src="web/public/icones/logo.svg" width="96" height="96" alt="Logo do SCOACI">
+</p>
 
-Sistema de Controle Operacional do Arquivo Corrente e Intermediário — Prefeitura de Bertioga (SEAD/SPTA).
-Migração completa do Apps Script + Firestore para **Go (Vercel, runtime Go) + PostgreSQL (Neon, plano Free)** — custo zero, sem cartão. Alternativa pronta: Google Cloud (Cloud Run + Firebase Hosting, `infra/terraform`),
-com **a mesma aparência e o mesmo funcionamento** do sistema original.
+<h1 align="center">SCOACI</h1>
 
-## Arquitetura
+<p align="center">
+  <b>Sistema de Controle Operacional de Arquivo Corrente e Intermediário</b><br>
+  Prefeitura Municipal de Bertioga — SEAD / SPTA
+</p>
+
+<p align="center">
+  Go · PostgreSQL · PWA · Vercel + Neon
+</p>
+
+---
+
+O SCOACI controla o arquivo físico da Prefeitura: as caixas e os processos dentro delas, as filas de
+**rearquivo** (devolver à caixa) e **desarquivo** (retirar da caixa), a busca organizada de **processos perdidos**,
+as **ordens de serviço** internas da equipe e quem pode fazer o quê.
+
+Nasceu em Google Apps Script + Firestore e foi migrado para um serviço web em **Go + PostgreSQL**, mantendo a
+aparência e o funcionamento que a equipe já conhecia.
+
+## Funcionalidades
+
+| Módulo | O que faz |
+|---|---|
+| **Dashboard** | Indicadores, gráficos e as filas de rearquivo/desarquivo. Cadastro unitário (Enter), em lote ou por arquivo TXT; pedidos repetidos não duplicam ("Pedido 2x"). |
+| **Rearquivo / Desarquivo** | Registro direto e histórico pesquisável dos movimentos. |
+| **Perdidos** | Plano de busca em etapas (POP 1 a 4: vizinhas, permutação, variação de dígitos, personalizadas), verificação caixa a caixa, reincidência e situação final (Encontrado / Extraviado). |
+| **Caixas** | Caixas por setor ou todas; existentes (amarelas) e perdidas (vermelhas); processos de cada caixa; sugestões de busca para caixa perdida. |
+| **Ordens de Serviço** | Fila por peso do cargo, prioridade e antiguidade; atender, agendar, recusar, concluir; comentários com aviso ao autor; OS recorrentes. |
+| **Notificações** | Sino no site e avisos no aparelho (Web Push, mesmo com o site fechado), com alternativa pelo app ntfy. |
+| **Usuários e cargos** | Perfis Operador, Supervisor e ADM, mais cargos próprios da equipe. |
+| **Planilha espelho** | Cópia dos dados no Google Sheets, aba de auditoria (AUDIT) e edições controladas de volta para o sistema. |
+| **Manual do usuário** | Dentro do sistema, aberto pelo logo do SCOACI. |
+
+Também: tema claro e escuro, instalável como aplicativo (PWA) e uso pelo celular.
+
+## Como funciona
 
 ```
-Navegador ──► Firebase Hosting ── /            página PÚBLICA: captcha + login (sem as telas internas)
-                               ── /app         ─┐
-                               ── /api/**      ─┴─► Cloud Run "scoaci-api" (Go) ──► Neon PostgreSQL 16 (aws-sa-east-1)
-Cloud Scheduler ──► /interno/cron/* (recorrentes a cada 5 min, limpeza diária)
-Evolution API (WhatsApp) ──► /api/webhooks/evolution        ntfy / WhatsApp ◄── avisos
+Navegador / app instalado
+   │  /            página pública: verificação (captcha) + login
+   │  /app         telas do sistema — só com sessão válida
+   │  /api/rpc/*   chamadas do front (mesmo contrato do Apps Script)
+   ▼
+Vercel (função Go, região São Paulo) ──► Neon PostgreSQL
+   │                                        ▲
+   ├─► Google Sheets (espelho + AUDIT) ─────┘ edições permitidas voltam ao banco
+   └─► avisos: Web Push · ntfy · WhatsApp (opcional)
 ```
 
-### MVC
+O código segue **MVC** com as regras conferidas por testes de arquitetura:
+`internal/model` (regras de negócio e SQL), `internal/view` (o que vai para o front),
+`internal/controller` (entrada, permissão e orquestração). O front fica em `web/`.
 
-| Camada | Pasta | Regra (verificada em `testes/arquitetura`) |
-|---|---|---|
-| **Model** | `internal/model/<domínio>` | Regras de negócio + SQL parametrizado. Não conhece HTTP, controllers nem views. |
-| **View** | `internal/view` | Presenters: Model → JSON **idêntico** ao do GAS; SVG do captcha; páginas embutidas. Sem SQL. |
-| **Controller** | `internal/controller` | Recebe RPC/HTTP, valida entrada e permissão, chama Models, devolve Views. Sem SQL. |
-| Roteamento | `internal/rpc` | Compatibilidade `google.script.run` → `POST /api/rpc/{funcao}` e tabela `api(token, rota, dados)`. |
-| Plataforma | `internal/platform/*` | `httpx` (envelope, middlewares, CSRF, limite), `database` (pool, transação, migrações), `logging`. |
-| Composição | `internal/aplicacao` | Liga tudo (mesma montagem em produção e nos testes ponta a ponta). |
+## Começando
 
-Domínios: `acesso` (usuários, cargos, senhas, sessões), `pendencias`, `perdidos` (POPs), `ordens` (OS e recorrentes),
-`dashboard`, `notificacoes` (sino, ntfy), `whatsapp`, `seguranca` (captcha, portão), `auditoria`, `etl` (migração).
-
-### Front-end idêntico
-
-`web/src` contém os arquivos do Apps Script **sem nenhuma alteração** (o teste de arquitetura confere o hash de cada um).
-O `cmd/buildweb` faz o que o HtmlService fazia e injeta os scripts novos de `web/transporte`:
-
-- `ScriptTransporte` — reimplementa `google.script.run` com `fetch` (mesmo envelope `{ok, code, message, data}`).
-- `ScriptPortao` — captcha **antes** do login (página pública).
-- `ScriptSessao` — na área protegida, sessão inválida ou "Sair" voltam para a entrada.
-- `ScriptPWA` — service worker e manifest (instalável; nunca guarda `/app` nem `/api` em cache).
-
-Saídas: `web/dist/index.html` (pública, **sem** as Views) e `internal/view/paginas/gerado/app.html`
-(completa, embutida no binário e entregue em `/app` **só com sessão válida**).
-
-## Segurança
-
-- **Captcha antes do login**: provedor próprio (desafio SVG assinado com HMAC, uso único, 5 min) ou **reCAPTCHA** do Google
-  (`RECAPTCHA_SITE_KEY`/`RECAPTCHA_SEGREDO`). Sem o "token de portão" não há lista de usuários nem login.
-- **Telas só com sessão**: `/app` exige o cookie `__session` (HttpOnly, Secure, SameSite=Strict) validado no banco.
-- **Sessões**: token de 256 bits (só o SHA-256 vai ao banco); 6 h, ou 30 dias com "manter conectado"; trocar senha/cargo derruba as sessões.
-- **Senhas**: PBKDF2-SHA256 com 600 mil iterações; hashes do GAS convertidos automaticamente no primeiro login.
-- **Força bruta**: 5 erros = 15 min de bloqueio por usuário (no banco) + limite de requisições por IP no captcha e no login.
-- **CSRF**: toda escrita em `/api/` exige `X-Requested-With: scoaci`; sem CORS.
-- **Perfis**: rotas de ADM conferidas no servidor (paridade com o GAS testada rota a rota).
-- **Cabeçalhos**: CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, HSTS (Hosting).
-- **Webhook e cron**: segredos próprios (Secret Manager), comparação em tempo constante.
-- **LGPD**: avisos externos sem número de processo; bot do WhatsApp só responde a números cadastrados.
-- **IP real**: `PROXIES_CONFIAVEIS` define quantos proxies confiáveis contar no `X-Forwarded-For` (o cliente não consegue forjar).
-
-## Testes
-
-| Suíte | Comando | O que cobre |
-|---|---|---|
-| Tudo | `make test` | Todas as camadas abaixo (integração exige PostgreSQL: `SCOACI_TEST_PG`) |
-| Arquitetura | `make arquitetura` | Dependências MVC, sem SQL em controller/view, sem SQL concatenado, front original intocado |
-| Model (integração) | `make integracao` | Regras contra PostgreSQL real: deduplicação concorrente, POPs, OS, recorrentes, sessões, ETL |
-| Paridade GAS | (em `make test`) | Plano de POPs idêntico ao `gerarPlano_` original; todas as rotas e perfis do `Code.js`; todos os elementos do HTML |
-| Controller/E2E | (em `make test`) | Jornada completa de todas as fases pela mesma montagem de produção |
-| Segurança | `make seguranca` | Captcha, `/app` protegido, cookie, CSRF, perfis em todas as rotas, força bruta, injeção SQL, vazamento de erro, limites |
-| Visual | `make visual` | Chrome real: captcha → login → todas as telas, comparação com imagens de referência, sem erros de JS |
-
-> Visual: rode o servidor com `CAPTCHA_RESPOSTA_TESTE=TESTE` (proibido em produção). Na primeira vez as
-> imagens de referência são criadas em `testes/visual/referencia/`; confira-as a olho e versione.
-
-Driver de testes: `internal/testsupport/pgmini` (mínimo, só para testes); em produção o driver é o `pgx`.
-Para compilar/testar sem baixar dependências: `go test -tags semdriver ./...`.
-
-## Rodar localmente
+Pré-requisitos: Go 1.24+, PostgreSQL 16 (ou Docker).
 
 ```bash
-cp .env.example .env
-make deps            # go mod tidy (pgx, goose) — gera go.sum
-docker compose up banco -d
-make migrar && make run      # http://localhost:8080   (1º acesso: Administrador / 1234)
+cp .env.example .env          # ajuste os valores locais
+docker compose up banco -d    # PostgreSQL local
+make migrar && make run       # http://localhost:8080
 ```
 
-## Deploy na Vercel (atual)
+No primeiro acesso a um banco vazio é criado o usuário **Administrador** com a senha padrão **1234** —
+o sistema avisa enquanto ela estiver em uso; troque-a antes de qualquer uso real.
 
-1. Vercel → Marketplace → **Neon** → Create New Neon Account → plano **Free**, região **São Paulo**. No Neon Console: compute fixo **0,25 CU**.
-2. Vercel → Storage → o banco → **Connect Project** → `scoaci` (cria `DATABASE_URL` e `DATABASE_URL_UNPOOLED`; o app usa a direta).
-3. No Cloud Shell (ou qualquer terminal com Node + Go), dentro da pasta do projeto: `bash scripts/vercel-deploy.sh`.
+O passo a passo completo — estrutura, testes, migrações, deploy e convenções — está no
+**[Manual do desenvolvedor](docs/DESENVOLVIMENTO.md)**.
 
-Como funciona: `vercel.json` usa o preset Go (`cmd/server/main.go`), região `gru1` (São Paulo, junto do Neon) e
-`scripts/vercel-build.sh` (tidy → buildweb → vet → testes → migração em produção → binário). A página pública fica
-embutida no binário (`web/embed.go`); a protegida já era embutida. Se o build falhar, a versão anterior continua no ar.
+## Documentação
 
-Cron (plano Hobby: cada job no máximo 1x/dia, ±59 min): 13 jobs das recorrentes (7h–19h BRT, seg–sáb) + limpeza (12h30, seg–sex),
-via `GET` com `Authorization: Bearer $CRON_SECRET`. Complementos: a verificação de recorrentes durante o uso (1x/min) e a
-tolerância de 3 h em `ordens.SlotsDevidos`.
+| Documento | Para quem |
+|---|---|
+| [Manual do desenvolvedor](docs/DESENVOLVIMENTO.md) | Quem vai manter ou evoluir o código |
+| [Segurança e LGPD](SECURITY.md) | Medidas de proteção, dados pessoais tratados e como relatar uma vulnerabilidade |
+| [Como contribuir](CONTRIBUTING.md) | Fluxo de alterações e checklist |
+| [Planilha espelho](integracoes/planilha/LEIAME.md) | Quem configura a integração com o Google Sheets |
+| Manual do usuário | Dentro do sistema: clique no logo do SCOACI |
 
-Atenção: o plano Hobby da Vercel é para uso pessoal/não comercial. Para produção oficial da Prefeitura, migrar para o plano Pro
-ou para o Google Cloud (seção abaixo) — o código roda igual nos dois.
+## Segurança e privacidade
 
-## Espelho no Google Sheets
+- Verificação contra robôs antes do login; telas internas só com sessão válida.
+- Senhas com PBKDF2-SHA256; sessões com token aleatório (só o hash fica no banco); bloqueio após tentativas erradas.
+- Proteção contra CSRF, política de conteúdo (CSP) e permissões conferidas no servidor em toda rota.
+- Avisos fora do site **nunca** levam número de processo nem a descrição de OS.
+- Nenhum segredo fica no repositório: tudo vem de variáveis de ambiente ou é gerado e guardado no banco.
 
-Espelho total do banco, auditoria em planilha própria e espelho reverso (planilha → banco → site).
-Código do Apps Script e passo a passo de ativação: `integracoes/planilha/LEIAME.md`.
-Servidor: `internal/model/espelho` (fila + envio + regras de edição), rotas `/interno/espelho/*`, migração `00004`.
-Desligado enquanto `ESPELHO_URL`/`ESPELHO_SEGREDO` não estiverem definidos.
+Detalhes e o inventário de dados pessoais em [SECURITY.md](SECURITY.md).
+**Encontrou uma falha? Não abra issue pública** — veja como relatar no mesmo arquivo.
 
-## Alternativa: Google Cloud (custo zero, exige cartão no faturamento)
+## Situação
 
-**1. Banco no Neon** (neon.com, plano Free, sem cartão): crie o projeto `scoaci` na região **AWS São Paulo**,
-Postgres 16. Em *Compute*: tamanho fixo **0,25 CU** e *scale to zero* em 5 min (padrão). Copie a connection string
-**direta** (desligue "Connection pooling"); termine com `?sslmode=require`.
+Em produção na Vercel (plano Hobby) com banco Neon (plano Free). O plano Hobby da Vercel é de uso não comercial:
+para a operação oficial, a recomendação é migrar para contas da Prefeitura (Vercel Pro ou Google Cloud —
+a infraestrutura alternativa está pronta em `infra/terraform`).
 
-**2. Google Cloud** (exige conta de faturamento com cartão, mas o uso fica no nível gratuito):
+## Licença
 
-```bash
-export TF_VAR_database_url='postgres://...neon.tech/neondb?sslmode=require'
-cd infra/terraform && cp terraform.tfvars.example terraform.tfvars   # projeto e conta_faturamento
-terraform init && terraform validate && terraform apply
-cd ../.. && gcloud builds submit --config cloudbuild.yaml --region=southamerica-east1 .
-```
-
-O Terraform cria Cloud Run, Secret Manager (`DATABASE_URL`, `SEGREDO_APP`, `CRON_SEGREDO`, `WEBHOOK_SEGREDO`),
-Cloud Scheduler (2 jobs), Firebase Hosting e o alerta de orçamento (se `conta_faturamento` for informada).
-
-**Cota do Neon Free (100 CU-hora/mês, 1 GB):** a 0,25 CU isso dá 400 h acordado/mês. Para caber:
-- recorrentes só no expediente (`agenda_recorrentes`, padrão a cada 15 min, 7h–19h, seg–sáb);
-- conexões ociosas fecham em 1 min (o banco dorme);
-- a sincronização de notificações pausa com a aba oculta ou 10 min sem interação.
-Se a cota acabar, o front mostra o modal universal de cota até a renovação mensal. Acompanhe em Neon → *Usage*.
-
-Opcionais (adicione o segredo no Secret Manager e a variável no serviço): `RECAPTCHA_SEGREDO`, `EVOLUTION_APIKEY`.
-
-## Migração dos dados (F7)
-
-```bash
-FIRESTORE_TOKEN=$(gcloud auth print-access-token) DATABASE_URL=... go run ./cmd/etl-firestore -projeto <id-firestore> -substituir
-```
-
-Uma transação; relatório origem × destino; repetível (`-substituir`) para ensaios. Rode logo após o reset da cota do Firestore
-(05:00 de Brasília no horário padrão dos EUA). Senhas, histórico de buscas, OS (com histórico) e numeração das OS são preservados.
-
-## Fases
-
-| Fase | Entrega | Status |
-|---|---|---|
-| F0 | Fundação, compatibilidade RPC, migração do schema, build do front, infra | ✅ |
-| F1 | Autenticação, sessões, usuários, cargos, presença, auditoria | ✅ |
-| F2 | Pendências (rearquivo/desarquivo, deduplicação, TXT) + dashboard | ✅ |
-| F3 | Processos perdidos + POPs 1–4 + verificações | ✅ |
-| F4 | Ordens de serviço + recorrentes (Cloud Scheduler) | ✅ |
-| F5 | Notificações (sino), ntfy, auditoria | ✅ |
-| F6 | WhatsApp (Evolution): webhook idempotente, consultas e avisos | ✅ |
-| F7 | ETL Firestore → PostgreSQL | ✅ |
-| F8 | PWA (manifest, service worker, offline) | ✅ |
+Código de uso da Prefeitura Municipal de Bertioga. Nenhuma licença de reutilização foi definida até o momento:
+todos os direitos reservados aos autores.
