@@ -38,9 +38,10 @@ const cabecalhoPWA = `<title>SCOACI — Sistema de Controle Operacional de Arqui
   <meta name="description" content="Sistema de Controle Operacional de Arquivo Corrente e Intermediário — Prefeitura de Bertioga">
   <meta name="apple-mobile-web-app-title" content="SCOACI">
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#0b1730">
-  <link rel="icon" type="image/png" href="/icones/icone-192.png">
-  <link rel="apple-touch-icon" href="/icones/icone-192.png">`
+  <meta name="theme-color" content="#0B1730">
+  <link rel="icon" type="image/svg+xml" href="/icones/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/icones/favicon-32.png">
+  <link rel="apple-touch-icon" href="/icones/apple-touch-icon.png">`
 
 // Opcoes de montagem de uma página.
 type Opcoes struct {

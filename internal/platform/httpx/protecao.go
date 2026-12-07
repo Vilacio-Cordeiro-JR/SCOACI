@@ -105,11 +105,11 @@ func Limitar(l *Limitador, filtro func(r *http.Request) bool) Middleware {
 	}
 }
 
-// CSP para as páginas HTML. Libera só os CDNs que o front original usa (aparência idêntica) e o reCAPTCHA.
+// CSP para as páginas HTML. Libera só os CDNs que o front usa, as fontes da marca (Google Fonts) e o reCAPTCHA.
 const PoliticaCSP = "default-src 'self'; " +
 	"script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com https://cdn.jsdelivr.net https://www.google.com https://www.gstatic.com; " +
-	"style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; " +
-	"font-src 'self' https://cdnjs.cloudflare.com data:; " +
+	"style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; " +
+	"font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; " +
 	"img-src 'self' data: blob:; " +
 	"connect-src 'self'; " +
 	"frame-src https://www.google.com; " +

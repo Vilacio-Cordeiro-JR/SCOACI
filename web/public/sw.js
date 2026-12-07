@@ -2,8 +2,8 @@
  * Segurança: NUNCA guarda /app (telas internas) nem /api (dados) — só a casca pública e arquivos estáticos.
  * Sem rede: mostra offline.html.
  * Avisos no aparelho (Web Push): mostra a notificação do sistema mesmo com o site fechado. */
-const VERSAO = 'scoaci-v2';
-const ESTATICOS = ['/offline.html', '/manifest.webmanifest', '/icones/icone-192.png', '/icones/icone-512.png'];
+const VERSAO = 'scoaci-v3';
+const ESTATICOS = ['/offline.html', '/manifest.webmanifest', '/icones/icone-192.png', '/icones/icone-512.png', '/icones/logo.svg', '/icones/favicon.svg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSAO).then((c) => c.addAll(ESTATICOS)).then(() => self.skipWaiting()));

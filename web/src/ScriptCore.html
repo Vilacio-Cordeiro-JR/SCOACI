@@ -607,6 +607,30 @@ const Auth = {
   }
 };
 
+/* --------------------------------- TEMA ----------------------------------
+   Claro (padrão) e escuro. A escolha fica no cookie sca_tema (1 ano, só preferência visual);
+   o <head> aplica o cookie antes do CSS, para a tela não piscar. Quem desenha com cores próprias
+   (gráficos) escuta o evento 'sca-tema'. */
+window.Tema = {
+  atual() { return document.documentElement.getAttribute('data-tema') === 'escuro' ? 'escuro' : 'claro'; },
+  aplicar(t) {
+    t = t === 'escuro' ? 'escuro' : 'claro';
+    document.documentElement.setAttribute('data-tema', t);
+    document.cookie = 'sca_tema=' + t + '; path=/; max-age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+    this.botao();
+    window.dispatchEvent(new CustomEvent('sca-tema', { detail: t }));
+  },
+  alternar() { this.aplicar(this.atual() === 'escuro' ? 'claro' : 'escuro'); },
+  botao() {
+    const b = $('btnTema'); if (!b) return;
+    const escuro = this.atual() === 'escuro';
+    b.innerHTML = `<i class="fa-solid ${escuro ? 'fa-sun' : 'fa-moon'} text-sm"></i>`;
+    b.title = escuro ? 'Usar tema claro' : 'Usar tema escuro';
+  },
+  cor(nome) { return getComputedStyle(document.documentElement).getPropertyValue('--' + nome).trim(); }
+};
+window.addEventListener('DOMContentLoaded', () => Tema.botao());
+
 /* ------------------------------- NAVEGAÇÃO ------------------------------- */
 // (navegarPara está definida uma única vez, no fim deste arquivo)
 

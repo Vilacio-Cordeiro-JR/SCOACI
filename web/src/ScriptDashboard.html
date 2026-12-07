@@ -13,11 +13,17 @@ Views.dashboard = {
 
 /* Tema dos gráficos (Chart.js é carregado com defer, então só configuramos quando for usar) */
 function temaGraficos() {
-  if (!window.Chart || temaGraficos.ok) return;
-  Chart.defaults.color = '#a8b2d1';
-  Chart.defaults.borderColor = 'rgba(100,255,218,0.08)';
-  temaGraficos.ok = true;
+  if (!window.Chart) return;
+  Chart.defaults.color = Tema.cor('g-texto');
+  Chart.defaults.borderColor = Tema.cor('g-grade');
 }
+// Troca de tema: redesenha os gráficos com as cores novas (os dados ficam guardados do último carregamento).
+let ultimoDashboard = null;
+window.addEventListener('sca-tema', () => {
+  if (!ultimoDashboard) return;
+  const d = ultimoDashboard, g = (fn, dados) => { if (!dados) return; try { fn(dados); } catch (e) {} };
+  g(renderizarGraficoTempo, d.grafico); g(renderizarGraficoDesarquivados, d.graficoDesarquivados); g(renderizarGraficoPerdidos, d.graficoPerdidos);
+});
 const cxTxt = c => (c === null || c === undefined) ? 'N/A' : (Number(c) === 0 ? '0 (sequencial)' : c);
 const badgePedido = n => (n || 1) > 1 ? `<span class="sca-badge sca-badge-gold" title="Este processo já constava na fila e foi pedido novamente">Pedido ${n}x</span>` : '';
 
@@ -28,6 +34,7 @@ async function carregarTelemetria() {
 
 function aplicarDashboard(d) {
   if (!d) return;
+  ultimoDashboard = d;
   if ($('card-total-rearquivos')) $('card-total-rearquivos').innerText = d.totalRearquivados || 0;
   if ($('card-total-pendentes')) $('card-total-pendentes').innerText = d.totalPendentes || 0;
   if ($('card-total-perdidos')) $('card-total-perdidos').innerText = d.perdidos ? d.perdidos.length : 0;
@@ -55,7 +62,7 @@ function renderizarGraficoTempo(g) {
     type: 'line', 
     data: { 
       labels: (g && g.labels && g.labels.length) ? g.labels : ['Sem Dados'], 
-      datasets: [{ label: 'Rearquivados', data: (g && g.valores && g.valores.length) ? g.valores : [0], borderColor: '#64ffda', backgroundColor: 'rgba(100, 255, 218, 0.10)', fill: true, tension: 0.3 }] 
+      datasets: [{ label: 'Rearquivados', data: (g && g.valores && g.valores.length) ? g.valores : [0], borderColor: Tema.cor('g-linha'), backgroundColor: Tema.cor('g-area'), fill: true, tension: 0.3 }] 
     }, 
     options: { responsive: true, maintainAspectRatio: false } 
   });
@@ -71,7 +78,7 @@ function renderizarGraficoDesarquivados(g) {
     type: 'bar', 
     data: { 
       labels: (g && g.labels && g.labels.length) ? g.labels : ['Sem Dados'], 
-      datasets: [{ label: 'Desarquivados', data: (g && g.valores && g.valores.length) ? g.valores : [0], backgroundColor: '#d4af37', borderRadius: 4 }] 
+      datasets: [{ label: 'Desarquivados', data: (g && g.valores && g.valores.length) ? g.valores : [0], backgroundColor: Tema.cor('g-barra'), borderRadius: 4 }] 
     }, 
     options: { responsive: true, maintainAspectRatio: false } 
   });
@@ -89,9 +96,9 @@ function renderizarGraficoPerdidos(g) {
     data: {
       labels: vazio ? ['Sem Dados'] : g.labels,
       datasets: [
-        serie('Registrados como perdidos', vazio ? [0] : g.registrados, '#f87171'),
-        serie('Encontrados', vazio ? [0] : g.encontrados, '#64ffda'),
-        serie('Extraviados', vazio ? [0] : g.esgotados, '#8892b0')
+        serie('Registrados como perdidos', vazio ? [0] : g.registrados, Tema.cor('g-perd')),
+        serie('Encontrados', vazio ? [0] : g.encontrados, Tema.cor('g-enc')),
+        serie('Extraviados', vazio ? [0] : g.esgotados, Tema.cor('g-ext'))
       ]
     },
     options: {
