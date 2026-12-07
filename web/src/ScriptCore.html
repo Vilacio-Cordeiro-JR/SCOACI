@@ -580,8 +580,10 @@ const Auth = {
 
   sair() {
     const t = Sessao.token;
+    // Desvincula os avisos deste aparelho antes do logout invalidar o token (com prazo: nunca prende a saída).
+    const antes = window.Notif && t ? Promise.resolve(window.Notif.desvincularAparelho(t)).catch(() => {}) : Promise.resolve();
     this.encerrarLocal();
-    Api.rpc('logout', [t]);
+    antes.then(() => Api.rpc('logout', [t]));
   },
 
   encerrarLocal() {

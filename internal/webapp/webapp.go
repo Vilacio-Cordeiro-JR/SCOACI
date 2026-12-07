@@ -32,7 +32,11 @@ func Registrar(mux *http.ServeMux, site fs.FS) bool {
 			http.ServeFileFS(w, r, site, "index.html")
 			return
 		}
-		w.Header().Set("Cache-Control", "public, max-age=3600")
+		if p == "/sw.js" { // service worker sempre revalidado: novas versões (avisos no aparelho) chegam logo
+			w.Header().Set("Cache-Control", "no-cache")
+		} else {
+			w.Header().Set("Cache-Control", "public, max-age=3600")
+		}
 		arquivos.ServeHTTP(w, r)
 	})
 	return true

@@ -52,7 +52,7 @@ func Construir(cfg config.Config, db *sql.DB) (*controller.App, error) {
 		app.WhatsApp = &whatsapp.Cliente{URL: cfg.EvolutionURL, APIKey: cfg.EvolutionAPIKey, Instancia: cfg.EvolutionInstancia}
 		enviadores = append(enviadores, &whatsapp.Enviador{C: app.WhatsApp})
 	}
-	app.Notif = &notificacoes.Servico{DB: db, Enviadores: enviadores}
+	app.Notif = &notificacoes.Servico{DB: db, Enviadores: enviadores, WebPush: &notificacoes.WebPush{Assunto: cfg.LinkSite}}
 	return app, nil
 }
 

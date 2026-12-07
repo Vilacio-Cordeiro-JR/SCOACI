@@ -58,6 +58,7 @@ type Enviador interface {
 type Servico struct {
 	DB         *sql.DB
 	Enviadores []Enviador
+	WebPush    *WebPush // avisos no aparelho (nil = desligado)
 }
 
 func arrayPG(l []string) string {
@@ -93,6 +94,7 @@ func (s *Servico) Notificar(ctx context.Context, e Evento) {
 		}
 		env.Enviar(ctx, destinos, e)
 	}
+	s.enviarWebPush(ctx, e, 0)
 }
 
 // destinatarios: usuários com o canal ativo que enxergariam o evento (exceto o autor).

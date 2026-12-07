@@ -3,8 +3,10 @@
    - Sino + painel: pendentes do usuário e OS em atendimento, atualizados a cada 45 s enquanto o site está aberto.
    - A consulta periódica é um sinal de fundo (modo silencioso, sem overlay), como a presença; ações do usuário
      (marcar como lida, configurar celular) usam Api.chamar com loading normal.
-   - Aviso do navegador (Notification API): só funciona se o navegador permitir neste ambiente; o aviso garantido
-     para quando o site está fechado é o do celular (ntfy). */
+   - Avisos no aparelho (Web Push + service worker): notificação do sistema no celular/computador mesmo com o
+     site fechado. No iPhone/iPad só funciona com o SCOACI adicionado à Tela de Início (iOS 16.4+).
+     A inscrição fica ligada a quem está logado: no login o aparelho é revinculado, no logout é desvinculado.
+   - Alternativa: app ntfy (avisos no celular por tópico). */
 window.Notif = (function () {
   const INTERVALO_MS = 45000;
   let timer = null, ativo = false, aberto = false, primeira = true;
@@ -28,6 +30,7 @@ window.Notif = (function () {
     dados = { pendentes: [], emAtendimento: [], push: { ativo: false } };
     renderBadge();
     sincronizar();
+    revincularAparelho();
     timer = setInterval(sincronizar, INTERVALO_MS);
     document.addEventListener('visibilitychange', aoVisibilidade);
   }
@@ -66,12 +69,20 @@ window.Notif = (function () {
   /* ------------------------------ avisos na tela ------------------------------ */
   function avisar(n) {
     toast(n);
-    try {   // aviso do navegador/sistema: só quando a aba está em segundo plano e o navegador permitiu
-      if ('Notification' in window && Notification.permission === 'granted' && document.hidden) {
-        const x = new Notification(n.titulo, { body: n.corpo, tag: n.id });
-        x.onclick = () => { window.focus(); abrir(); x.close(); };
+    if (!document.hidden) return;
+    if (aparelhoAtivo) return;   // com avisos no aparelho ativos, a notificação do sistema já chega pelo push
+    try {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const opc = { body: n.corpo, tag: n.id, icon: '/icones/icone-192.png', data: { url: '/app' } };
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.getRegistration('/').then(reg => {
+          if (reg) reg.showNotification(n.titulo, opc);
+          else { const x = new Notification(n.titulo, opc); x.onclick = () => { window.focus(); abrir(); x.close(); }; }
+        }).catch(() => {});
+      } else {
+        const x = new Notification(n.titulo, opc); x.onclick = () => { window.focus(); abrir(); x.close(); };
       }
-    } catch (e) { /* alguns navegadores só aceitam via service worker */ }
+    } catch (e) { /* navegador sem suporte: fica só o toast */ }
   }
 
   function toast(n) {
@@ -101,7 +112,7 @@ window.Notif = (function () {
     aberto = true;
     $('notifFundo').classList.remove('hidden');
     $('notifPainel').classList.remove('hidden'); $('notifPainel').classList.add('flex');
-    renderPainel(); statusNavegador();
+    renderPainel(); statusAparelho();
     sincronizar();
   }
   function fechar() {
@@ -146,26 +157,129 @@ window.Notif = (function () {
   }
   const marcarTodas = () => marcar({ todas: true });
 
-  /* ------------------------------ avisos do navegador ------------------------------ */
-  function statusNavegador() {
-    const el = $('notifNavegadorStatus'), btn = $('notifBtnNavegador');
-    if (!el) return;
-    let txt;
-    if (!('Notification' in window)) txt = 'Este navegador não oferece avisos do sistema. Use os avisos no celular.';
-    else if (Notification.permission === 'granted') txt = 'Avisos do navegador ativos (aparecem quando esta aba está em segundo plano).';
-    else if (Notification.permission === 'denied') txt = 'Avisos do navegador bloqueados. Libere nas configurações do site, ou use os avisos no celular.';
-    else txt = 'Avisos do navegador ainda não ativados.';
-    el.textContent = txt;
-    if (btn) btn.classList.toggle('hidden', !('Notification' in window) || Notification.permission !== 'default');
+  /* ------------------------------ avisos no aparelho (Web Push) ------------------------------ */
+  let aparelhoAtivo = false;
+  const ehIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const instalado = () => (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  const suporteAparelho = () => window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const comPrazo = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+
+  function nomeAparelho() {
+    const ua = navigator.userAgent;
+    const nav = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Navegador';
+    const so = /Android/.test(ua) ? 'Android' : ehIOS() ? 'iPhone/iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+    return so ? `${nav} · ${so}` : nav;
+  }
+  function b64uParaBytes(s) {
+    const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(b, c => c.charCodeAt(0));
+  }
+  function mesmaChave(a, b) {
+    if (!a || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+  function dadosInscricao(sub, extra) {
+    const j = sub.toJSON();
+    return Object.assign({ endpoint: j.endpoint, p256dh: (j.keys || {}).p256dh, auth: (j.keys || {}).auth, aparelho: nomeAparelho() }, extra || {});
+  }
+  async function registroSW() {
+    let reg = await navigator.serviceWorker.getRegistration('/');
+    if (!reg) reg = await navigator.serviceWorker.register('/sw.js');
+    return comPrazo(navigator.serviceWorker.ready, 10000);
+  }
+  async function inscricaoAtual() {
+    try {
+      if (!suporteAparelho()) return null;
+      const reg = await comPrazo(navigator.serviceWorker.getRegistration('/'), 3000);
+      return reg ? await comPrazo(reg.pushManager.getSubscription(), 3000) : null;
+    } catch (e) { return null; }
   }
 
-  async function ativarNavegador() {
-    if (!('Notification' in window)) { statusNavegador(); return; }
-    let r = 'denied';
-    try { r = await Notification.requestPermission(); } catch (e) { r = 'denied'; }
-    statusNavegador();
-    if (r === 'granted') toast({ id: 'ok', tipo: '', titulo: 'Avisos do navegador ativados', corpo: 'Você será avisado mesmo com esta aba em segundo plano.' });
-    else Modal.aviso('O navegador não liberou os avisos neste ambiente (o Apps Script roda dentro de um quadro embutido, e alguns navegadores bloqueiam isso).\n\nPara receber avisos como notificação do sistema, use "Avisos no celular".', { titulo: 'Avisos do navegador indisponíveis' });
+  function statusAparelho() {
+    const el = $('notifNavegadorStatus'), btn = $('notifBtnAparelho'), txt = $('notifBtnAparelhoTxt'), teste = $('notifBtnTesteAparelho');
+    if (!el) return;
+    let msg, mostrarBtn = true;
+    if (!suporteAparelho()) {
+      mostrarBtn = ehIOS() && !instalado();
+      msg = mostrarBtn
+        ? 'No iPhone/iPad: toque em Compartilhar → "Adicionar à Tela de Início", abra o SCOACI pelo ícone e ative aqui.'
+        : 'Este navegador não oferece avisos do sistema. Use a opção do app ntfy abaixo.';
+    } else if (Notification.permission === 'denied') {
+      msg = 'Avisos bloqueados neste navegador. Libere em: cadeado ao lado do endereço → Notificações → Permitir.';
+    } else if (aparelhoAtivo) {
+      msg = 'Avisos ativos neste aparelho: chegam como notificação do sistema, mesmo com o site fechado.';
+    } else {
+      msg = 'Receba nova OS, comentários nas suas OS e novas listas como notificação do aparelho, mesmo com o site fechado.';
+    }
+    el.textContent = msg;
+    if (btn) {
+      btn.classList.toggle('hidden', !mostrarBtn);
+      btn.classList.toggle('bg-blue-600', !aparelhoAtivo); btn.classList.toggle('hover:bg-blue-700', !aparelhoAtivo);
+      btn.classList.toggle('bg-red-100', aparelhoAtivo); btn.classList.toggle('hover:bg-red-200', aparelhoAtivo); btn.classList.toggle('text-red-700', aparelhoAtivo);
+    }
+    if (txt) txt.textContent = aparelhoAtivo ? 'Desativar avisos neste aparelho' : 'Ativar avisos neste aparelho';
+    if (teste) teste.classList.toggle('hidden', !aparelhoAtivo);
+  }
+
+  async function ativarAparelho() {
+    if (!suporteAparelho()) {
+      Modal.aviso(ehIOS() && !instalado()
+        ? 'No iPhone e no iPad os avisos só funcionam com o SCOACI instalado:\n\n1. No Safari, toque em Compartilhar (quadrado com seta).\n2. Escolha "Adicionar à Tela de Início".\n3. Abra o SCOACI pelo ícone novo, entre e ative os avisos aqui.'
+        : 'Este navegador não oferece avisos do sistema. Use o Chrome, Edge ou Firefox, ou a opção do app ntfy.', { titulo: 'Avisos no aparelho' });
+      return;
+    }
+    let perm = Notification.permission;
+    if (perm === 'default') { try { perm = await Notification.requestPermission(); } catch (e) { perm = 'denied'; } }
+    if (perm !== 'granted') {
+      statusAparelho();
+      Modal.aviso('O navegador não liberou os avisos.\n\nPara liberar: toque no cadeado ao lado do endereço do site → Notificações → Permitir, e tente de novo.', { titulo: 'Avisos bloqueados' });
+      return;
+    }
+    const res = await Api.chamar('notificacoes.aparelhoChave', {}, { sucesso: false });
+    if (!res) return;
+    let sub;
+    try {
+      const reg = await registroSW();
+      if (!reg) throw new Error('o service worker não iniciou');
+      const chave = b64uParaBytes(res.data.chave);
+      sub = await reg.pushManager.getSubscription();
+      if (sub && sub.options && sub.options.applicationServerKey && !mesmaChave(new Uint8Array(sub.options.applicationServerKey), chave)) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chave });
+    } catch (e) {
+      Modal.aviso('Não foi possível ativar os avisos neste navegador (' + (e && e.message ? e.message : e) + ').', { titulo: 'Avisos no aparelho' });
+      return;
+    }
+    const ok = await Api.chamar('notificacoes.aparelhoInscrever', dadosInscricao(sub), { sucesso: false });
+    if (!ok) return;
+    aparelhoAtivo = true; statusAparelho();
+    toast({ id: 'ap_ok', tipo: '', titulo: 'Avisos ativados neste aparelho', corpo: 'Use "Testar" para conferir.' });
+  }
+
+  async function desativarAparelho() {
+    if (!(await Modal.confirmar('Parar de receber avisos neste aparelho?', { titulo: 'Desativar avisos', textoOk: 'Desativar', perigo: true }))) return;
+    const sub = await inscricaoAtual();
+    if (sub) {
+      await Api.chamar('notificacoes.aparelhoRemover', { endpoint: sub.endpoint }, { sucesso: false });
+      try { await sub.unsubscribe(); } catch (e) {}
+    }
+    aparelhoAtivo = false; statusAparelho();
+  }
+  const alternarAparelho = () => (aparelhoAtivo ? desativarAparelho() : ativarAparelho());
+  async function testarAparelho() { await Api.chamar('notificacoes.aparelhoTeste', {}, { sucesso: true }); }
+
+  // Login: se este navegador já tem inscrição e permissão, passa a avisar quem acabou de entrar.
+  async function revincularAparelho() {
+    if (!suporteAparelho() || Notification.permission !== 'granted') { aparelhoAtivo = false; statusAparelho(); return; }
+    const sub = await inscricaoAtual();
+    aparelhoAtivo = !!sub; statusAparelho();
+    if (sub && Sessao.token) Api.rpc('api', [Sessao.token, 'notificacoes.aparelhoInscrever', dadosInscricao(sub, { silencioso: true })], true);
+  }
+  // Logout: este aparelho deixa de receber os avisos de quem saiu (a permissão do navegador continua).
+  async function desvincularAparelho(token) {
+    if (!aparelhoAtivo || !token) return;
+    const sub = await inscricaoAtual();
+    if (sub) await comPrazo(Api.rpc('api', [token, 'notificacoes.aparelhoRemover', { endpoint: sub.endpoint, silencioso: true }], true), 4000);
   }
 
   /* ------------------------------ avisos no celular (ntfy) ------------------------------ */
@@ -206,8 +320,16 @@ window.Notif = (function () {
     });
     $('notifAtendimentoLista').addEventListener('click', ev => { if (ev.target.closest('[data-os]')) { fechar(); navegarPara('os'); } });
     document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && aberto) fechar(); });
+    statusAparelho();
+    // Mensagens do service worker: push chegou com o site aberto, clique na notificação, inscrição trocada.
+    if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', ev => {
+      const m = ev.data || {};
+      if (m.scoaci === 'push') sincronizar();
+      else if (m.scoaci === 'abrirSino' && ativo) { sincronizar(); abrir(); }
+      else if (m.scoaci === 'reinscrever' && ativo) revincularAparelho();
+    });
   });
 
-  return { iniciar, parar, abrir, fechar, alternar, marcarTodas, ativarNavegador, abrirCelular, fecharCelular, configurarCelular, testarCelular, copiarTopico };
+  return { iniciar, parar, abrir, fechar, alternar, marcarTodas, alternarAparelho, testarAparelho, desvincularAparelho, abrirCelular, fecharCelular, configurarCelular, testarCelular, copiarTopico };
 })();
 </script>
