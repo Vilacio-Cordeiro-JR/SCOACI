@@ -1,0 +1,76 @@
+<script>
+/* MANUAL DO USUÁRIO: índice com destaque do tópico visível, rolagem suave e busca por texto.
+   O conteúdo é fixo (ViewManual); a rolagem acontece dentro do <main>. */
+window.Manual = (function () {
+  let observador = null;
+  // A rolagem é do <main> (layout de tela cheia); se ele não rolar, usa a janela.
+  const raiz = () => { const m = document.querySelector('main'); return m && m.scrollHeight > m.clientHeight + 1 ? m : null; };
+
+  function ir(id) {
+    const el = $(id); if (!el) return;
+    if (window.innerWidth < 1024) alternarIndice(false);
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function marcar(id) {
+    document.querySelectorAll('#manualIndice .manual-link').forEach(a => {
+      const ativo = a.dataset.ir === id;
+      a.classList.toggle('bg-gray-100', ativo);
+      a.classList.toggle('text-gray-800', ativo);
+      if (ativo) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+  }
+
+  function observar() {
+    if (observador || !('IntersectionObserver' in window)) return;
+    observador = new IntersectionObserver(ents => {
+      const vis = ents.filter(e => e.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+      if (vis.length) marcar(vis[0].target.id);
+    }, { root: raiz(), rootMargin: '0px 0px -70% 0px', threshold: 0 });
+    document.querySelectorAll('#manualConteudo .manual-topico, #manualConteudo .manual-sub').forEach(el => observador.observe(el));
+  }
+
+  function alternarIndice(abrir) {
+    const l = $('manualIndiceLista'), s = $('manualIndiceSeta'); if (!l) return;
+    const mostrar = typeof abrir === 'boolean' ? abrir : l.classList.contains('hidden');
+    l.classList.toggle('hidden', !mostrar);
+    if (s) s.classList.toggle('rotate-90', mostrar);
+  }
+
+  // Busca: mostra só os subtópicos que contêm o texto (sem acento e sem maiúsculas) e os tópicos que têm algum.
+  const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+  function buscar(txt) {
+    const t = norm(txt).trim();
+    let algum = false;
+    document.querySelectorAll('#manualConteudo .manual-topico').forEach(sec => {
+      const tituloBate = !t || norm(sec.querySelector('h2').textContent + ' ' + sec.querySelector('p').textContent).includes(t);
+      let subVisivel = false;
+      sec.querySelectorAll('.manual-sub').forEach(sub => {
+        const ok = tituloBate || norm(sub.textContent).includes(t);
+        sub.classList.toggle('hidden', !ok);
+        subVisivel = subVisivel || ok;
+        const link = document.querySelector(`#manualIndice [data-ir="${sub.id}"]`);
+        if (link) link.parentElement.classList.toggle('hidden', !ok);
+      });
+      sec.classList.toggle('hidden', !subVisivel);
+      const link = document.querySelector(`#manualIndice [data-ir="${sec.id}"]`);
+      if (link) link.parentElement.classList.toggle('hidden', !subVisivel);
+      algum = algum || subVisivel;
+    });
+    $('manualSemResultado').classList.toggle('hidden', algum);
+    if (t && window.innerWidth < 1024) alternarIndice(true);
+  }
+
+  window.addEventListener('DOMContentLoaded', () => {
+    const v = $('view-manual'); if (!v) return;
+    // links internos (índice, cartões e referências no texto) rolam dentro do sistema, sem mudar a URL
+    v.addEventListener('click', ev => {
+      const a = ev.target.closest('[data-ir]'); if (!a) return;
+      ev.preventDefault(); ir(a.dataset.ir);
+    });
+  });
+
+  return { ir, buscar, alternarIndice, aoAbrir() { const m = raiz(); if (m) m.scrollTop = 0; else window.scrollTo(0, 0); setTimeout(observar, 50); } };
+})();
+Views.manual = { aoAbrir() { Manual.aoAbrir(); } };
+</script>

@@ -59,7 +59,7 @@ func TestFluxoCompletoDeBusca(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if msg != "Todas as caixas do plano foram verificadas: busca esgotada." {
+	if msg != "Todas as caixas do plano foram verificadas sem localizar o processo: processo extraviado." {
 		t.Fatal(msg)
 	}
 	d, _ = perdidos.CarregarDetalhe(ctx, db, n.ID)

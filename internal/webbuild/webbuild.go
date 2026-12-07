@@ -31,7 +31,7 @@ var (
 	reHead      = regexp.MustCompile(`(?i)<head[^>]*>`)
 	reView      = regexp.MustCompile(`<\?!=\s*include\(\s*'View[A-Za-z0-9_]*'\s*\)\s*;?\s*\?>`)
 	// Scripts que só fazem sentido com as telas internas (ficam fora da página pública).
-	reScriptApp = regexp.MustCompile(`<\?!=\s*include\(\s*'Script(Presence|Dashboard|Rearquivo|Desarquivo|Perdidos|Caixas|Usuarios|OS|Notificacoes)'\s*\)\s*;?\s*\?>`)
+	reScriptApp = regexp.MustCompile(`<\?!=\s*include\(\s*'Script(Presence|Dashboard|Rearquivo|Desarquivo|Perdidos|Caixas|Usuarios|OS|Notificacoes|Manual)'\s*\)\s*;?\s*\?>`)
 )
 
 const cabecalhoPWA = `<title>SCOACI — Sistema de Controle Operacional de Arquivo Corrente e Intermediário</title>
