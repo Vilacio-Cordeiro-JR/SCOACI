@@ -9,7 +9,22 @@ import (
 func Setores(l []caixas.Setor) []M {
 	out := make([]M, 0, len(l))
 	for _, s := range l {
-		out = append(out, M{"id": s.ID, "nome": s.Nome, "grupo": s.Grupo, "total": s.Total, "perdidas": s.Perdidas})
+		var pasta any
+		if s.PastaID != nil {
+			pasta = *s.PastaID
+		}
+		faixas := make([][2]int, 0, len(s.Faixas))
+		faixas = append(faixas, s.Faixas...)
+		out = append(out, M{"id": s.ID, "nome": s.Nome, "grupo": s.Grupo, "pastaId": pasta, "pasta": s.Pasta,
+			"total": s.Total, "perdidas": s.Perdidas, "faixas": faixas})
+	}
+	return out
+}
+
+func Pastas(l []caixas.Pasta) []M {
+	out := make([]M, 0, len(l))
+	for _, p := range l {
+		out = append(out, M{"id": p.ID, "nome": p.Nome, "setores": p.Setores})
 	}
 	return out
 }

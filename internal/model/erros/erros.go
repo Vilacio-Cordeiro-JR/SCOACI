@@ -67,6 +67,9 @@ func ViolouUnicidade(err error, restricao string) bool {
 	return CodigoSQL(err) == "23505" && (restricao == "" || strings.Contains(err.Error(), restricao))
 }
 
+// ViolouChaveEstrangeira indica referência a registro inexistente (23503).
+func ViolouChaveEstrangeira(err error) bool { return CodigoSQL(err) == "23503" }
+
 // Concorrencia indica conflito de transação (serialização/deadlock): pode repetir.
 func Concorrencia(err error) bool {
 	c := CodigoSQL(err)

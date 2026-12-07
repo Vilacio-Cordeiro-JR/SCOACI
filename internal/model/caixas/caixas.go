@@ -33,8 +33,18 @@ type Setor struct {
 	ID       int
 	Nome     string
 	Grupo    string
+	PastaID  *int
+	Pasta    string
 	Total    int
 	Perdidas int
+	Faixas   [][2]int // caixas do setor em faixas contínuas, em ordem (ex.: [[3925 4202] [4300 4310]])
+}
+
+// Pasta agrupa setores na visão "Por setor" (só organização visual).
+type Pasta struct {
+	ID      int
+	Nome    string
+	Setores int
 }
 
 type Caixa struct {
@@ -77,38 +87,126 @@ type Detalhe struct {
 
 // ------------------------------------------------------------------------------------------- setores
 
+// Setores na ordem das caixas (menor caixa de cada setor); setores sem caixas no fim, por nome.
 func Setores(ctx context.Context, ex database.Executor) ([]Setor, error) {
-	rows, err := ex.QueryContext(ctx, `SELECT s.id, s.nome::text, coalesce(s.grupo, ''),
+	rows, err := ex.QueryContext(ctx, `SELECT s.id, s.nome::text, coalesce(s.grupo, ''), s.pasta_id, coalesce(p.nome::text, ''),
 		count(c.numero), count(c.numero) FILTER (WHERE c.perdida)
-		FROM setores s LEFT JOIN caixas c ON c.setor_id = s.id
-		GROUP BY s.id ORDER BY s.nome`)
+		FROM setores s LEFT JOIN caixas c ON c.setor_id = s.id LEFT JOIN setor_pastas p ON p.id = s.pasta_id
+		GROUP BY s.id, p.nome
+		ORDER BY min(c.numero) NULLS LAST, s.nome`) // ordem física: pela menor caixa de cada setor; setores vazios no fim
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var out []Setor
+	idx := map[int]int{}
 	for rows.Next() {
 		var s Setor
-		if err := rows.Scan(&s.ID, &s.Nome, &s.Grupo, &s.Total, &s.Perdidas); err != nil {
+		var pasta sql.NullInt64
+		if err := rows.Scan(&s.ID, &s.Nome, &s.Grupo, &pasta, &s.Pasta, &s.Total, &s.Perdidas); err != nil {
 			return nil, err
 		}
+		if pasta.Valid {
+			v := int(pasta.Int64)
+			s.PastaID = &v
+		}
+		idx[s.ID] = len(out)
 		out = append(out, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	// Faixas contínuas de cada setor ("ilhas": número − posição é constante dentro de uma sequência sem buracos).
+	fr, err := ex.QueryContext(ctx, `SELECT setor_id, min(numero), max(numero) FROM (
+		SELECT setor_id, numero, numero - row_number() OVER (PARTITION BY setor_id ORDER BY numero) AS ilha
+		FROM caixas WHERE setor_id IS NOT NULL) x
+		GROUP BY setor_id, ilha ORDER BY setor_id, min(numero)`)
+	if err != nil {
+		return nil, err
+	}
+	defer fr.Close()
+	for fr.Next() {
+		var id, de, ate int
+		if err := fr.Scan(&id, &de, &ate); err != nil {
+			return nil, err
+		}
+		if i, ok := idx[id]; ok {
+			out[i].Faixas = append(out[i].Faixas, [2]int{de, ate})
+		}
+	}
+	return out, fr.Err()
+}
+
+// ------------------------------------------------------------------------------------------- pastas
+
+// Pastas na ordem da menor caixa dos seus setores (pastas sem caixas no fim).
+func Pastas(ctx context.Context, ex database.Executor) ([]Pasta, error) {
+	rows, err := ex.QueryContext(ctx, `SELECT p.id, p.nome::text, count(s.id) FROM setor_pastas p
+		LEFT JOIN setores s ON s.pasta_id = p.id GROUP BY p.id
+		ORDER BY (SELECT min(c.numero) FROM caixas c JOIN setores s2 ON s2.id = c.setor_id WHERE s2.pasta_id = p.id) NULLS LAST, p.nome`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Pasta
+	for rows.Next() {
+		var p Pasta
+		if err := rows.Scan(&p.ID, &p.Nome, &p.Setores); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
 	}
 	return out, rows.Err()
 }
 
-// SalvarSetor cria (id 0) ou renomeia um setor. Devolve o id.
-func SalvarSetor(ctx context.Context, ex database.Executor, id int, nome, grupo string) (int, error) {
+// SalvarPasta cria (id 0) ou renomeia uma pasta. Devolve o id.
+func SalvarPasta(ctx context.Context, ex database.Executor, id int, nome string) (int, error) {
+	nome = strings.TrimSpace(nome)
+	if nome == "" || len([]rune(nome)) > 60 {
+		return 0, erros.Novo(erros.DadosInvalidos, "Informe o nome da pasta (até 60 caracteres).")
+	}
+	var err error
+	if id == 0 {
+		err = ex.QueryRowContext(ctx, `INSERT INTO setor_pastas (nome) VALUES ($1) RETURNING id`, nome).Scan(&id)
+	} else {
+		var r sql.Result
+		r, err = ex.ExecContext(ctx, `UPDATE setor_pastas SET nome = $2 WHERE id = $1`, id, nome)
+		if err == nil {
+			if n, _ := r.RowsAffected(); n == 0 {
+				return 0, erros.Novo(erros.NaoEncontrado, "Pasta não encontrada.")
+			}
+		}
+	}
+	if erros.ViolouUnicidade(err, "") {
+		return 0, erros.Novof(erros.Duplicado, "Já existe uma pasta chamada %q.", nome)
+	}
+	return id, err
+}
+
+// ExcluirPasta apaga a pasta; os setores dela ficam sem pasta (nada é apagado).
+func ExcluirPasta(ctx context.Context, ex database.Executor, id int) (nome string, setores int, err error) {
+	err = ex.QueryRowContext(ctx, `WITH p AS (SELECT nome::text FROM setor_pastas WHERE id = $1),
+		s AS (SELECT count(*) n FROM setores WHERE pasta_id = $1),
+		d AS (DELETE FROM setor_pastas WHERE id = $1)
+		SELECT p.nome, s.n FROM p, s`, id).Scan(&nome, &setores)
+	if err == sql.ErrNoRows {
+		return "", 0, erros.Novo(erros.NaoEncontrado, "Pasta não encontrada.")
+	}
+	return nome, setores, err
+}
+
+// SalvarSetor cria (id 0) ou altera um setor. pastaID 0 = sem pasta. Devolve o id.
+func SalvarSetor(ctx context.Context, ex database.Executor, id int, nome, grupo string, pastaID int) (int, error) {
 	nome, grupo = strings.TrimSpace(nome), strings.TrimSpace(grupo)
 	if nome == "" || len(nome) > 80 {
 		return 0, erros.Novo(erros.DadosInvalidos, "Informe o nome do setor (até 80 caracteres).")
 	}
 	var err error
 	if id == 0 {
-		err = ex.QueryRowContext(ctx, `INSERT INTO setores (nome, grupo) VALUES ($1, nullif($2, '')) RETURNING id`, nome, grupo).Scan(&id)
+		err = ex.QueryRowContext(ctx, `INSERT INTO setores (nome, grupo, pasta_id) VALUES ($1, nullif($2, ''), nullif($3, 0)) RETURNING id`, nome, grupo, pastaID).Scan(&id)
 	} else {
 		var r sql.Result
-		r, err = ex.ExecContext(ctx, `UPDATE setores SET nome = $2, grupo = nullif($3, '') WHERE id = $1`, id, nome, grupo)
+		r, err = ex.ExecContext(ctx, `UPDATE setores SET nome = $2, grupo = nullif($3, ''), pasta_id = nullif($4, 0) WHERE id = $1`, id, nome, grupo, pastaID)
 		if err == nil {
 			if n, _ := r.RowsAffected(); n == 0 {
 				return 0, erros.Novo(erros.NaoEncontrado, "Setor não encontrado.")
@@ -117,6 +215,9 @@ func SalvarSetor(ctx context.Context, ex database.Executor, id int, nome, grupo 
 	}
 	if erros.ViolouUnicidade(err, "") {
 		return 0, erros.Novof(erros.Duplicado, "Já existe um setor chamado %q.", nome)
+	}
+	if erros.ViolouChaveEstrangeira(err) {
+		return 0, erros.Novo(erros.NaoEncontrado, "Pasta não encontrada. Recarregue a página.")
 	}
 	return id, err
 }

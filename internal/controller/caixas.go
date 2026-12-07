@@ -16,6 +16,8 @@ func (a *App) registrarCaixas(api *rpc.Servidor) {
 	api.RegistrarRota("caixas.setores", rpc.Rota{Fn: a.caixasSetores})
 	api.RegistrarRota("caixas.setorSalvar", rpc.Rota{Fn: a.caixasSetorSalvar, SoAdmin: true})
 	api.RegistrarRota("caixas.setorExcluir", rpc.Rota{Fn: a.caixasSetorExcluir, SoAdmin: true})
+	api.RegistrarRota("caixas.pastaSalvar", rpc.Rota{Fn: a.caixasPastaSalvar, SoAdmin: true})
+	api.RegistrarRota("caixas.pastaExcluir", rpc.Rota{Fn: a.caixasPastaExcluir, SoAdmin: true})
 	api.RegistrarRota("caixas.listar", rpc.Rota{Fn: a.caixasListar})
 	api.RegistrarRota("caixas.detalhe", rpc.Rota{Fn: a.caixasDetalhe})
 	api.RegistrarRota("caixas.salvar", rpc.Rota{Fn: a.caixasSalvar, SoAdmin: true})
@@ -31,6 +33,7 @@ type dadosCaixa struct {
 	Numero      any    `json:"numero"`
 	Novo        bool   `json:"novo"`
 	SetorID     any    `json:"setorId"`
+	PastaID     any    `json:"pastaId"`
 	Nome        string `json:"nome"`
 	Grupo       string `json:"grupo"`
 	Assunto     string `json:"assunto"`
@@ -51,9 +54,13 @@ func (a *App) caixasSetores(c *rpc.Chamada) (rpc.Resultado, error) {
 	if err != nil {
 		return rpc.Resultado{}, err
 	}
+	p, err := caixas.Pastas(c.Ctx(), a.DB)
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
 	var semSetor int
 	_, semSetor, _ = caixas.Listar(c.Ctx(), a.DB, caixas.Filtro{SetorID: -1, PorPagina: 1})
-	return rpc.Resultado{Dados: view.M{"setores": view.Setores(l), "semSetor": semSetor}}, nil
+	return rpc.Resultado{Dados: view.M{"setores": view.Setores(l), "pastas": view.Pastas(p), "semSetor": semSetor}}, nil
 }
 
 func (a *App) caixasSetorSalvar(c *rpc.Chamada) (rpc.Resultado, error) {
@@ -62,7 +69,7 @@ func (a *App) caixasSetorSalvar(c *rpc.Chamada) (rpc.Resultado, error) {
 		return rpc.Resultado{}, err
 	}
 	id := int(idDe(d.ID))
-	novoID, err := caixas.SalvarSetor(c.Ctx(), a.DB, id, d.Nome, d.Grupo)
+	novoID, err := caixas.SalvarSetor(c.Ctx(), a.DB, id, d.Nome, d.Grupo, int(idDe(d.PastaID)))
 	if err != nil {
 		return rpc.Resultado{}, err
 	}
@@ -87,6 +94,37 @@ func (a *App) caixasSetorExcluir(c *rpc.Chamada) (rpc.Resultado, error) {
 	a.mudou()
 	a.auditar(c.Ctx(), c.Sessao.Nome, "SETOR_EXCLUSAO", fmt.Sprintf("Excluiu o setor %q (%d caixa(s) ficaram sem setor).", nome, n))
 	return rpc.Resultado{Mensagem: fmt.Sprintf("Setor excluído. %d caixa(s) ficaram sem setor.", n)}, nil
+}
+
+func (a *App) caixasPastaSalvar(c *rpc.Chamada) (rpc.Resultado, error) {
+	var d dadosCaixa
+	if err := c.Decodificar(&d); err != nil {
+		return rpc.Resultado{}, err
+	}
+	id := int(idDe(d.ID))
+	novoID, err := caixas.SalvarPasta(c.Ctx(), a.DB, id, d.Nome)
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	acao, msg := "PASTA_EDICAO", "Pasta renomeada."
+	if id == 0 {
+		acao, msg = "PASTA_CRIACAO", "Pasta criada."
+	}
+	a.auditar(c.Ctx(), c.Sessao.Nome, acao, fmt.Sprintf("Pasta de setores %q (id %d).", d.Nome, novoID))
+	return rpc.Resultado{Dados: view.M{"id": novoID}, Mensagem: msg}, nil
+}
+
+func (a *App) caixasPastaExcluir(c *rpc.Chamada) (rpc.Resultado, error) {
+	var d dadosCaixa
+	if err := c.Decodificar(&d); err != nil {
+		return rpc.Resultado{}, err
+	}
+	nome, n, err := caixas.ExcluirPasta(c.Ctx(), a.DB, int(idDe(d.ID)))
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	a.auditar(c.Ctx(), c.Sessao.Nome, "PASTA_EXCLUSAO", fmt.Sprintf("Excluiu a pasta %q (%d setor(es) ficaram sem pasta).", nome, n))
+	return rpc.Resultado{Mensagem: fmt.Sprintf("Pasta excluída. %d setor(es) ficaram sem pasta.", n)}, nil
 }
 
 func (a *App) caixasListar(c *rpc.Chamada) (rpc.Resultado, error) {

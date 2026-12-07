@@ -67,9 +67,9 @@ func (r *Remetente) ChavePublica() string { return b64.EncodeToString(r.priv.Pub
 // Hosts dos serviços de push dos navegadores. O endpoint vem do usuário: só aceitamos estes (evita SSRF).
 var hostsPermitidos = []string{
 	"fcm.googleapis.com", "android.googleapis.com", // Chrome, Edge (Android), Opera, Samsung
-	".push.services.mozilla.com",                  // Firefox
-	".notify.windows.com",                         // Edge (Windows)
-	"web.push.apple.com", ".push.apple.com",       // Safari / iPhone (app na tela de início)
+	".push.services.mozilla.com",            // Firefox
+	".notify.windows.com",                   // Edge (Windows)
+	"web.push.apple.com", ".push.apple.com", // Safari / iPhone (app na tela de início)
 }
 
 // ValidarEndpoint confere se o endpoint é https e de um serviço de push conhecido.

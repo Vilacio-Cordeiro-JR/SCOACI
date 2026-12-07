@@ -1,8 +1,10 @@
 <script>
 /* CAIXAS: visão por setor (padrão) ou todas as caixas (paginada). Card amarelo = caixa existente;
    vermelho = perdida. Clique na caixa abre o modal com os processos, cadastro de processo e ações.
-   Todos veem e cadastram processos; só ADM cria/edita/exclui caixas e setores e marca perdida/achada. */
-let cxModo = 'setor', cxSetores = [], cxSemSetor = 0, cxPaginaAtual = 1, cxTotal = 0, cxAtual = null, cxTimerBusca = null;
+   Todos veem e cadastram processos; só ADM cria/edita/exclui caixas e setores e marca perdida/achada.
+   Pastas agrupam setores só nesta visão. Pastas e setores recolhem; o estado fica salvo no navegador
+   (com busca ou "Só perdidas" ativos, tudo aparece aberto para mostrar os resultados). */
+let cxModo = 'setor', cxSetores = [], cxPastas = [], cxSemSetor = 0, cxPaginaAtual = 1, cxTotal = 0, cxAtual = null, cxTimerBusca = null;
 const CX_POR_PAGINA = 300, CX_POR_SETOR = 2000;
 
 Views.caixas = {
@@ -42,6 +44,7 @@ async function cxRecarregar() {
   const res = await Api.chamar('caixas.setores');
   if (!res) return;
   cxSetores = res.data.setores || [];
+  cxPastas = res.data.pastas || [];
   cxSemSetor = res.data.semSetor || 0;
   cxRenderizarSetores();
 }
@@ -58,33 +61,132 @@ function cxCartao(c) {
   </button>`;
 }
 
+/* ---------------------------------------------------- recolher/expandir (salvo no navegador) */
+const CX_CHAVE_RECOLHIDOS = 'sca_cx_recolhidos';
+let cxRecolhidos = (() => { try { return JSON.parse(localStorage.getItem(CX_CHAVE_RECOLHIDOS) || '{}') || {}; } catch (e) { return {}; } })();
+const cxFiltrando = () => !!($('cxBusca').value || $('cxSoPerdidas').checked);
+const cxAberto = chave => cxFiltrando() || !cxRecolhidos[chave];
+function cxSalvarRecolhidos() { try { localStorage.setItem(CX_CHAVE_RECOLHIDOS, JSON.stringify(cxRecolhidos)); } catch (e) {} }
+
+function cxAplicarAberto(chave, aberto) {
+  const corpo = $('cxCorpo-' + chave), botao = $('cxBotao-' + chave);
+  if (!corpo || !botao) return;
+  corpo.classList.toggle('hidden', !aberto);
+  botao.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+  const seta = botao.querySelector('.cx-seta'); if (seta) seta.classList.toggle('-rotate-90', !aberto);
+  const pasta = botao.querySelector('.cx-icone-pasta'); if (pasta) pasta.className = 'cx-icone-pasta fa-solid ' + (aberto ? 'fa-folder-open' : 'fa-folder') + ' text-amber-500';
+  // caixas do setor carregadas só quando ele é aberto pela primeira vez
+  if (aberto) {
+    const setores = chave.startsWith('s') ? [Number(chave.slice(1))] : [...corpo.querySelectorAll('[data-setor-aberto="1"]')].map(e => Number(e.dataset.setor));
+    setores.forEach(id => { const g = $('cxSetorGrade-' + id); if (g && g.dataset.carregado !== '1' && !$('cxCorpo-s' + id).classList.contains('hidden')) cxCarregarSetor(id); });
+  }
+}
+
+function cxAlternar(chave) {
+  const aberto = $('cxCorpo-' + chave).classList.contains('hidden');
+  if (aberto) delete cxRecolhidos[chave]; else cxRecolhidos[chave] = 1;
+  cxSalvarRecolhidos();
+  const card = document.querySelector(`[data-chave="${chave}"]`); if (card) card.dataset.setorAberto = aberto ? '1' : '0';
+  cxAplicarAberto(chave, aberto);
+}
+
+function cxTodos(abrir) {
+  document.querySelectorAll('#cxPainelSetores [data-chave]').forEach(el => {
+    const chave = el.dataset.chave;
+    if (abrir) delete cxRecolhidos[chave]; else cxRecolhidos[chave] = 1;
+    if (el.dataset.setor) el.dataset.setorAberto = abrir ? '1' : '0';
+  });
+  cxSalvarRecolhidos();
+  document.querySelectorAll('#cxPainelSetores [data-chave]').forEach(el => cxAplicarAberto(el.dataset.chave, abrir));
+}
+
+// "caixas 3925 a 4202" · "caixas 10 a 12, 20" · "caixas 1 a 900 (7 faixas)"
+function cxFaixasTexto(f) {
+  if (!f || !f.length) return '';
+  const t = ([a, b]) => (a === b ? String(a) : `${a} a ${b}`);
+  if (f.length === 1) return (f[0][0] === f[0][1] ? 'caixa ' : 'caixas ') + t(f[0]);
+  if (f.length <= 3) return 'caixas ' + f.map(t).join(', ');
+  return `caixas ${f[0][0]} a ${f[f.length - 1][1]} (${f.length} faixas)`;
+}
+
+function cxCardSetor(s) {
+  const chave = 's' + Number(s.id), aberto = cxAberto(chave), adm = Sessao.ehAdm();
+  const faixas = cxFaixasTexto(s.faixas);
+  return `
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200" data-chave="${chave}" data-setor="${Number(s.id)}" data-setor-aberto="${aberto ? 1 : 0}">
+      <div class="flex items-center gap-1 p-4">
+        <button type="button" id="cxBotao-${chave}" onclick="cxAlternar('${chave}')" aria-expanded="${aberto}" class="flex-1 min-w-0 flex items-center gap-2 text-left">
+          <div class="min-w-0 flex-1">
+            <h2 class="text-sm font-bold text-gray-800 truncate"><i class="fa-solid fa-layer-group text-amber-500"></i> ${esc(s.nome)}</h2>
+            <p class="text-[11px] text-gray-500">${esc(s.grupo ? s.grupo + ' · ' : '')}${esc(s.total)} caixa(s)${faixas ? ' · ' + esc(faixas) : ''}${s.perdidas ? ` · <span class="text-red-600 font-semibold">${esc(s.perdidas)} perdida(s)</span>` : ''}</p>
+          </div>
+          <i class="cx-seta fa-solid fa-chevron-down text-gray-400 text-xs transition-transform ${aberto ? '' : '-rotate-90'}"></i>
+        </button>
+        ${adm ? `<button type="button" onclick="cxAbrirSetor(${Number(s.id)})" title="Editar setor" aria-label="Editar setor ${esc(s.nome)}" class="text-gray-400 hover:text-blue-600 px-2 py-1"><i class="fa-solid fa-pen"></i></button>` : ''}
+      </div>
+      <div id="cxCorpo-${chave}" class="px-4 pb-4 ${aberto ? '' : 'hidden'}">
+        <div id="cxSetorGrade-${Number(s.id)}" class="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
+          ${s.total ? '<span class="col-span-full text-[11px] text-gray-400">Carregando...</span>' : '<span class="col-span-full text-[11px] text-gray-400">Nenhuma caixa neste setor.</span>'}
+        </div>
+      </div>
+    </div>`;
+}
+
+function cxBlocoPasta(p, setores) {
+  const chave = p ? 'p' + Number(p.id) : 'p0', aberto = cxAberto(chave), adm = Sessao.ehAdm();
+  const caixasTot = setores.reduce((n, s) => n + (s.total || 0), 0);
+  return `
+    <div class="rounded-xl border border-gray-200 bg-gray-50" data-chave="${chave}">
+      <div class="flex items-center gap-1 px-4 py-3">
+        <button type="button" id="cxBotao-${chave}" onclick="cxAlternar('${chave}')" aria-expanded="${aberto}" class="flex-1 min-w-0 flex items-center gap-2 text-left">
+          <i class="cx-icone-pasta fa-solid ${aberto ? 'fa-folder-open' : 'fa-folder'} text-amber-500"></i>
+          <span class="font-bold text-gray-800 truncate">${p ? esc(p.nome) : 'Sem pasta'}</span>
+          <span class="text-[11px] text-gray-500 shrink-0">${setores.length} setor(es) · ${caixasTot} caixa(s)</span>
+          <i class="cx-seta fa-solid fa-chevron-down ml-auto text-gray-400 text-xs transition-transform ${aberto ? '' : '-rotate-90'}"></i>
+        </button>
+        ${adm && p ? `<button type="button" onclick="cxAbrirPasta(${Number(p.id)})" title="Renomear ou excluir pasta" aria-label="Editar pasta ${esc(p.nome)}" class="text-gray-400 hover:text-blue-600 px-2 py-1"><i class="fa-solid fa-pen"></i></button>` : ''}
+      </div>
+      <div id="cxCorpo-${chave}" class="px-3 pb-3 space-y-3 ${aberto ? '' : 'hidden'}">
+        ${setores.length ? setores.map(cxCardSetor).join('') : '<p class="px-1 text-[11px] text-gray-400">Nenhum setor nesta pasta. Escolha a pasta ao editar um setor.</p>'}
+      </div>
+    </div>`;
+}
+
 function cxRenderizarSetores() {
   const painel = $('cxPainelSetores');
-  if (!cxSetores.length) {
+  const adm = Sessao.ehAdm();
+  if (!cxSetores.length && !cxPastas.length) {
     painel.innerHTML = '<div class="py-10 text-center text-sm text-gray-400">Nenhum setor cadastrado.' +
-      (Sessao.ehAdm() ? ' Use o botão <b>+</b> no canto inferior direito para criar o primeiro.' : '') + '</div>';
+      (adm ? ' Use o botão <b>+</b> no canto inferior direito para criar o primeiro.' : '') + '</div>';
     return;
   }
-  painel.innerHTML = cxSetores.map(s => `
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3">
-      <div class="flex justify-between items-center gap-2">
-        <div class="min-w-0">
-          <h2 class="text-sm font-bold text-gray-800 truncate"><i class="fa-solid fa-layer-group text-amber-500"></i> ${esc(s.nome)}</h2>
-          <p class="text-[11px] text-gray-500">${esc(s.grupo ? s.grupo + ' · ' : '')}${esc(s.total)} caixa(s)${s.perdidas ? ` · <span class="text-red-600 font-semibold">${esc(s.perdidas)} perdida(s)</span>` : ''}</p>
-        </div>
-        ${Sessao.ehAdm() ? `<button type="button" onclick="cxAbrirSetor(${Number(s.id)})" title="Editar setor" class="text-gray-400 hover:text-blue-600 px-2"><i class="fa-solid fa-pen"></i></button>` : ''}
-      </div>
-      <div id="cxSetorGrade-${Number(s.id)}" class="grid grid-cols-4 sm:grid-cols-8 md:grid-cols-10 lg:grid-cols-12 gap-2">
-        ${s.total ? '<span class="col-span-full text-[11px] text-gray-400">Carregando...</span>' : '<span class="col-span-full text-[11px] text-gray-400">Nenhuma caixa neste setor.</span>'}
-      </div>
-    </div>`).join('');
-  cxSetores.filter(s => s.total).forEach(s => cxCarregarSetor(s.id));
+  const barra = `<div class="flex flex-wrap gap-2 justify-end text-[11px] font-semibold">
+      ${adm ? '<button type="button" onclick="cxAbrirPasta(null)" class="mr-auto bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-folder-plus"></i> Nova pasta</button>' : ''}
+      <button type="button" onclick="cxTodos(true)" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-angles-down"></i> Expandir tudo</button>
+      <button type="button" onclick="cxTodos(false)" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-3 py-1.5 rounded-lg"><i class="fa-solid fa-angles-up"></i> Recolher tudo</button>
+    </div>`;
+  let html;
+  if (!cxPastas.length) {
+    html = cxSetores.map(cxCardSetor).join('');
+  } else {
+    html = cxPastas.map(p => cxBlocoPasta(p, cxSetores.filter(s => Number(s.pastaId) === Number(p.id)))).join('');
+    const soltos = cxSetores.filter(s => s.pastaId == null);
+    if (soltos.length) html += cxBlocoPasta(null, soltos);
+  }
+  painel.innerHTML = barra + html;
+  // carrega as caixas só dos setores visíveis (setor aberto dentro de pasta aberta)
+  cxSetores.filter(s => s.total).forEach(s => {
+    const visivel = cxAberto('s' + s.id) && (!cxPastas.length || cxAberto('p' + (s.pastaId == null ? 0 : s.pastaId)));
+    if (visivel) cxCarregarSetor(s.id);
+  });
 }
 
 async function cxCarregarSetor(id) {
+  const g0 = $('cxSetorGrade-' + id); if (g0) g0.dataset.carregado = '1';
   const res = await Api.chamar('caixas.listar', cxFiltro({ setorId: id, porPagina: CX_POR_SETOR }), { silencioso: true });
   const grade = $('cxSetorGrade-' + id);
   if (!res || !grade) return;
+  grade.dataset.carregado = '1';
   const l = res.data.caixas || [];
   grade.innerHTML = l.length ? l.map(cxCartao).join('') : '<span class="col-span-full text-[11px] text-gray-400">Nenhuma caixa com esse filtro.</span>';
   if (res.data.total > l.length) grade.insertAdjacentHTML('beforeend', `<span class="col-span-full text-[11px] text-gray-400">Mostrando ${l.length} de ${res.data.total}. Use a busca ou a visão "Todas as caixas".</span>`);
@@ -240,6 +342,7 @@ async function cxAbrirSetor(id) {
   $('cxSetorId').value = s ? s.id : '';
   $('cxSetorNome').value = s ? s.nome : '';
   $('cxSetorGrupo').value = s ? (s.grupo || '') : '';
+  cxOpcoesPasta(s ? s.pastaId : null);
   $('cxSetorDe').value = ''; $('cxSetorAte').value = '';
   $('cxSetorTitulo').innerHTML = s
     ? '<i class="fa-solid fa-layer-group text-amber-500"></i> Setor: ' + esc(s.nome)
@@ -252,7 +355,7 @@ async function cxAbrirSetor(id) {
 function cxFecharSetor() { $('cxModalSetor').classList.add('hidden'); }
 
 async function cxSalvarSetor() {
-  const res = await Api.chamar('caixas.setorSalvar', { id: $('cxSetorId').value, nome: $('cxSetorNome').value, grupo: $('cxSetorGrupo').value }, { sucesso: true });
+  const res = await Api.chamar('caixas.setorSalvar', { id: $('cxSetorId').value, nome: $('cxSetorNome').value, grupo: $('cxSetorGrupo').value, pastaId: $('cxSetorPasta').value }, { sucesso: true });
   if (res) { cxFecharSetor(); cxSetores = []; cxRecarregar(); }
 }
 
@@ -273,7 +376,53 @@ async function cxSetorAdicionarFaixa() {
   if (res) { cxFecharSetor(); cxSetores = []; cxRecarregar(); }
 }
 
+/* ------------------------------------------------------------------ pastas (ADM) */
+function cxOpcoesPasta(valor) {
+  const sel = $('cxSetorPasta');
+  sel.innerHTML = '<option value="">Sem pasta</option>' + cxPastas.map(p => `<option value="${Number(p.id)}">${esc(p.nome)}</option>`).join('') + '<option value="__nova">+ Nova pasta…</option>';
+  sel.value = valor != null ? String(valor) : '';
+  sel.dataset.anterior = sel.value;
+}
+function cxEscolheuPasta() {
+  const sel = $('cxSetorPasta');
+  if (sel.value === '__nova') { sel.value = sel.dataset.anterior || ''; cxAbrirPasta(null, true); }
+  else sel.dataset.anterior = sel.value;
+}
+
+let cxPastaParaSetor = false;
+function cxAbrirPasta(id, paraSetor) {
+  cxPastaParaSetor = !!paraSetor;
+  const p = id ? cxPastas.find(x => Number(x.id) === Number(id)) : null;
+  $('cxPastaId').value = p ? p.id : '';
+  $('cxPastaNome').value = p ? p.nome : '';
+  $('cxPastaTitulo').innerHTML = p ? '<i class="fa-solid fa-folder-open text-amber-500"></i> Pasta: ' + esc(p.nome) : '<i class="fa-solid fa-folder-plus text-amber-500"></i> Nova pasta';
+  $('cxBtnExcluirPasta').classList.toggle('hidden', !p);
+  $('cxModalPasta').classList.remove('hidden');
+  setTimeout(() => $('cxPastaNome').focus(), 50);
+}
+function cxFecharPasta() { $('cxModalPasta').classList.add('hidden'); }
+
+async function cxSalvarPasta() {
+  const res = await Api.chamar('caixas.pastaSalvar', { id: $('cxPastaId').value, nome: $('cxPastaNome').value }, { sucesso: !cxPastaParaSetor });
+  if (!res) return;
+  cxFecharPasta();
+  const r2 = await Api.chamar('caixas.setores', {}, { silencioso: true });
+  if (r2) { cxPastas = r2.data.pastas || []; cxSetores = r2.data.setores || []; }
+  if (cxPastaParaSetor) cxOpcoesPasta(res.data.id); // volta ao setor já com a pasta nova escolhida
+  else cxRenderizarSetores();
+}
+
+async function cxExcluirPasta() {
+  const p = cxPastas.find(x => String(x.id) === String($('cxPastaId').value));
+  if (!p) return;
+  if (!(await Modal.confirmar(`Excluir a pasta "${p.nome}"? Os ${p.setores} setor(es) dela continuam cadastrados, só ficam sem pasta.`, { textoOk: 'Excluir' }))) return;
+  const res = await Api.chamar('caixas.pastaExcluir', { id: p.id }, { sucesso: true });
+  if (res) { cxFecharPasta(); cxRecarregar(); }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+  const pn = $('cxPastaNome');
+  if (pn) pn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cxSalvarPasta(); } });
   const p = $('cxNovoProcesso');
   if (p) {
     p.addEventListener('input', () => { if (typeof mascararProcesso === 'function') mascararProcesso(p); });

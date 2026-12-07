@@ -13,11 +13,11 @@ func TestSetoresECaixas(t *testing.T) {
 	db := testsupport.Banco(t)
 	ctx := context.Background()
 
-	id, err := caixas.SalvarSetor(ctx, db, 0, "Arquivo Geral", "SPTA")
+	id, err := caixas.SalvarSetor(ctx, db, 0, "Arquivo Geral", "SPTA", 0)
 	if err != nil || id == 0 {
 		t.Fatal(id, err)
 	}
-	if _, err := caixas.SalvarSetor(ctx, db, 0, "arquivo geral", ""); erros.Como(err) == nil || erros.Como(err).Codigo != erros.Duplicado {
+	if _, err := caixas.SalvarSetor(ctx, db, 0, "arquivo geral", "", 0); erros.Como(err) == nil || erros.Como(err).Codigo != erros.Duplicado {
 		t.Fatalf("setor duplicado (sem diferenciar maiúsculas): %v", err)
 	}
 	criadas, noSetor, err := caixas.CriarFaixa(ctx, db, 12590, 12610, id)
@@ -92,5 +92,78 @@ func TestProcessoNaCaixaPerdaESugestoes(t *testing.T) {
 	}
 	if _, err := caixas.Ler(ctx, db, 1235); erros.Como(err).Codigo != erros.NaoEncontrado {
 		t.Fatal("caixa deveria ter sumido")
+	}
+}
+
+func TestPastasEFaixasDoSetor(t *testing.T) {
+	db := testsupport.Banco(t)
+	ctx := context.Background()
+
+	pasta, err := caixas.SalvarPasta(ctx, db, 0, "Corredores baixos")
+	if err != nil || pasta == 0 {
+		t.Fatal(pasta, err)
+	}
+	if _, err := caixas.SalvarPasta(ctx, db, 0, "corredores BAIXOS"); erros.Como(err) == nil || erros.Como(err).Codigo != erros.Duplicado {
+		t.Fatalf("pasta duplicada: %v", err)
+	}
+	if _, err := caixas.SalvarSetor(ctx, db, 0, "Prateleira X", "", 9999); erros.Como(err) == nil || erros.Como(err).Codigo != erros.NaoEncontrado {
+		t.Fatalf("pasta inexistente: %v", err)
+	}
+	s7, err := caixas.SalvarSetor(ctx, db, 0, "Prateleira 07", "Arquivo", pasta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// faixas: 10..12 e 20 (um buraco entre elas)
+	if _, _, err := caixas.CriarFaixa(ctx, db, 10, 12, s7); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := caixas.CriarFaixa(ctx, db, 20, 20, s7); err != nil {
+		t.Fatal(err)
+	}
+	l, _ := caixas.Setores(ctx, db)
+	if len(l) != 1 || l[0].PastaID == nil || *l[0].PastaID != pasta || l[0].Pasta != "Corredores baixos" {
+		t.Fatalf("setor na pasta: %+v", l)
+	}
+	if f := l[0].Faixas; len(f) != 2 || f[0] != [2]int{10, 12} || f[1] != [2]int{20, 20} {
+		t.Fatalf("faixas: %v", f)
+	}
+	p, _ := caixas.Pastas(ctx, db)
+	if len(p) != 1 || p[0].Setores != 1 {
+		t.Fatalf("pastas: %+v", p)
+	}
+	if _, err := caixas.SalvarPasta(ctx, db, pasta, "Corredores altos"); err != nil {
+		t.Fatal(err)
+	}
+	nome, n, err := caixas.ExcluirPasta(ctx, db, pasta)
+	if err != nil || nome != "Corredores altos" || n != 1 {
+		t.Fatalf("excluir pasta: %q %d %v", nome, n, err)
+	}
+	l, _ = caixas.Setores(ctx, db)
+	if l[0].PastaID != nil || l[0].Total != 4 {
+		t.Fatalf("setor deve ficar sem pasta e manter as caixas: %+v", l[0])
+	}
+}
+
+func TestOrdemPelasCaixas(t *testing.T) {
+	db := testsupport.Banco(t)
+	ctx := context.Background()
+	pb, _ := caixas.SalvarPasta(ctx, db, 0, "B - caixas baixas")
+	pa, _ := caixas.SalvarPasta(ctx, db, 0, "A - caixas altas")
+	alto, _ := caixas.SalvarSetor(ctx, db, 0, "A prateleira", "", pa)
+	baixo, _ := caixas.SalvarSetor(ctx, db, 0, "Z prateleira", "", pb)
+	_, _ = caixas.SalvarSetor(ctx, db, 0, "M vazio", "", 0)
+	if _, _, err := caixas.CriarFaixa(ctx, db, 500, 510, alto); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := caixas.CriarFaixa(ctx, db, 100, 110, baixo); err != nil {
+		t.Fatal(err)
+	}
+	l, _ := caixas.Setores(ctx, db)
+	if len(l) != 3 || l[0].Nome != "Z prateleira" || l[1].Nome != "A prateleira" || l[2].Nome != "M vazio" {
+		t.Fatalf("setores fora da ordem das caixas: %v %v %v", l[0].Nome, l[1].Nome, l[2].Nome)
+	}
+	p, _ := caixas.Pastas(ctx, db)
+	if len(p) != 2 || p[0].Nome != "B - caixas baixas" {
+		t.Fatalf("pastas fora da ordem das caixas: %+v", p)
 	}
 }
