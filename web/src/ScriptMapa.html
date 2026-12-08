@@ -8,6 +8,7 @@ const MAPA_ANDARES = {
   // (setores já definidos não mudam de lugar). D01 é a de baixo do bloco dos corredores; D12, a de cima.
   1: {
     largura: 1775, altura: 1943,
+    margem: { dir: 64, baixo: 64 }, // faixa fora da planta para os nomes das portas
     salas: [
       { tipo: 'mp-corredor', x: 0, y: 56, w: 749, h: 71, rotulo: 'Corredor 1' },
       { tipo: 'mp-corredor', x: 0, y: 233, w: 749, h: 71, rotulo: 'Corredor 2' },
@@ -25,8 +26,8 @@ const MAPA_ANDARES = {
       { tipo: 'mp-porta',    x: 1491, y: 1089, w: 264, h: 25 },
       { tipo: 'mp-rh',       x: 1006, y: 5,    w: 747, h: 538, rotulo: 'RH' },
       // portas de entrada do arquivo (turquesa)
-      { tipo: 'mp-entrada',  x: 1756, y: 1080, w: 18, h: 64, rotulo: 'Entrada da rua', lx: 1740, ly: 1058, ancora: 'end', tam: 30 },
-      { tipo: 'mp-entrada',  x: 940,  y: 1920, w: 106, h: 22, rotulo: 'Entrada do almoxarifado', lx: 990, ly: 1755, vertical: true, tam: 30 }
+      { tipo: 'mp-entrada',  x: 1756, y: 1080, w: 18, h: 64, rotulo: 'Entrada da rua', lx: 1807, ly: 1112, vertical: true, tam: 30 },
+      { tipo: 'mp-entrada',  x: 940,  y: 1920, w: 106, h: 22, rotulo: 'Entrada do almoxarifado', lx: 993, ly: 1975, tam: 30 }
     ],
     estantes: [
       { id: 'a01', x: 1053, y: 1854, w: 721, h: 77 },
@@ -143,7 +144,9 @@ function mpDesenhar() {
       ${texto ? mpTexto(e, texto, ocupada ? '' : 'mais') : ''}
     </g>`;
   }).join('');
-  const v = mpVista && mpVista.andar === mpAndar ? mpVista : (mpVista = { andar: mpAndar, x: 0, y: 0, w: m.largura, h: m.altura });
+  const D = mpDim(m);
+  $('mpPalco').style.aspectRatio = `${D.w} / ${D.h}`;
+  const v = mpVista && mpVista.andar === mpAndar ? mpVista : (mpVista = { andar: mpAndar, x: 0, y: 0, w: D.w, h: D.h });
   $('mpPlanta').innerHTML = `<svg viewBox="${v.x} ${v.y} ${v.w} ${v.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Planta do ${mpAndar}º andar do arquivo">
     <rect class="mp-chao" x="0" y="0" width="${m.largura}" height="${m.altura}"></rect>${salas}${estantes}</svg>`;
   mpAplicarVista();
@@ -158,12 +161,13 @@ const mpSvg = () => $('mpPlanta').querySelector('svg');
 function mpAplicarVista() {
   const svg = mpSvg(), m = MAPA_ANDARES[mpAndar]; if (!svg || !m || !mpVista) return;
   const v = mpVista;
-  v.w = Math.min(m.largura, Math.max(m.largura / MP_ZOOM_MAX, v.w));
-  v.h = v.w * m.altura / m.largura;
-  v.x = Math.min(m.largura - v.w, Math.max(0, v.x));
-  v.y = Math.min(m.altura - v.h, Math.max(0, v.y));
+  const D = mpDim(m);
+  v.w = Math.min(D.w, Math.max(D.w / MP_ZOOM_MAX, v.w));
+  v.h = v.w * D.h / D.w;
+  v.x = Math.min(D.w - v.w, Math.max(0, v.x));
+  v.y = Math.min(D.h - v.h, Math.max(0, v.y));
   svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
-  const pct = Math.round(m.largura / v.w * 100);
+  const pct = Math.round(D.w / v.w * 100);
   $('mpZoomPct').textContent = pct + '%';
   $('mpPalco').classList.toggle('ampliado', pct > 100);
 }
@@ -179,13 +183,16 @@ function mpZoom(fator, px, py) {
   const m = MAPA_ANDARES[mpAndar]; if (!m || !mpVista) return;
   const v = mpVista;
   if (px == null) { px = v.x + v.w / 2; py = v.y + v.h / 2; }
-  const novaW = Math.min(m.largura, Math.max(m.largura / MP_ZOOM_MAX, v.w / fator));
+  const D = mpDim(m);
+  const novaW = Math.min(D.w, Math.max(D.w / MP_ZOOM_MAX, v.w / fator));
   const k = novaW / v.w;
   v.x = px - (px - v.x) * k; v.y = py - (py - v.y) * k; v.w = novaW;
   mpAplicarVista();
 }
 const mpZoomBotao = f => mpZoom(f);
-function mpVistaInteira() { const m = MAPA_ANDARES[mpAndar]; if (!m) return; mpVista = { andar: mpAndar, x: 0, y: 0, w: m.largura, h: m.altura }; mpAplicarVista(); }
+function mpVistaInteira() { const m = MAPA_ANDARES[mpAndar]; if (!m) return; const D = mpDim(m); mpVista = { andar: mpAndar, x: 0, y: 0, w: D.w, h: D.h }; mpAplicarVista(); }
+// tamanho total do desenho: planta + faixas de fora (nomes das portas)
+function mpDim(m) { const g = m.margem || {}; return { w: m.largura + (g.dir || 0), h: m.altura + (g.baixo || 0) }; }
 
 // Ponteiros (mouse e toque): 1 dedo arrasta quando ampliado; 2 dedos fazem pinça. Arrastar não abre a estante.
 const mpToques = new Map();
@@ -412,9 +419,10 @@ function mpPdfConteudo(dadosPorAndar) {
   const largPainel = (L - 2 * M - gap) / 2, altPainel = topo - rodape - 16;
   [1, 2].forEach((andar, i) => {
     const m = MAPA_ANDARES[andar]; if (!m) return;
-    const esc_ = Math.min(largPainel / m.largura, altPainel / m.altura);
+    const D = mpDim(m);
+    const esc_ = Math.min(largPainel / D.w, altPainel / D.h);
     const w = m.largura * esc_, h = m.altura * esc_;
-    const x0 = M + i * (largPainel + gap) + (largPainel - w) / 2, yTopo = topo - 16;
+    const x0 = M + i * (largPainel + gap) + (largPainel - D.w * esc_) / 2, yTopo = topo - 16;
     texto(`${andar}º andar${m.provisorio ? ' (provisório: cópia da planta do 1º)' : ''}`, x0, topo - 10, 10, MP_CORES_PDF.tinta);
     const X = x => x0 + x * esc_, Y = y => yTopo - y * esc_;
     ret(X(0), Y(m.altura), w, h, MP_CORES_PDF.chao);
