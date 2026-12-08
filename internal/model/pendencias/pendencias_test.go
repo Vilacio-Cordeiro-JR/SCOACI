@@ -97,3 +97,34 @@ func TestLerTxtIgualAoGAS(t *testing.T) {
 		t.Fatalf("caixas: %+v", itens)
 	}
 }
+
+func TestConfirmarTodos(t *testing.T) {
+	db := testsupport.Banco(t)
+	ctx := context.Background()
+	if _, err := pendencias.RegistrarPedidos(ctx, db, pendencias.Rearquivo, "Ana", "lote", []pendencias.Item{{Numero: 10, Ano: 2020}, {Numero: 11, Ano: 2020}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pendencias.RegistrarPedidos(ctx, db, pendencias.Rearquivo, "Bia", "lote", []pendencias.Item{{Numero: 12, Ano: 2020}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pendencias.RegistrarPedidos(ctx, db, pendencias.Desarquivo, "Ana", "lote", []pendencias.Item{{Numero: 13, Ano: 2020}}); err != nil {
+		t.Fatal(err)
+	}
+	// só o que a Ana lançou, só no rearquivo
+	l, err := pendencias.ConfirmarTodos(ctx, db, pendencias.Rearquivo, "Ana", "Ana")
+	if err != nil || len(l) != 2 || l[0] != "10/2020" || l[1] != "11/2020" {
+		t.Fatalf("meus: %v %v", l, err)
+	}
+	if l, _ = pendencias.ConfirmarTodos(ctx, db, pendencias.Rearquivo, "Ana", "Ana"); len(l) != 0 {
+		t.Fatalf("de novo deveria ser vazio: %v", l)
+	}
+	// fila inteira (Supervisor/ADM): pega o da Bia, não mexe no desarquivo
+	if l, _ = pendencias.ConfirmarTodos(ctx, db, pendencias.Rearquivo, "", "Chefe"); len(l) != 1 || l[0] != "12/2020" {
+		t.Fatalf("todos: %v", l)
+	}
+	var abertos int
+	_ = db.QueryRowContext(ctx, `SELECT count(*) FROM pendencias WHERE status = 'pendente'`).Scan(&abertos)
+	if abertos != 1 {
+		t.Fatalf("o desarquivo deveria continuar aberto: %d", abertos)
+	}
+}

@@ -37,6 +37,7 @@ func (a *App) registrarPendencias(api *rpc.Servidor) {
 	api.RegistrarRota("pendencias.cadastrar", rpc.Rota{Fn: a.pendenciasCadastrar})
 	api.RegistrarRota("pendencias.importarTxt", rpc.Rota{Fn: a.pendenciasImportar})
 	api.RegistrarRota("pendencias.confirmar", rpc.Rota{Fn: a.pendenciasConfirmar})
+	api.RegistrarRota("pendencias.confirmarTodos", rpc.Rota{Fn: a.pendenciasConfirmarTodos})
 	api.RegistrarRota("pendencias.editar", rpc.Rota{Fn: a.pendenciasEditar})
 }
 
@@ -211,6 +212,54 @@ func (a *App) pendenciasConfirmar(c *rpc.Chamada) (rpc.Resultado, error) {
 	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "PENDENTE_CONFIRMAR", "Confirmou a pendência de "+r.Tipo+" do processo "+proc, proc)
 	dash, err := a.dashboardPara(c.Ctx(), c.Sessao)
 	return rpc.Resultado{Dados: dash, Mensagem: "Processo " + proc + " concluído por " + c.Sessao.Nome + "."}, err
+}
+
+// podeConfirmarTodaFila: Supervisor e ADM (mesmo critério de nível da edição de OS) rearquivam a fila inteira;
+// os demais só o que eles mesmos lançaram.
+func podeConfirmarTodaFila(s *rpc.Sessao) bool { m := modelSessao(s); return m.Admin || m.Peso >= 2 }
+
+func (a *App) pendenciasConfirmarTodos(c *rpc.Chamada) (rpc.Resultado, error) {
+	var d struct {
+		Tipo   string `json:"tipo"`
+		Escopo string `json:"escopo"` // "meus" ou "todos"
+	}
+	if err := c.Decodificar(&d); err != nil {
+		return rpc.Resultado{}, err
+	}
+	if d.Tipo != "rearquivo" {
+		return rpc.Resultado{}, erros.Novo(erros.DadosInvalidos, "Só a fila de rearquivo pode ser concluída de uma vez.")
+	}
+	lancadasPor := c.Sessao.Nome
+	switch d.Escopo {
+	case "meus", "":
+	case "todos":
+		if !podeConfirmarTodaFila(c.Sessao) {
+			return rpc.Resultado{}, erros.Novo(erros.SemPermissao, "Só Supervisor ou ADM podem rearquivar a fila inteira. Você pode rearquivar o que você lançou.")
+		}
+		lancadasPor = ""
+	default:
+		return rpc.Resultado{}, erros.Novo(erros.DadosInvalidos, "Escolha o que rearquivar.")
+	}
+	procs, err := pendencias.ConfirmarTodos(c.Ctx(), a.DB, d.Tipo, lancadasPor, c.Sessao.Nome)
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	msg := "Nenhum processo seu na fila de rearquivo."
+	if lancadasPor == "" {
+		msg = "A fila de rearquivo já está vazia."
+	}
+	if len(procs) > 0 {
+		a.mudou()
+		quem := "que lançou"
+		if lancadasPor == "" {
+			quem = "da fila inteira"
+		}
+		a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "PENDENTE_CONFIRMAR_LOTE",
+			fmt.Sprintf("Rearquivou de uma vez %d processo(s) %s.", len(procs), quem), procs...)
+		msg = fmt.Sprintf("%d processo(s) rearquivado(s) por %s.", len(procs), c.Sessao.Nome)
+	}
+	dash, err := a.dashboardPara(c.Ctx(), c.Sessao)
+	return rpc.Resultado{Dados: dash, Mensagem: msg}, err
 }
 
 func (a *App) pendenciasEditar(c *rpc.Chamada) (rpc.Resultado, error) {

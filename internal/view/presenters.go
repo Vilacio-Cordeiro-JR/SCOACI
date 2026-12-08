@@ -224,7 +224,7 @@ func Dashboard(d *dashboard.Dados, s *acesso.Sessao) M {
 	}
 	pend := make([]M, 0, len(d.FilaRearquivo))
 	for _, r := range d.FilaRearquivo {
-		pend = append(pend, ItemFila(r, false))
+		pend = append(pend, ItemFila(r, true))
 	}
 	pet := make([]M, 0, len(d.FilaDesarquivo))
 	for _, r := range d.FilaDesarquivo {
@@ -241,6 +241,7 @@ func Dashboard(d *dashboard.Dados, s *acesso.Sessao) M {
 		"totalRearquivados":    d.TotalRearquivados,
 		"totalDesarquivados":   d.TotalDesarquivados,
 		"totalPendentes":       len(d.FilaRearquivo),
+		"podeRearquivarTodos":  s != nil && (s.Admin || s.Peso >= 2),
 		"grafico":              M{"labels": labels, "valores": rearq},
 		"graficoDesarquivados": M{"labels": labels, "valores": desarq},
 		"pendentes":            pend,

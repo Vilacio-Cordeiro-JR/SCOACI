@@ -140,6 +140,33 @@ function filtrarListaPendentes() {
   renderizarPendentes(pendentesGlobais.filter(p => `${p.numeroProcesso}/${p.anoProcesso}`.toLowerCase().includes(t)));
 }
 
+/* ---------- REARQUIVAR TUDO ----------
+   Operador: rearquiva de uma vez o que ele mesmo lançou (com confirmação).
+   Supervisor/ADM: escolhe entre "Que eu lancei" e "Tudo" (a fila inteira). O servidor confere a permissão. */
+const qtdPlural = n => `${n} processo${n === 1 ? '' : 's'}`;
+async function rearquivarTudo() {
+  const meus = pendentesGlobais.filter(p => p.solicitante === Sessao.nome).length;
+  const todos = pendentesGlobais.length;
+  if (!todos) { Modal.aviso('A fila de rearquivo está vazia.', { titulo: 'Nada para rearquivar' }); return; }
+  if (ultimoDashboard && ultimoDashboard.podeRearquivarTodos) {
+    $('rtQtdMeus').textContent = meus ? qtdPlural(meus) + ' lançado(s) por você' : 'Nenhum processo lançado por você';
+    $('rtQtdTodos').textContent = `A fila inteira: ${qtdPlural(todos)}`;
+    $('rtBtnMeus').disabled = !meus;
+    $('rtBtnMeus').classList.toggle('opacity-50', !meus);
+    $('modalRearquivarTudo').classList.remove('hidden');
+    return;
+  }
+  if (!meus) { Modal.aviso('Nenhum processo da fila de rearquivo foi lançado por você.', { titulo: 'Nada para rearquivar' }); return; }
+  if (await Modal.confirmar(meus === 1 ? 'Rearquivar o processo que você lançou?' : `Rearquivar os ${qtdPlural(meus)} que você lançou?`, { titulo: 'Rearquivar tudo', textoOk: 'Rearquivar' })) executarRearquivarTudo('meus');
+}
+function fecharRearquivarTudo() { $('modalRearquivarTudo').classList.add('hidden'); }
+async function executarRearquivarTudo(escopo) {
+  if (escopo === 'todos' && !(await Modal.confirmar(`Rearquivar a fila inteira (${qtdPlural(pendentesGlobais.length)}), inclusive o que outras pessoas lançaram?`, { titulo: 'Rearquivar tudo', textoOk: 'Rearquivar tudo' }))) return;
+  fecharRearquivarTudo();
+  const res = await Api.chamar('pendencias.confirmarTodos', { tipo: 'rearquivo', escopo }, { sucesso: true });
+  if (res && res.data) aplicarDashboard(res.data);
+}
+
 /* ---------- COPIAR LISTA (WhatsApp) ----------
    Formato:  Lista (rearquivo)
              Processo 12345/2025 ; Caixa 102

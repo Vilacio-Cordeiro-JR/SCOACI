@@ -6,7 +6,9 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -252,6 +254,42 @@ func Confirmar(ctx context.Context, ex database.Executor, id int64, usuario stri
 		return nil, erros.Novo(erros.Desatualizado, "A pendência mudou ou já foi atendida.")
 	}
 	return Buscar(ctx, ex, id)
+}
+
+// ConfirmarTodos conclui de uma vez as pendências abertas de um tipo. lancadasPor vazio = todas da fila;
+// senão, só as que essa pessoa lançou. Devolve os processos concluídos ("numero/ano"), na ordem da fila.
+func ConfirmarTodos(ctx context.Context, ex database.Executor, tipo, lancadasPor, usuario string) ([]string, error) {
+	rows, err := ex.QueryContext(ctx, `UPDATE pendencias p SET status = 'concluido', atendido_por = $3, atendido_em = now()
+		FROM processos pr
+		WHERE pr.id = p.processo_id AND p.tipo = $1 AND p.status = 'pendente' AND ($2 = '' OR p.registrado_por = $2)
+		RETURNING pr.numero, pr.ano, p.criado_em`, tipo, lancadasPor, usuario)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	type item struct {
+		proc string
+		em   time.Time
+	}
+	var l []item
+	for rows.Next() {
+		var n int64
+		var a int
+		var em time.Time
+		if err := rows.Scan(&n, &a, &em); err != nil {
+			return nil, err
+		}
+		l = append(l, item{fmt.Sprintf("%d/%d", n, a), em})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	sort.SliceStable(l, func(i, j int) bool { return l[i].em.Before(l[j].em) })
+	out := make([]string, len(l))
+	for i, x := range l {
+		out[i] = x.proc
+	}
+	return out, nil
 }
 
 // EditarPendente troca processo/caixa de uma pendência aberta, sem colidir com outro pedido ativo.
