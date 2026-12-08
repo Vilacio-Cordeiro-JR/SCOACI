@@ -13,6 +13,9 @@
     #mpPlanta .mp-arqrh{fill:#499EF6}
     #mpPlanta .mp-porta{fill:#CCE3FD}
     #mpPlanta .mp-rh{fill:#FF99C7}
+    #mpPlanta .mp-entrada{fill:#2EE6CF;stroke:#0F8F80;stroke-width:3}
+    #mpPlanta .mp-sala-txt.entrada{fill:#0B5C53;opacity:1}
+    html[data-tema=escuro] #mpPlanta .mp-sala-txt.entrada{fill:#5EF2DF}
     #mpPlanta .mp-sala-txt{fill:#0B1730;font-weight:700;opacity:.75;pointer-events:none}
     #mpPlanta .mp-sala-txt.claro{fill:#FFFFFF;opacity:.9}
     #mpPlanta .mp-estante{cursor:pointer;outline:none}
@@ -49,6 +52,7 @@
       <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#6A39FC"></span> Salinha do arquivo</span>
       <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#499EF6"></span> Arquivo do RH</span>
       <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#FF99C7"></span> RH</span>
+      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#2EE6CF"></span> Porta de entrada (rua e almoxarifado)</span>
     </div>
     <p id="mpDicaAdm" class="hidden text-[11px] text-gray-500"><i class="fa-solid fa-pen text-blue-600"></i> Como ADM, toque numa estante e use <b>Definir setores</b> para escolher os setores (até 2) e a sigla escrita nela.</p>
     <p id="mpAvisoProvisorio" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><i class="fa-solid fa-triangle-exclamation"></i> Planta provisória: cópia do 1º andar até a planta do 2º andar ser cadastrada. Os setores de cada andar são definidos separadamente.</p>

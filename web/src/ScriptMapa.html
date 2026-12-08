@@ -4,48 +4,53 @@
    que aparece escrita na estante, na mesma orientação dela (estante em pé = texto em pé).
    Os ids das estantes precisam bater com mapa.Posicoes no servidor. */
 const MAPA_ANDARES = {
+  // Planta girada 180° em relação à primeira versão: os ids das estantes continuam presos à mesma estante física
+  // (setores já definidos não mudam de lugar). D01 é a de baixo do bloco dos corredores; D12, a de cima.
   1: {
     largura: 1775, altura: 1943,
     salas: [
-      { tipo: 'mp-corredor', x: 1026, y: 49, w: 749, h: 71, rotulo: 'Corredor 1' },
-      { tipo: 'mp-corredor', x: 1026, y: 226, w: 749, h: 70, rotulo: 'Corredor 2' },
-      { tipo: 'mp-corredor', x: 1026, y: 402, w: 749, h: 71, rotulo: 'Corredor 3' },
-      { tipo: 'mp-corredor', x: 1026, y: 579, w: 749, h: 70, rotulo: 'Corredor 4' },
-      { tipo: 'mp-corredor', x: 1026, y: 755, w: 749, h: 71, rotulo: 'Corredor 5' },
-      { tipo: 'mp-corredor', x: 1026, y: 932, w: 749, h: 70, rotulo: 'Corredor 6' },
-      { tipo: 'mp-corredor', x: 1026, y: 1108, w: 749, h: 71, rotulo: 'Corredor 7' },
-      { tipo: 'mp-corredor', x: 1026, y: 1285, w: 749, h: 71, rotulo: 'Corredor 8' },
-      { tipo: 'mp-corredor', x: 1026, y: 1462, w: 749, h: 70, rotulo: 'Corredor 9' },
-      { tipo: 'mp-corredor', x: 1026, y: 1638, w: 749, h: 71, rotulo: 'Corredor 10' },
-      { tipo: 'mp-corredor', x: 1026, y: 1815, w: 749, h: 71, rotulo: 'Corredor 11' },
-      { tipo: 'mp-salinha',  x: 10,   y: 93,   w: 714, h: 148, rotulo: 'Salinha do arquivo', claro: true },
-      { tipo: 'mp-arqrh', pontos: '10,338 716,338 716,734 614,734 614,812 10,812', rotulo: 'Arquivo do RH', cx: 363, cy: 560, claro: true },
-      { tipo: 'mp-porta',    x: 10,   y: 828,  w: 273, h: 25 },
-      { tipo: 'mp-rh',       x: 21,   y: 1399, w: 747, h: 538, rotulo: 'RH' }
+      { tipo: 'mp-corredor', x: 0, y: 56, w: 749, h: 71, rotulo: 'Corredor 1' },
+      { tipo: 'mp-corredor', x: 0, y: 233, w: 749, h: 71, rotulo: 'Corredor 2' },
+      { tipo: 'mp-corredor', x: 0, y: 410, w: 749, h: 70, rotulo: 'Corredor 3' },
+      { tipo: 'mp-corredor', x: 0, y: 586, w: 749, h: 71, rotulo: 'Corredor 4' },
+      { tipo: 'mp-corredor', x: 0, y: 763, w: 749, h: 71, rotulo: 'Corredor 5' },
+      { tipo: 'mp-corredor', x: 0, y: 940, w: 749, h: 70, rotulo: 'Corredor 6' },
+      { tipo: 'mp-corredor', x: 0, y: 1116, w: 749, h: 71, rotulo: 'Corredor 7' },
+      { tipo: 'mp-corredor', x: 0, y: 1293, w: 749, h: 70, rotulo: 'Corredor 8' },
+      { tipo: 'mp-corredor', x: 0, y: 1469, w: 749, h: 71, rotulo: 'Corredor 9' },
+      { tipo: 'mp-corredor', x: 0, y: 1646, w: 749, h: 70, rotulo: 'Corredor 10' },
+      { tipo: 'mp-corredor', x: 0, y: 1822, w: 749, h: 71, rotulo: 'Corredor 11' },
+      { tipo: 'mp-salinha',  x: 1050, y: 1701, w: 714, h: 148, rotulo: 'Salinha do arquivo', claro: true },
+      { tipo: 'mp-arqrh', pontos: '1058,1130 1160,1130 1160,1208 1058,1208 1058,1604 1764,1604 1764,1130', rotulo: 'Arquivo do RH', cx: 1411, cy: 1382, claro: true },
+      { tipo: 'mp-porta',    x: 1491, y: 1089, w: 264, h: 25 },
+      { tipo: 'mp-rh',       x: 1006, y: 5,    w: 747, h: 538, rotulo: 'RH' },
+      // portas de entrada do arquivo (turquesa)
+      { tipo: 'mp-entrada',  x: 1756, y: 1080, w: 18, h: 64, rotulo: 'Entrada da rua', lx: 1740, ly: 1058, ancora: 'end', tam: 30 },
+      { tipo: 'mp-entrada',  x: 940,  y: 1920, w: 106, h: 22, rotulo: 'Entrada do almoxarifado', lx: 990, ly: 1755, vertical: true, tam: 30 }
     ],
     estantes: [
-      { id: 'a01', x: 0, y: 11, w: 721, h: 77 },
-      { id: 'a02', x: 0, y: 246, w: 721, h: 77 },
-      { id: 'm01', x: 43, y: 980, w: 72, h: 371 },
-      { id: 'm02', x: 179, y: 980, w: 72, h: 371 },
-      { id: 'm03', x: 324, y: 872, w: 371, h: 71 },
-      { id: 'm04', x: 324, y: 1008, w: 371, h: 71 },
-      { id: 'm05', x: 324, y: 1143, w: 371, h: 71 },
-      { id: 'm06', x: 324, y: 1279, w: 371, h: 72 },
-      { id: 'c01', x: 843, y: 39, w: 72, h: 1285 },
-      { id: 'r01', x: 785, y: 1392, w: 48, h: 551 },
-      { id: 'd01', x: 1016, y: 0, w: 752, h: 44 },
-      { id: 'd02', x: 1016, y: 125, w: 752, h: 96 },
-      { id: 'd03', x: 1016, y: 301, w: 752, h: 96 },
-      { id: 'd04', x: 1016, y: 478, w: 752, h: 96 },
-      { id: 'd05', x: 1016, y: 654, w: 752, h: 96 },
-      { id: 'd06', x: 1016, y: 831, w: 752, h: 96 },
-      { id: 'd07', x: 1016, y: 1007, w: 752, h: 96 },
-      { id: 'd08', x: 1016, y: 1184, w: 752, h: 96 },
-      { id: 'd09', x: 1016, y: 1361, w: 752, h: 96 },
-      { id: 'd10', x: 1016, y: 1537, w: 752, h: 96 },
-      { id: 'd11', x: 1016, y: 1714, w: 752, h: 96 },
-      { id: 'd12', x: 1021, y: 1891, w: 753, h: 52 }
+      { id: 'a01', x: 1053, y: 1854, w: 721, h: 77 },
+      { id: 'a02', x: 1053, y: 1619, w: 721, h: 77 },
+      { id: 'm01', x: 1659, y: 591, w: 72, h: 371 },
+      { id: 'm02', x: 1523, y: 591, w: 72, h: 371 },
+      { id: 'm03', x: 1079, y: 999, w: 371, h: 71 },
+      { id: 'm04', x: 1079, y: 863, w: 371, h: 71 },
+      { id: 'm05', x: 1079, y: 728, w: 371, h: 71 },
+      { id: 'm06', x: 1079, y: 591, w: 371, h: 72 },
+      { id: 'c01', x: 860, y: 618, w: 71, h: 1285 },
+      { id: 'r01', x: 941, y: 0, w: 48, h: 550 },
+      { id: 'd01', x: 7, y: 1898, w: 752, h: 44 },
+      { id: 'd02', x: 7, y: 1721, w: 752, h: 96 },
+      { id: 'd03', x: 7, y: 1545, w: 752, h: 96 },
+      { id: 'd04', x: 7, y: 1368, w: 752, h: 96 },
+      { id: 'd05', x: 7, y: 1192, w: 752, h: 96 },
+      { id: 'd06', x: 7, y: 1015, w: 752, h: 96 },
+      { id: 'd07', x: 7, y: 839, w: 752, h: 96 },
+      { id: 'd08', x: 7, y: 662, w: 752, h: 96 },
+      { id: 'd09', x: 7, y: 485, w: 752, h: 96 },
+      { id: 'd10', x: 7, y: 309, w: 752, h: 96 },
+      { id: 'd11', x: 7, y: 132, w: 752, h: 96 },
+      { id: 'd12', x: 1, y: 0, w: 753, h: 51 }
     ]
   },
   2: null // provisório: cópia do 1º andar (abaixo), até a planta do 2º andar chegar
@@ -102,17 +107,28 @@ function mpTexto(e, texto, classe) {
   return `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${tam.toFixed(1)}"${rot}${classe ? ` class="${classe}"` : ''}>${esc(texto)}</text>`;
 }
 
+// onde e como escrever o nome de uma sala/porta (usado na tela e no PDF)
+function mpRotuloSala(s) {
+  const corr = s.tipo === 'mp-corredor';
+  return {
+    x: s.lx != null ? s.lx : (s.cx != null ? s.cx : s.x + (corr ? 24 : s.w / 2)),
+    y: s.ly != null ? s.ly : (s.cy != null ? s.cy : s.y + s.h / 2),
+    ancora: s.ancora || (corr ? 'start' : 'centro'),
+    vertical: !!s.vertical,
+    tam: s.tam || (corr ? 30 : s.tipo === 'mp-salinha' ? 40 : 56)
+  };
+}
+
 function mpDesenhar() {
   const m = MAPA_ANDARES[mpAndar]; if (!m) return;
   const adm = Sessao.ehAdm();
   const salas = m.salas.map(s => {
     const forma = s.pontos ? `<polygon class="${s.tipo}" points="${s.pontos}"></polygon>` : `<rect class="${s.tipo}" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}"></rect>`;
     if (!s.rotulo) return forma;
-    const cx = s.cx != null ? s.cx : s.x + (s.tipo === 'mp-corredor' ? 24 : s.w / 2);
-    const cy = s.cy != null ? s.cy : s.y + s.h / 2;
-    const ancora = s.tipo === 'mp-corredor' ? 'start' : 'middle';
-    const tam = s.tipo === 'mp-corredor' ? 30 : (s.tipo === 'mp-salinha' ? 40 : 56);
-    return forma + `<text class="mp-sala-txt${s.claro ? ' claro' : ''}" x="${cx}" y="${cy}" font-size="${tam}" text-anchor="${ancora}" dominant-baseline="central">${esc(s.rotulo)}</text>`;
+    const r = mpRotuloSala(s);
+    const ancora = { start: 'start', end: 'end', centro: 'middle' }[r.ancora];
+    const rot = r.vertical ? ` transform="rotate(-90 ${r.x} ${r.y})"` : '';
+    return forma + `<text class="mp-sala-txt${s.claro ? ' claro' : ''}${s.tipo === 'mp-entrada' ? ' entrada' : ''}" x="${r.x}" y="${r.y}" font-size="${r.tam}" text-anchor="${ancora}" dominant-baseline="central"${rot}>${esc(s.rotulo)}</text>`;
   }).join('');
   const estantes = m.estantes.map(e => {
     const l = mpSetores(e.id);
@@ -349,11 +365,11 @@ async function mpSalvar() {
    mesmo, sem biblioteca: só retângulos, polígonos e texto em Helvetica (fonte padrão de todo leitor de PDF). */
 const MP_CORES_PDF = {
   chao: [0.667, 0.698, 0.749], corredor: [0.624, 0.506, 0.973], salinha: [0.416, 0.224, 0.988],
-  arqrh: [0.286, 0.620, 0.965], porta: [0.800, 0.890, 0.992], rh: [1, 0.6, 0.78],
+  arqrh: [0.286, 0.620, 0.965], porta: [0.800, 0.890, 0.992], rh: [1, 0.6, 0.78], entrada: [0.180, 0.902, 0.812],
   estante: [0.408, 0.408, 0.408], ocupada: [0.243, 0.267, 0.322], borda: [0.69, 0.70, 0.71],
   branco: [1, 1, 1], tinta: [0.043, 0.090, 0.188], cinza: [0.36, 0.38, 0.46]
 };
-const MP_TIPO_COR = { 'mp-corredor': 'corredor', 'mp-salinha': 'salinha', 'mp-arqrh': 'arqrh', 'mp-porta': 'porta', 'mp-rh': 'rh' };
+const MP_TIPO_COR = { 'mp-corredor': 'corredor', 'mp-salinha': 'salinha', 'mp-arqrh': 'arqrh', 'mp-porta': 'porta', 'mp-rh': 'rh', 'mp-entrada': 'entrada' };
 // larguras da Helvetica-Bold (milésimos do tamanho) para centralizar os textos
 const MP_LARG = (() => {
   const t = { ' ': 278, '·': 278, '-': 333, '/': 278, '.': 278, ',': 278, '(': 333, ')': 333, 'º': 365 };
@@ -381,7 +397,7 @@ function mpPdfConteudo(dadosPorAndar) {
   const ret = (x, y, w, h, c, contorno) => { cor(c); if (contorno) { cor(contorno, true); ops.push('0.6 w'); } ops.push(`${f(x)} ${f(y)} ${f(w)} ${f(h)} re ${contorno ? 'B' : 'f'}`); };
   const texto = (txt, x, y, tam, c, opc = {}) => {
     const larg = mpLarguraTexto(txt, tam);
-    const dx = opc.alinhar === 'centro' ? -larg / 2 : 0, dy = opc.meio ? -tam * 0.35 : 0;
+    const dx = opc.alinhar === 'centro' ? -larg / 2 : (opc.alinhar === 'end' ? -larg : 0), dy = opc.meio ? -tam * 0.35 : 0;
     cor(c);
     const fonte = opc.normal ? '/F1' : '/F2';
     if (opc.vertical) ops.push(`BT ${fonte} ${f(tam)} Tf 0 1 -1 0 ${f(x - dy)} ${f(y + dx)} Tm ${mpPdfTexto(txt)} Tj ET`);
@@ -409,10 +425,9 @@ function mpPdfConteudo(dadosPorAndar) {
         cor(c); ops.push(pts.map((p, k) => `${f(X(p[0]))} ${f(Y(p[1]))} ${k ? 'l' : 'm'}`).join(' ') + ' h f');
       } else ret(X(s.x), Y(s.y + s.h), s.w * esc_, s.h * esc_, c);
       if (s.rotulo) {
-        const corr = s.tipo === 'mp-corredor';
-        const cx = s.cx != null ? s.cx : s.x + (corr ? 24 : s.w / 2), cy = s.cy != null ? s.cy : s.y + s.h / 2;
-        const tam = (corr ? 30 : s.tipo === 'mp-salinha' ? 40 : 56) * esc_;
-        texto(s.rotulo, X(cx), Y(cy), tam, s.claro ? MP_CORES_PDF.branco : MP_CORES_PDF.tinta, { alinhar: corr ? null : 'centro', meio: true });
+        const r = mpRotuloSala(s);
+        texto(s.rotulo, X(r.x), Y(r.y), r.tam * esc_, s.claro ? MP_CORES_PDF.branco : MP_CORES_PDF.tinta,
+          { alinhar: r.ancora, meio: true, vertical: r.vertical });
       }
     });
     const pos = (dadosPorAndar[andar] && dadosPorAndar[andar].posicoes) || {};
@@ -430,7 +445,7 @@ function mpPdfConteudo(dadosPorAndar) {
   });
   // legenda e rodapé
   let lx = M;
-  [['ocupada', 'Estante com setor (sigla)'], ['estante', 'Estante sem setor'], ['corredor', 'Corredor'], ['salinha', 'Salinha do arquivo'], ['arqrh', 'Arquivo do RH'], ['rh', 'RH']].forEach(([c, t]) => {
+  [['ocupada', 'Estante com setor (sigla)'], ['estante', 'Estante sem setor'], ['corredor', 'Corredor'], ['salinha', 'Salinha do arquivo'], ['arqrh', 'Arquivo do RH'], ['rh', 'RH'], ['entrada', 'Porta de entrada']].forEach(([c, t]) => {
     ret(lx, M + 14, 9, 9, MP_CORES_PDF[c]);
     texto(t, lx + 13, M + 15.5, 8, MP_CORES_PDF.tinta, { normal: true });
     lx += 22 + mpLarguraTexto(t, 8) * 0.95;
