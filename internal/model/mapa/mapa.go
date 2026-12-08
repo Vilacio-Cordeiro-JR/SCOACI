@@ -20,10 +20,10 @@ const MaxSetoresPorEstante = 2
 var Posicoes = map[int][]string{
 	1: {
 		"a01", "a02", // ao lado da salinha do arquivo
-		"m01", "m02", "m03", "m04", "m05", // bloco do meio (2 verticais + 3 horizontais)
-		"c01",                                                                       // estante central comprida
-		"r01",                                                                       // ao lado do RH
-		"d01", "d02", "d03", "d04", "d05", "d06", "d07", "d08", "d09", "d10", "d11", // bloco dos corredores
+		"m01", "m02", "m03", "m04", "m05", "m06", // bloco do meio (2 verticais + 4 horizontais)
+		"c01",                                                                              // estante central comprida
+		"r01",                                                                              // ao lado do RH
+		"d01", "d02", "d03", "d04", "d05", "d06", "d07", "d08", "d09", "d10", "d11", "d12", // bloco dos corredores
 	},
 }
 
