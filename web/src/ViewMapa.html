@@ -2,6 +2,11 @@
      o ADM define até 2 setores por estante e a sigla que aparece escrita nela. Desenho em ScriptMapa (MAPA_ANDARES). -->
 <section id="view-mapa" class="hidden space-y-6">
   <style>
+    #view-mapa .mp-palco{width:100%;aspect-ratio:1775/1943;max-height:78vh;touch-action:pan-y;user-select:none;-webkit-user-select:none;background:#AAB2BF}
+    #view-mapa .mp-palco.ampliado{touch-action:none;cursor:grab}
+    #view-mapa .mp-palco.arrastando{cursor:grabbing}
+    html[data-tema=escuro] #view-mapa .mp-palco{background:#1B2A47}
+    #mpPlanta svg{display:block;width:100%;height:100%}
     #mpPlanta .mp-chao{fill:#AAB2BF}
     #mpPlanta .mp-corredor{fill:#9F81F8}
     #mpPlanta .mp-salinha{fill:#6A39FC}
@@ -27,9 +32,12 @@
 
   <div class="flex flex-wrap justify-between items-center gap-3">
     <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-map-location-dot text-amber-500"></i> Mapa do arquivo</h1>
+    <div class="flex flex-wrap items-center gap-2">
+    <button type="button" onclick="mpBaixarPdf()" title="Baixar os dois andares numa folha A4 para imprimir" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold text-xs px-3 py-2 rounded-lg transition"><i class="fa-solid fa-file-pdf text-red-600"></i> Baixar PDF (A4)</button>
     <div class="flex rounded-lg border overflow-hidden text-xs font-semibold" role="tablist" aria-label="Andar">
       <button type="button" id="mpAndar1" role="tab" onclick="mpTrocarAndar(1)" class="px-3 py-2 bg-blue-600 text-white">1º andar</button>
       <button type="button" id="mpAndar2" role="tab" onclick="mpTrocarAndar(2)" class="px-3 py-2 bg-white text-gray-600">2º andar</button>
+    </div>
     </div>
   </div>
 
@@ -43,9 +51,18 @@
       <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#FF99C7"></span> RH</span>
     </div>
     <p id="mpDicaAdm" class="hidden text-[11px] text-gray-500"><i class="fa-solid fa-pen text-blue-600"></i> Como ADM, toque numa estante e use <b>Definir setores</b> para escolher os setores (até 2) e a sigla escrita nela.</p>
-    <div class="overflow-auto rounded-lg border border-gray-200">
-      <div id="mpPlanta" class="min-w-[640px]"></div>
+    <p id="mpAvisoProvisorio" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><i class="fa-solid fa-triangle-exclamation"></i> Planta provisória: cópia do 1º andar até a planta do 2º andar ser cadastrada. Os setores de cada andar são definidos separadamente.</p>
+    <!-- Palco: a planta inteira cabe na tela; zoom pelos botões, pinça (celular) ou Ctrl + roda do mouse; arrastar move quando ampliado -->
+    <div class="relative rounded-lg border border-gray-200 overflow-hidden">
+      <div id="mpPalco" class="mp-palco"><div id="mpPlanta" class="w-full h-full"></div></div>
+      <div class="absolute top-2 right-2 flex flex-col gap-1.5" role="group" aria-label="Zoom do mapa">
+        <button type="button" onclick="mpZoomBotao(1.5)" title="Aproximar" aria-label="Aproximar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+        <button type="button" onclick="mpZoomBotao(1/1.5)" title="Afastar" aria-label="Afastar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+        <button type="button" onclick="mpVistaInteira()" title="Ver a planta inteira" aria-label="Ver a planta inteira" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-expand"></i></button>
+        <span id="mpZoomPct" class="text-center text-[10px] font-semibold text-gray-700 bg-white/90 rounded px-1">100%</span>
+      </div>
     </div>
+    <p class="text-[11px] text-gray-400">Zoom: botões ao lado, pinça com dois dedos no celular ou Ctrl + roda do mouse. Com o mapa ampliado, arraste para mover.</p>
   </div>
 
   <!-- MODAL DA ESTANTE -->

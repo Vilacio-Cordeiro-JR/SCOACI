@@ -64,6 +64,17 @@ func TestEstantesDoMapa(t *testing.T) {
 	if at, _ = mapa.Atribuicoes(ctx, db, 1); len(at) != 0 {
 		t.Fatalf("estante deveria ficar vazia: %v", at)
 	}
+	// 2º andar (provisório, mesma planta): estantes independentes do 1º
+	if err := mapa.Salvar(ctx, db, 2, "d01", []mapa.Item{{SetorID: s6}}); err != nil {
+		t.Fatal(err)
+	}
+	if at2, _ := mapa.Atribuicoes(ctx, db, 2); len(at2["d01"]) != 1 {
+		t.Fatalf("2º andar: %v", at2)
+	}
+	if at1, _ := mapa.Atribuicoes(ctx, db, 1); len(at1) != 0 {
+		t.Fatalf("1º andar não deveria mudar: %v", at1)
+	}
+	_ = mapa.Salvar(ctx, db, 2, "d01", nil)
 	// excluir o setor tira ele do mapa
 	_ = mapa.Salvar(ctx, db, 1, "c01", []mapa.Item{{SetorID: s7}})
 	if _, _, err := caixas.ExcluirSetor(ctx, db, s7); err != nil {

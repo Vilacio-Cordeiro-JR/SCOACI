@@ -45,8 +45,9 @@ const MAPA_ANDARES = {
       { id: 'd11', x: 1022, y: 1882, w: 753, h: 61 }
     ]
   },
-  2: null // planta ainda não cadastrada
+  2: null // provisório: cópia do 1º andar (abaixo), até a planta do 2º andar chegar
 };
+MAPA_ANDARES[2] = Object.assign(JSON.parse(JSON.stringify(MAPA_ANDARES[1])), { provisorio: true });
 
 let mpAndar = 1, mpDados = null, mpEstanteAtual = null;
 
@@ -63,6 +64,7 @@ function mpTrocarAndar(n) {
   $('mpAndar1').className = n === 1 ? ativo : inativo;
   $('mpAndar2').className = n === 2 ? ativo : inativo;
   $('mpAndar1').setAttribute('aria-selected', n === 1); $('mpAndar2').setAttribute('aria-selected', n === 2);
+  $('mpAvisoProvisorio').classList.toggle('hidden', !(MAPA_ANDARES[n] && MAPA_ANDARES[n].provisorio));
   if (!MAPA_ANDARES[n]) {
     mpDados = null;
     $('mpPlanta').innerHTML = `<div class="py-16 text-center text-sm text-gray-400"><i class="fa-solid fa-map text-3xl mb-3 block"></i>A planta do ${n}º andar ainda não foi cadastrada.</div>`;
@@ -122,8 +124,99 @@ function mpDesenhar() {
       ${texto ? mpTexto(e, texto, ocupada ? '' : 'mais') : ''}
     </g>`;
   }).join('');
-  $('mpPlanta').innerHTML = `<svg viewBox="0 0 ${m.largura} ${m.altura}" width="100%" role="img" aria-label="Planta do ${mpAndar}º andar do arquivo" style="display:block">
+  const v = mpVista && mpVista.andar === mpAndar ? mpVista : (mpVista = { andar: mpAndar, x: 0, y: 0, w: m.largura, h: m.altura });
+  $('mpPlanta').innerHTML = `<svg viewBox="${v.x} ${v.y} ${v.w} ${v.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Planta do ${mpAndar}º andar do arquivo">
     <rect class="mp-chao" x="0" y="0" width="${m.largura}" height="${m.altura}"></rect>${salas}${estantes}</svg>`;
+  mpAplicarVista();
+}
+
+/* ------------------------------------------------------------------ zoom e arrastar
+   A vista é o viewBox do SVG: zoom = viewBox menor; arrastar = mover o viewBox. Vai de 100% a 800%. */
+let mpVista = null;
+const MP_ZOOM_MAX = 8;
+const mpSvg = () => $('mpPlanta').querySelector('svg');
+
+function mpAplicarVista() {
+  const svg = mpSvg(), m = MAPA_ANDARES[mpAndar]; if (!svg || !m || !mpVista) return;
+  const v = mpVista;
+  v.w = Math.min(m.largura, Math.max(m.largura / MP_ZOOM_MAX, v.w));
+  v.h = v.w * m.altura / m.largura;
+  v.x = Math.min(m.largura - v.w, Math.max(0, v.x));
+  v.y = Math.min(m.altura - v.h, Math.max(0, v.y));
+  svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
+  const pct = Math.round(m.largura / v.w * 100);
+  $('mpZoomPct').textContent = pct + '%';
+  $('mpPalco').classList.toggle('ampliado', pct > 100);
+}
+
+// ponto da tela -> coordenada da planta
+function mpPonto(cx, cy) {
+  const svg = mpSvg(); const ctm = svg && svg.getScreenCTM(); if (!ctm) return null;
+  const p = svg.createSVGPoint(); p.x = cx; p.y = cy;
+  return p.matrixTransform(ctm.inverse());
+}
+
+function mpZoom(fator, px, py) {
+  const m = MAPA_ANDARES[mpAndar]; if (!m || !mpVista) return;
+  const v = mpVista;
+  if (px == null) { px = v.x + v.w / 2; py = v.y + v.h / 2; }
+  const novaW = Math.min(m.largura, Math.max(m.largura / MP_ZOOM_MAX, v.w / fator));
+  const k = novaW / v.w;
+  v.x = px - (px - v.x) * k; v.y = py - (py - v.y) * k; v.w = novaW;
+  mpAplicarVista();
+}
+const mpZoomBotao = f => mpZoom(f);
+function mpVistaInteira() { const m = MAPA_ANDARES[mpAndar]; if (!m) return; mpVista = { andar: mpAndar, x: 0, y: 0, w: m.largura, h: m.altura }; mpAplicarVista(); }
+
+// Ponteiros (mouse e toque): 1 dedo arrasta quando ampliado; 2 dedos fazem pinça. Arrastar não abre a estante.
+const mpToques = new Map();
+let mpPinca = null, mpArrastou = false;
+function mpIniciarGestos() {
+  const palco = $('mpPalco');
+  palco.addEventListener('pointerdown', ev => {
+    mpToques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    mpArrastou = false;
+    if (mpToques.size === 2) {
+      const [a, b] = [...mpToques.values()];
+      mpPinca = { d: Math.hypot(a.x - b.x, a.y - b.y) };
+    }
+  });
+  palco.addEventListener('pointermove', ev => {
+    const ant = mpToques.get(ev.pointerId); if (!ant || !mpVista) return;
+    const atual = { x: ev.clientX, y: ev.clientY };
+    if (mpToques.size === 2 && mpPinca) {
+      mpToques.set(ev.pointerId, atual);
+      const [a, b] = [...mpToques.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y);
+      const c = mpPonto((a.x + b.x) / 2, (a.y + b.y) / 2);
+      if (mpPinca.d > 0 && c) mpZoom(d / mpPinca.d, c.x, c.y);
+      mpPinca.d = d; mpArrastou = true;
+      return;
+    }
+    if (!$('mpPalco').classList.contains('ampliado')) { mpToques.set(ev.pointerId, atual); return; }
+    const p0 = mpPonto(ant.x, ant.y), p1 = mpPonto(atual.x, atual.y);
+    if (p0 && p1) { mpVista.x -= p1.x - p0.x; mpVista.y -= p1.y - p0.y; mpAplicarVista(); }
+    if (Math.abs(atual.x - ant.x) + Math.abs(atual.y - ant.y) > 2) {
+      if (!mpArrastou) { mpArrastou = true; palco.setPointerCapture(ev.pointerId); }
+      palco.classList.add('arrastando');
+    }
+    mpToques.set(ev.pointerId, atual);
+  });
+  const soltar = ev => {
+    mpToques.delete(ev.pointerId);
+    if (mpToques.size < 2) mpPinca = null;
+    if (!mpToques.size) palco.classList.remove('arrastando');
+  };
+  palco.addEventListener('pointerup', soltar);
+  palco.addEventListener('pointercancel', soltar);
+  palco.addEventListener('pointerleave', ev => { if (ev.pointerType === 'mouse') soltar(ev); });
+  // Ctrl + roda (e pinça do touchpad, que chega como Ctrl + roda) aproxima/afasta no ponto do mouse
+  palco.addEventListener('wheel', ev => {
+    if (!ev.ctrlKey && !ev.metaKey) return;
+    ev.preventDefault();
+    const c = mpPonto(ev.clientX, ev.clientY);
+    if (c) mpZoom(ev.deltaY < 0 ? 1.2 : 1 / 1.2, c.x, c.y);
+  }, { passive: false });
 }
 
 /* ------------------------------------------------------------------ modal da estante */
@@ -247,9 +340,146 @@ async function mpSalvar() {
   mpAbrirEstante(pos);
 }
 
+
+/* ------------------------------------------------------------------ PDF A4 para impressão
+   Os dois andares lado a lado, girados 90° na folha A4 em pé (vire a folha para ler). PDF vetorial gerado aqui
+   mesmo, sem biblioteca: só retângulos, polígonos e texto em Helvetica (fonte padrão de todo leitor de PDF). */
+const MP_CORES_PDF = {
+  chao: [0.667, 0.698, 0.749], corredor: [0.624, 0.506, 0.973], salinha: [0.416, 0.224, 0.988],
+  arqrh: [0.286, 0.620, 0.965], porta: [0.800, 0.890, 0.992], rh: [1, 0.6, 0.78],
+  estante: [0.408, 0.408, 0.408], ocupada: [0.243, 0.267, 0.322], borda: [0.69, 0.70, 0.71],
+  branco: [1, 1, 1], tinta: [0.043, 0.090, 0.188], cinza: [0.36, 0.38, 0.46]
+};
+const MP_TIPO_COR = { 'mp-corredor': 'corredor', 'mp-salinha': 'salinha', 'mp-arqrh': 'arqrh', 'mp-porta': 'porta', 'mp-rh': 'rh' };
+// larguras da Helvetica-Bold (milésimos do tamanho) para centralizar os textos
+const MP_LARG = (() => {
+  const t = { ' ': 278, '·': 278, '-': 333, '/': 278, '.': 278, ',': 278, '(': 333, ')': 333, 'º': 365 };
+  '0123456789'.split('').forEach(c => { t[c] = 556; });
+  const mai = { A: 722, B: 722, C: 722, D: 722, E: 667, F: 611, G: 778, H: 722, I: 278, J: 556, K: 722, L: 611, M: 833, N: 722, O: 778, P: 667, Q: 778, R: 722, S: 667, T: 611, U: 722, V: 667, W: 944, X: 667, Y: 667, Z: 611 };
+  return Object.assign(t, mai);
+})();
+const mpLarguraTexto = (txt, tam) => [...String(txt)].reduce((n, c) => n + (MP_LARG[c] || MP_LARG[c.toUpperCase()] * 0.85 || 556), 0) * tam / 1000;
+
+// texto -> string literal do PDF em WinAnsi (acentos do português cabem no Latin-1)
+function mpPdfTexto(txt) {
+  let r = '';
+  for (const c of String(txt)) {
+    const n = c.codePointAt(0);
+    const ch = n < 256 ? c : (c === '–' || c === '—' ? '-' : '?');
+    r += (ch === '(' || ch === ')' || ch === '\\') ? '\\' + ch : ch;
+  }
+  return '(' + r + ')';
+}
+
+function mpPdfConteudo(dadosPorAndar) {
+  const L = 841.89, A = 595.28, M = 24, f = n => n.toFixed(2);
+  const ops = [];
+  const cor = (c, borda) => ops.push(`${c.map(f).join(' ')} ${borda ? 'RG' : 'rg'}`);
+  const ret = (x, y, w, h, c, contorno) => { cor(c); if (contorno) { cor(contorno, true); ops.push('0.6 w'); } ops.push(`${f(x)} ${f(y)} ${f(w)} ${f(h)} re ${contorno ? 'B' : 'f'}`); };
+  const texto = (txt, x, y, tam, c, opc = {}) => {
+    const larg = mpLarguraTexto(txt, tam);
+    const dx = opc.alinhar === 'centro' ? -larg / 2 : 0, dy = opc.meio ? -tam * 0.35 : 0;
+    cor(c);
+    const fonte = opc.normal ? '/F1' : '/F2';
+    if (opc.vertical) ops.push(`BT ${fonte} ${f(tam)} Tf 0 1 -1 0 ${f(x - dy)} ${f(y + dx)} Tm ${mpPdfTexto(txt)} Tj ET`);
+    else ops.push(`BT ${fonte} ${f(tam)} Tf 1 0 0 1 ${f(x + dx)} ${f(y + dy)} Tm ${mpPdfTexto(txt)} Tj ET`);
+  };
+  // folha A4 em pé; o desenho é feito "deitado" (paisagem) e girado 90°
+  ops.push(`q 0 1 -1 0 ${f(A)} 0 cm`);
+  const agora = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  texto('SCOACI - Mapa do arquivo', M, A - M - 14, 16, MP_CORES_PDF.tinta);
+  texto('Sistema de Controle Operacional de Arquivo Corrente e Intermediário - Prefeitura de Bertioga', M, A - M - 30, 8.5, MP_CORES_PDF.cinza, { normal: true });
+  const topo = A - M - 46, rodape = M + 34, gap = 20;
+  const largPainel = (L - 2 * M - gap) / 2, altPainel = topo - rodape - 16;
+  [1, 2].forEach((andar, i) => {
+    const m = MAPA_ANDARES[andar]; if (!m) return;
+    const esc_ = Math.min(largPainel / m.largura, altPainel / m.altura);
+    const w = m.largura * esc_, h = m.altura * esc_;
+    const x0 = M + i * (largPainel + gap) + (largPainel - w) / 2, yTopo = topo - 16;
+    texto(`${andar}º andar${m.provisorio ? ' (provisório: cópia da planta do 1º)' : ''}`, x0, topo - 10, 10, MP_CORES_PDF.tinta);
+    const X = x => x0 + x * esc_, Y = y => yTopo - y * esc_;
+    ret(X(0), Y(m.altura), w, h, MP_CORES_PDF.chao);
+    m.salas.forEach(s => {
+      const c = MP_CORES_PDF[MP_TIPO_COR[s.tipo]];
+      if (s.pontos) {
+        const pts = s.pontos.split(' ').map(p => p.split(',').map(Number));
+        cor(c); ops.push(pts.map((p, k) => `${f(X(p[0]))} ${f(Y(p[1]))} ${k ? 'l' : 'm'}`).join(' ') + ' h f');
+      } else ret(X(s.x), Y(s.y + s.h), s.w * esc_, s.h * esc_, c);
+      if (s.rotulo) {
+        const corr = s.tipo === 'mp-corredor';
+        const cx = s.cx != null ? s.cx : s.x + (corr ? 24 : s.w / 2), cy = s.cy != null ? s.cy : s.y + s.h / 2;
+        const tam = (corr ? 30 : s.tipo === 'mp-salinha' ? 40 : 56) * esc_;
+        texto(s.rotulo, X(cx), Y(cy), tam, s.claro ? MP_CORES_PDF.branco : MP_CORES_PDF.tinta, { alinhar: corr ? null : 'centro', meio: true });
+      }
+    });
+    const pos = (dadosPorAndar[andar] && dadosPorAndar[andar].posicoes) || {};
+    m.estantes.forEach(e => {
+      const l = pos[e.id] || [];
+      ret(X(e.x), Y(e.y + e.h), e.w * esc_, e.h * esc_, l.length ? MP_CORES_PDF.ocupada : MP_CORES_PDF.estante, MP_CORES_PDF.borda);
+      if (!l.length) return;
+      const txt = l.map(mpSigla).join(' · ');
+      const vertical = e.h > e.w, longo = (vertical ? e.h : e.w) * esc_, curto = (vertical ? e.w : e.h) * esc_;
+      let tam = Math.min(curto * 0.5, 14);
+      const larg = mpLarguraTexto(txt, tam);
+      if (larg > longo * 0.9) tam *= (longo * 0.9) / larg;
+      texto(txt, X(e.x + e.w / 2), Y(e.y + e.h / 2), Math.max(tam, 3.5), MP_CORES_PDF.branco, { alinhar: 'centro', meio: true, vertical });
+    });
+  });
+  // legenda e rodapé
+  let lx = M;
+  [['ocupada', 'Estante com setor (sigla)'], ['estante', 'Estante sem setor'], ['corredor', 'Corredor'], ['salinha', 'Salinha do arquivo'], ['arqrh', 'Arquivo do RH'], ['rh', 'RH']].forEach(([c, t]) => {
+    ret(lx, M + 14, 9, 9, MP_CORES_PDF[c]);
+    texto(t, lx + 13, M + 15.5, 8, MP_CORES_PDF.tinta, { normal: true });
+    lx += 22 + mpLarguraTexto(t, 8) * 0.95;
+  });
+  texto(`Gerado em ${agora}`, M, M, 7, MP_CORES_PDF.cinza, { normal: true });
+  ops.push('Q');
+  return ops.join('\n');
+}
+
+function mpMontarPdf(conteudo) {
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${conteudo.length} >>\nstream\n${conteudo}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'
+  ];
+  let pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+  const pos = [];
+  objs.forEach((o, i) => { pos.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + pos.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('');
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info << /Title (SCOACI - Mapa do arquivo) /Producer (SCOACI) >> >>\nstartxref\n${xref}\n%%EOF`;
+  const bytes = new Uint8Array(pdf.length);
+  for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 0xff;
+  return new Blob([bytes], { type: 'application/pdf' });
+}
+
+async function mpBaixarPdf() {
+  const dados = {};
+  for (const andar of [1, 2]) {
+    if (!MAPA_ANDARES[andar]) continue;
+    const res = await Api.chamar('mapa.carregar', { andar }, { silencioso: andar !== 1 });
+    if (!res) return;
+    dados[andar] = res.data;
+  }
+  const blob = mpMontarPdf(mpPdfConteudo(dados));
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'SCOACI-mapa-do-arquivo-A4.pdf';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const p = $('mpPlanta'); if (!p) return;
-  p.addEventListener('click', ev => { const g = ev.target.closest('.mp-estante'); if (g) mpAbrirEstante(g.dataset.pos); });
+  mpIniciarGestos();
+  p.addEventListener('click', ev => {
+    if (mpArrastou) { mpArrastou = false; return; } // foi arraste/pinça, não toque
+    const g = ev.target.closest('.mp-estante'); if (g) mpAbrirEstante(g.dataset.pos);
+  });
   p.addEventListener('keydown', ev => {
     if (ev.key !== 'Enter' && ev.key !== ' ') return;
     const g = ev.target.closest('.mp-estante'); if (!g) return;
