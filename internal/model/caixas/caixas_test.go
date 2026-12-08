@@ -13,11 +13,11 @@ func TestSetoresECaixas(t *testing.T) {
 	db := testsupport.Banco(t)
 	ctx := context.Background()
 
-	id, err := caixas.SalvarSetor(ctx, db, 0, "Arquivo Geral", "SPTA", 0)
+	id, err := caixas.SalvarSetor(ctx, db, 0, "Arquivo Geral", "SPTA", "", 0)
 	if err != nil || id == 0 {
 		t.Fatal(id, err)
 	}
-	if _, err := caixas.SalvarSetor(ctx, db, 0, "arquivo geral", "", 0); erros.Como(err) == nil || erros.Como(err).Codigo != erros.Duplicado {
+	if _, err := caixas.SalvarSetor(ctx, db, 0, "arquivo geral", "", "", 0); erros.Como(err) == nil || erros.Como(err).Codigo != erros.Duplicado {
 		t.Fatalf("setor duplicado (sem diferenciar maiúsculas): %v", err)
 	}
 	criadas, noSetor, err := caixas.CriarFaixa(ctx, db, 12590, 12610, id)
@@ -106,10 +106,10 @@ func TestPastasEFaixasDoSetor(t *testing.T) {
 	if _, err := caixas.SalvarPasta(ctx, db, 0, "corredores BAIXOS"); erros.Como(err) == nil || erros.Como(err).Codigo != erros.Duplicado {
 		t.Fatalf("pasta duplicada: %v", err)
 	}
-	if _, err := caixas.SalvarSetor(ctx, db, 0, "Prateleira X", "", 9999); erros.Como(err) == nil || erros.Como(err).Codigo != erros.NaoEncontrado {
+	if _, err := caixas.SalvarSetor(ctx, db, 0, "Prateleira X", "", "", 9999); erros.Como(err) == nil || erros.Como(err).Codigo != erros.NaoEncontrado {
 		t.Fatalf("pasta inexistente: %v", err)
 	}
-	s7, err := caixas.SalvarSetor(ctx, db, 0, "Prateleira 07", "Arquivo", pasta)
+	s7, err := caixas.SalvarSetor(ctx, db, 0, "Prateleira 07", "Arquivo", "", pasta)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,9 +149,9 @@ func TestOrdemPelasCaixas(t *testing.T) {
 	ctx := context.Background()
 	pb, _ := caixas.SalvarPasta(ctx, db, 0, "B - caixas baixas")
 	pa, _ := caixas.SalvarPasta(ctx, db, 0, "A - caixas altas")
-	alto, _ := caixas.SalvarSetor(ctx, db, 0, "A prateleira", "", pa)
-	baixo, _ := caixas.SalvarSetor(ctx, db, 0, "Z prateleira", "", pb)
-	_, _ = caixas.SalvarSetor(ctx, db, 0, "M vazio", "", 0)
+	alto, _ := caixas.SalvarSetor(ctx, db, 0, "A prateleira", "", "", pa)
+	baixo, _ := caixas.SalvarSetor(ctx, db, 0, "Z prateleira", "", "", pb)
+	_, _ = caixas.SalvarSetor(ctx, db, 0, "M vazio", "", "", 0)
 	if _, _, err := caixas.CriarFaixa(ctx, db, 500, 510, alto); err != nil {
 		t.Fatal(err)
 	}

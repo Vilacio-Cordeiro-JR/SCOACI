@@ -1,0 +1,261 @@
+<script>
+/* MAPA DO ARQUIVO: desenha a planta do andar em SVG (coordenadas da planta original, 1775×1943 px).
+   Estantes cinza são clicáveis: mostram os setores (1 ou 2) e as caixas. O ADM define os setores e a sigla,
+   que aparece escrita na estante, na mesma orientação dela (estante em pé = texto em pé).
+   Os ids das estantes precisam bater com mapa.Posicoes no servidor. */
+const MAPA_ANDARES = {
+  1: {
+    largura: 1775, altura: 1943,
+    salas: [
+      { tipo: 'mp-corredor', x: 1026, y: 59,   w: 749, h: 77, rotulo: 'Corredor 1' },
+      { tipo: 'mp-corredor', x: 1026, y: 252,  w: 749, h: 77, rotulo: 'Corredor 2' },
+      { tipo: 'mp-corredor', x: 1026, y: 445,  w: 749, h: 78, rotulo: 'Corredor 3' },
+      { tipo: 'mp-corredor', x: 1026, y: 639,  w: 749, h: 77, rotulo: 'Corredor 4' },
+      { tipo: 'mp-corredor', x: 1026, y: 832,  w: 749, h: 78, rotulo: 'Corredor 5' },
+      { tipo: 'mp-corredor', x: 1026, y: 1026, w: 749, h: 77, rotulo: 'Corredor 6' },
+      { tipo: 'mp-corredor', x: 1026, y: 1219, w: 749, h: 78, rotulo: 'Corredor 7' },
+      { tipo: 'mp-corredor', x: 1026, y: 1413, w: 749, h: 77, rotulo: 'Corredor 8' },
+      { tipo: 'mp-corredor', x: 1026, y: 1606, w: 749, h: 77, rotulo: 'Corredor 9' },
+      { tipo: 'mp-corredor', x: 1026, y: 1799, w: 749, h: 78, rotulo: 'Corredor 10' },
+      { tipo: 'mp-salinha',  x: 10,   y: 117,  w: 714, h: 96, rotulo: 'Salinha do arquivo', claro: true },
+      { tipo: 'mp-arqrh', pontos: '10,338 716,338 716,734 614,734 614,812 10,812', rotulo: 'Arquivo do RH', cx: 363, cy: 560, claro: true },
+      { tipo: 'mp-porta',    x: 10,   y: 828,  w: 273, h: 25 },
+      { tipo: 'mp-rh',       x: 21,   y: 1399, w: 747, h: 538, rotulo: 'RH' }
+    ],
+    estantes: [
+      { id: 'a01', x: 0,    y: 6,    w: 733, h: 106 },
+      { id: 'a02', x: 0,    y: 218,  w: 733, h: 106 },
+      { id: 'm01', x: 71,   y: 939,  w: 104, h: 372 },
+      { id: 'm02', x: 247,  y: 939,  w: 104, h: 372 },
+      { id: 'm03', x: 385,  y: 861,  w: 372, h: 104 },
+      { id: 'm04', x: 385,  y: 1034, w: 372, h: 104 },
+      { id: 'm05', x: 385,  y: 1210, w: 372, h: 104 },
+      { id: 'c01', x: 832,  y: 39,   w: 104, h: 1292 },
+      { id: 'r01', x: 788,  y: 1392, w: 48,  h: 551 },
+      { id: 'd01', x: 1022, y: 0,    w: 753, h: 54 },
+      { id: 'd02', x: 1022, y: 141,  w: 753, h: 106 },
+      { id: 'd03', x: 1022, y: 334,  w: 753, h: 106 },
+      { id: 'd04', x: 1022, y: 528,  w: 753, h: 106 },
+      { id: 'd05', x: 1022, y: 721,  w: 753, h: 106 },
+      { id: 'd06', x: 1022, y: 915,  w: 753, h: 106 },
+      { id: 'd07', x: 1022, y: 1108, w: 753, h: 106 },
+      { id: 'd08', x: 1022, y: 1302, w: 753, h: 106 },
+      { id: 'd09', x: 1022, y: 1495, w: 753, h: 106 },
+      { id: 'd10', x: 1022, y: 1688, w: 753, h: 106 },
+      { id: 'd11', x: 1022, y: 1882, w: 753, h: 61 }
+    ]
+  },
+  2: null // planta ainda não cadastrada
+};
+
+let mpAndar = 1, mpDados = null, mpEstanteAtual = null;
+
+Views.mapa = {
+  aoAbrir() {
+    $('mpDicaAdm').classList.toggle('hidden', !Sessao.ehAdm());
+    mpTrocarAndar(mpAndar);
+  }
+};
+
+function mpTrocarAndar(n) {
+  mpAndar = n;
+  const ativo = 'px-3 py-2 bg-blue-600 text-white', inativo = 'px-3 py-2 bg-white text-gray-600';
+  $('mpAndar1').className = n === 1 ? ativo : inativo;
+  $('mpAndar2').className = n === 2 ? ativo : inativo;
+  $('mpAndar1').setAttribute('aria-selected', n === 1); $('mpAndar2').setAttribute('aria-selected', n === 2);
+  if (!MAPA_ANDARES[n]) {
+    mpDados = null;
+    $('mpPlanta').innerHTML = `<div class="py-16 text-center text-sm text-gray-400"><i class="fa-solid fa-map text-3xl mb-3 block"></i>A planta do ${n}º andar ainda não foi cadastrada.</div>`;
+    return;
+  }
+  mpCarregar();
+}
+
+async function mpCarregar() {
+  const res = await Api.chamar('mapa.carregar', { andar: mpAndar });
+  if (!res) return;
+  mpDados = res.data;
+  mpDesenhar();
+}
+
+const mpSetores = pos => ((mpDados && mpDados.posicoes) || {})[pos] || [];
+const mpRotulo = id => id.toUpperCase();
+const mpSigla = s => s.sigla || s.nome;
+
+// "caixas 3925 a 4202" (mesmo texto da tela Caixas)
+function mpFaixas(f) {
+  if (typeof cxFaixasTexto === 'function') return cxFaixasTexto(f);
+  return (f && f.length) ? `caixas ${f[0][0]} a ${f[f.length - 1][1]}` : '';
+}
+
+function mpTexto(e, texto, classe) {
+  const vertical = e.h > e.w, longo = vertical ? e.h : e.w, curto = vertical ? e.w : e.h;
+  const base = Math.min(curto * 0.5, 64);
+  const tam = Math.max(14, Math.min(base, (longo * 0.9) / (Math.max(texto.length, 1) * 0.62)));
+  const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
+  const rot = vertical ? ` transform="rotate(-90 ${cx} ${cy})"` : '';
+  return `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${tam.toFixed(1)}"${rot}${classe ? ` class="${classe}"` : ''}>${esc(texto)}</text>`;
+}
+
+function mpDesenhar() {
+  const m = MAPA_ANDARES[mpAndar]; if (!m) return;
+  const adm = Sessao.ehAdm();
+  const salas = m.salas.map(s => {
+    const forma = s.pontos ? `<polygon class="${s.tipo}" points="${s.pontos}"></polygon>` : `<rect class="${s.tipo}" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}"></rect>`;
+    if (!s.rotulo) return forma;
+    const cx = s.cx != null ? s.cx : s.x + (s.tipo === 'mp-corredor' ? 24 : s.w / 2);
+    const cy = s.cy != null ? s.cy : s.y + s.h / 2;
+    const ancora = s.tipo === 'mp-corredor' ? 'start' : 'middle';
+    const tam = s.tipo === 'mp-corredor' ? 30 : (s.tipo === 'mp-salinha' ? 40 : 56);
+    return forma + `<text class="mp-sala-txt${s.claro ? ' claro' : ''}" x="${cx}" y="${cy}" font-size="${tam}" text-anchor="${ancora}" dominant-baseline="central">${esc(s.rotulo)}</text>`;
+  }).join('');
+  const estantes = m.estantes.map(e => {
+    const l = mpSetores(e.id);
+    const ocupada = l.length > 0;
+    const texto = ocupada ? l.map(mpSigla).join(' · ') : (adm ? '+' : '');
+    const nomes = ocupada ? l.map(s => s.nome).join(', ') : 'sem setor';
+    const interativa = ocupada || adm;
+    return `<g class="mp-estante ${ocupada ? 'ocupada' : 'vazia'}${interativa ? '' : ' ro'}" data-pos="${e.id}"
+      ${interativa ? `tabindex="0" role="button" aria-label="Estante ${mpRotulo(e.id)}: ${esc(nomes)}"` : 'aria-hidden="true"'}>
+      <title>Estante ${mpRotulo(e.id)} — ${esc(nomes)}</title>
+      <rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}"></rect>
+      ${texto ? mpTexto(e, texto, ocupada ? '' : 'mais') : ''}
+    </g>`;
+  }).join('');
+  $('mpPlanta').innerHTML = `<svg viewBox="0 0 ${m.largura} ${m.altura}" width="100%" role="img" aria-label="Planta do ${mpAndar}º andar do arquivo" style="display:block">
+    <rect class="mp-chao" x="0" y="0" width="${m.largura}" height="${m.altura}"></rect>${salas}${estantes}</svg>`;
+}
+
+/* ------------------------------------------------------------------ modal da estante */
+function mpAbrirEstante(pos) {
+  const l = mpSetores(pos), adm = Sessao.ehAdm();
+  if (!l.length && !adm) return;
+  mpEstanteAtual = pos;
+  $('mpModalTitulo').innerHTML = `<i class="fa-solid fa-layer-group text-amber-500"></i> Estante ${esc(mpRotulo(pos))}`;
+  $('mpModalSub').textContent = `${mpAndar}º andar · ${l.length ? l.length + ' setor(es)' : 'sem setor definido'}`;
+  $('mpModalCorpo').innerHTML = l.length ? l.map(s => `
+    <div class="border border-gray-200 rounded-lg p-4 space-y-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="sca-badge sca-badge-gold font-mono">${esc(mpSigla(s))}</span>
+        <span class="text-sm font-bold text-gray-800">${esc(s.nome)}</span>
+      </div>
+      <p class="text-[11px] text-gray-500">${esc(s.grupo ? s.grupo + ' · ' : '')}${esc(s.total)} caixa(s)${s.faixas && s.faixas.length ? ' · ' + esc(mpFaixas(s.faixas)) : ''}${s.perdidas ? ` · <span class="text-red-600 font-semibold">${esc(s.perdidas)} perdida(s)</span>` : ''}</p>
+      ${s.total ? `<button type="button" onclick="mpVerCaixas(${Number(s.id)}, this)" class="text-xs font-semibold text-blue-600 hover:underline"><i class="fa-solid fa-box-archive"></i> Ver caixas</button>
+        <div id="mpCaixas-${Number(s.id)}" class="hidden grid grid-cols-4 sm:grid-cols-6 md:grid-cols-8 gap-2"></div>` : '<p class="text-[11px] text-gray-400">Nenhuma caixa neste setor.</p>'}
+    </div>`).join('')
+    : '<p class="text-sm text-gray-500">Nenhum setor nesta estante ainda.</p>';
+  mpCancelarEdicao();
+  $('mpModal').classList.remove('hidden');
+}
+
+async function mpVerCaixas(setorId, botao) {
+  const grade = $('mpCaixas-' + setorId);
+  const abrir = grade.classList.contains('hidden');
+  grade.classList.toggle('hidden', !abrir);
+  botao.innerHTML = abrir ? '<i class="fa-solid fa-box-archive"></i> Esconder caixas' : '<i class="fa-solid fa-box-archive"></i> Ver caixas';
+  if (!abrir || grade.dataset.carregado === '1') return;
+  grade.innerHTML = '<span class="col-span-full text-[11px] text-gray-400">Carregando...</span>';
+  const res = await Api.chamar('caixas.listar', { setorId, porPagina: 2000 }, { silencioso: true });
+  if (!res) { grade.innerHTML = ''; return; }
+  grade.dataset.carregado = '1';
+  const l = res.data.caixas || [];
+  grade.innerHTML = l.map(c => {
+    const cor = c.perdida ? 'bg-red-500 hover:bg-red-600 text-white border-red-700' : 'bg-amber-400 hover:bg-amber-500 text-slate-900 border-amber-600';
+    return `<button type="button" onclick="mpIrCaixa(${Number(c.numero)})" title="Abrir a caixa ${esc(c.numero)}" class="${cor} border rounded-lg py-2 px-1 text-xs font-bold font-mono text-center transition">${esc(c.numero)}</button>`;
+  }).join('') + (res.data.total > l.length ? `<span class="col-span-full text-[11px] text-gray-400">Mostrando ${l.length} de ${res.data.total}.</span>` : '');
+}
+
+// Abre a caixa na tela Caixas (processos, cadastro e ações ficam lá).
+function mpIrCaixa(n) {
+  mpFechar();
+  navegarPara('caixas');
+  setTimeout(() => { if (typeof cxAbrirCaixa === 'function') cxAbrirCaixa(n); }, 150);
+}
+
+function mpFechar() { $('mpModal').classList.add('hidden'); mpEstanteAtual = null; }
+
+/* ------------------------------------------------------------------ edição (ADM) */
+function mpSiglaSugerida(nome) {
+  return String(nome || '').split(/\s+/).filter(Boolean)
+    .map(p => /^\d/.test(p) ? p : (/^\p{L}/u.test(p) ? p[0].toUpperCase() : '')).join('').slice(0, 10);
+}
+
+// Em que outra estante este setor já está (aviso, não bloqueia).
+function mpOutraEstante(setorId) {
+  const pos = Object.keys((mpDados && mpDados.posicoes) || {}).filter(p => p !== mpEstanteAtual && mpSetores(p).some(s => Number(s.id) === Number(setorId)));
+  return pos.map(mpRotulo).join(', ');
+}
+
+function mpLinhaEdicao(i, atual) {
+  const opcoes = '<option value="">— nenhum —</option>' + ((mpDados && mpDados.setores) || [])
+    .map(s => `<option value="${Number(s.id)}"${atual && Number(atual.id) === Number(s.id) ? ' selected' : ''}>${esc(s.sigla ? s.sigla + ' – ' : '')}${esc(s.nome)}</option>`).join('');
+  return `
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+      <label class="sm:col-span-2 text-[11px] font-semibold text-gray-500">${i}º setor
+        <select id="mpEdSetor${i}" onchange="mpEscolheuSetor(${i})" class="mt-1 w-full p-2 border rounded text-xs outline-none font-normal text-gray-800">${opcoes}</select>
+      </label>
+      <label class="text-[11px] font-semibold text-gray-500">Sigla no mapa
+        <input id="mpEdSigla${i}" type="text" maxlength="10" value="${esc(atual ? (atual.sigla || mpSiglaSugerida(atual.nome)) : '')}" placeholder="ex.: P07" class="mt-1 w-full p-2 border rounded text-xs outline-none font-mono uppercase font-normal text-gray-800">
+      </label>
+      <p id="mpEdAviso${i}" class="sm:col-span-3 text-[11px] text-amber-600 hidden"></p>
+    </div>`;
+}
+
+function mpEditar() {
+  const l = mpSetores(mpEstanteAtual);
+  $('mpModalEdicao').innerHTML = `<p class="text-xs text-gray-600">Escolha até <b>2 setores</b> para a estante <b>${esc(mpRotulo(mpEstanteAtual))}</b>. A sigla é o que aparece escrito nela no mapa (até 10 caracteres) e também identifica o setor na tela Caixas.</p>`
+    + mpLinhaEdicao(1, l[0]) + mpLinhaEdicao(2, l[1])
+    + '<p class="text-[11px] text-gray-400">Para esvaziar a estante, deixe os dois como "— nenhum —" e salve.</p>';
+  [1, 2].forEach(i => mpAvisar(i));
+  $('mpModalCorpo').classList.add('hidden');
+  $('mpModalEdicao').classList.remove('hidden');
+  $('mpBtnEditar').classList.add('hidden');
+  $('mpBtnSalvar').classList.remove('hidden');
+  $('mpBtnCancelarEd').classList.remove('hidden');
+}
+
+function mpAvisar(i) {
+  const id = $('mpEdSetor' + i).value, aviso = $('mpEdAviso' + i);
+  const outra = id ? mpOutraEstante(id) : '';
+  aviso.textContent = outra ? `Este setor também está na estante ${outra}.` : '';
+  aviso.classList.toggle('hidden', !outra);
+}
+
+function mpEscolheuSetor(i) {
+  const id = $('mpEdSetor' + i).value;
+  const s = ((mpDados && mpDados.setores) || []).find(x => String(x.id) === id);
+  $('mpEdSigla' + i).value = s ? (s.sigla || mpSiglaSugerida(s.nome)) : '';
+  mpAvisar(i);
+}
+
+function mpCancelarEdicao() {
+  $('mpModalEdicao').classList.add('hidden');
+  $('mpModalCorpo').classList.remove('hidden');
+  $('mpBtnEditar').classList.toggle('hidden', !Sessao.ehAdm());
+  $('mpBtnSalvar').classList.add('hidden');
+  $('mpBtnCancelarEd').classList.add('hidden');
+}
+
+async function mpSalvar() {
+  const setores = [1, 2].map(i => ({ id: $('mpEdSetor' + i).value, sigla: $('mpEdSigla' + i).value }))
+    .filter(s => s.id);
+  if (setores.length === 2 && setores[0].id === setores[1].id) { Modal.erro('Escolha dois setores diferentes.'); return; }
+  const pos = mpEstanteAtual;
+  const res = await Api.chamar('mapa.salvar', { andar: mpAndar, posicao: pos, setores }, { sucesso: true });
+  if (!res) return;
+  await mpCarregar();
+  mpAbrirEstante(pos);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  const p = $('mpPlanta'); if (!p) return;
+  p.addEventListener('click', ev => { const g = ev.target.closest('.mp-estante'); if (g) mpAbrirEstante(g.dataset.pos); });
+  p.addEventListener('keydown', ev => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const g = ev.target.closest('.mp-estante'); if (!g) return;
+    ev.preventDefault(); mpAbrirEstante(g.dataset.pos);
+  });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('mpModal').classList.contains('hidden')) mpFechar(); });
+  window.addEventListener('sca-tema', () => { if (mpDados) mpDesenhar(); });
+});
+</script>

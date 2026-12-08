@@ -36,6 +36,7 @@ type dadosCaixa struct {
 	PastaID     any    `json:"pastaId"`
 	Nome        string `json:"nome"`
 	Grupo       string `json:"grupo"`
+	Sigla       string `json:"sigla"`
 	Assunto     string `json:"assunto"`
 	Localizacao string `json:"localizacao"`
 	Observacao  string `json:"observacao"`
@@ -69,7 +70,7 @@ func (a *App) caixasSetorSalvar(c *rpc.Chamada) (rpc.Resultado, error) {
 		return rpc.Resultado{}, err
 	}
 	id := int(idDe(d.ID))
-	novoID, err := caixas.SalvarSetor(c.Ctx(), a.DB, id, d.Nome, d.Grupo, int(idDe(d.PastaID)))
+	novoID, err := caixas.SalvarSetor(c.Ctx(), a.DB, id, d.Nome, d.Grupo, d.Sigla, int(idDe(d.PastaID)))
 	if err != nil {
 		return rpc.Resultado{}, err
 	}

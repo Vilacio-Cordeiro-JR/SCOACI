@@ -1,0 +1,71 @@
+<!-- MAPA DO ARQUIVO: planta de cada andar. As estantes (cinza) são clicáveis e mostram os setores e as caixas;
+     o ADM define até 2 setores por estante e a sigla que aparece escrita nela. Desenho em ScriptMapa (MAPA_ANDARES). -->
+<section id="view-mapa" class="hidden space-y-6">
+  <style>
+    #mpPlanta .mp-chao{fill:#AAB2BF}
+    #mpPlanta .mp-corredor{fill:#9F81F8}
+    #mpPlanta .mp-salinha{fill:#6A39FC}
+    #mpPlanta .mp-arqrh{fill:#499EF6}
+    #mpPlanta .mp-porta{fill:#CCE3FD}
+    #mpPlanta .mp-rh{fill:#FF99C7}
+    #mpPlanta .mp-sala-txt{fill:#0B1730;font-weight:700;opacity:.75;pointer-events:none}
+    #mpPlanta .mp-sala-txt.claro{fill:#FFFFFF;opacity:.9}
+    #mpPlanta .mp-estante{cursor:pointer;outline:none}
+    #mpPlanta .mp-estante rect{fill:#686868;stroke:#B0B3B4;stroke-width:4;transition:fill .15s}
+    #mpPlanta .mp-estante.ocupada rect{fill:#3E4452}
+    #mpPlanta .mp-estante:hover rect,#mpPlanta .mp-estante:focus-visible rect{fill:#1F3A68}
+    #mpPlanta .mp-estante:focus-visible rect{stroke:#C9A227;stroke-width:10}
+    #mpPlanta .mp-estante.vazia.ro{cursor:default}
+    #mpPlanta .mp-estante.vazia.ro:hover rect{fill:#686868}
+    #mpPlanta .mp-estante text{fill:#FFFFFF;font-weight:700;pointer-events:none;font-family:'IBM Plex Sans',sans-serif;letter-spacing:.04em}
+    #mpPlanta .mp-estante text.mais{fill:#D9DDE3;font-weight:400}
+    html[data-tema=escuro] #mpPlanta .mp-chao{fill:#1B2A47}
+    html[data-tema=escuro] #mpPlanta .mp-estante rect{fill:#4A5468;stroke:#0a192f}
+    html[data-tema=escuro] #mpPlanta .mp-estante.ocupada rect{fill:#2A3A5E}
+    html[data-tema=escuro] #mpPlanta .mp-estante:hover rect{fill:#3B5A92}
+  </style>
+
+  <div class="flex flex-wrap justify-between items-center gap-3">
+    <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-map-location-dot text-amber-500"></i> Mapa do arquivo</h1>
+    <div class="flex rounded-lg border overflow-hidden text-xs font-semibold" role="tablist" aria-label="Andar">
+      <button type="button" id="mpAndar1" role="tab" onclick="mpTrocarAndar(1)" class="px-3 py-2 bg-blue-600 text-white">1º andar</button>
+      <button type="button" id="mpAndar2" role="tab" onclick="mpTrocarAndar(2)" class="px-3 py-2 bg-white text-gray-600">2º andar</button>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3">
+    <div class="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-gray-600">
+      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#3E4452"></span> Estante com setor (toque para ver as caixas)</span>
+      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#686868"></span> Estante sem setor</span>
+      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#9F81F8"></span> Corredor das prateleiras</span>
+      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#6A39FC"></span> Salinha do arquivo</span>
+      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#499EF6"></span> Arquivo do RH</span>
+      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#FF99C7"></span> RH</span>
+    </div>
+    <p id="mpDicaAdm" class="hidden text-[11px] text-gray-500"><i class="fa-solid fa-pen text-blue-600"></i> Como ADM, toque numa estante e use <b>Definir setores</b> para escolher os setores (até 2) e a sigla escrita nela.</p>
+    <div class="overflow-auto rounded-lg border border-gray-200">
+      <div id="mpPlanta" class="min-w-[640px]"></div>
+    </div>
+  </div>
+
+  <!-- MODAL DA ESTANTE -->
+  <div id="mpModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mpModalTitulo">
+    <div class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-2xl max-h-[90vh] flex flex-col">
+      <div class="flex justify-between items-center border-b px-6 py-4">
+        <div>
+          <h3 id="mpModalTitulo" class="text-base font-bold text-gray-800 flex items-center gap-2"></h3>
+          <p id="mpModalSub" class="text-[11px] text-gray-500"></p>
+        </div>
+        <button type="button" onclick="mpFechar()" class="text-gray-400 hover:text-gray-600" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="mpModalCorpo" class="p-6 overflow-y-auto space-y-4"></div>
+      <div id="mpModalEdicao" class="hidden p-6 overflow-y-auto space-y-4"></div>
+      <div class="flex gap-2 border-t px-6 py-4">
+        <button type="button" id="mpBtnEditar" onclick="mpEditar()" class="hidden bg-amber-500 hover:bg-amber-600 text-slate-900 font-semibold px-4 py-2 rounded-lg text-xs transition"><i class="fa-solid fa-pen"></i> Definir setores</button>
+        <button type="button" id="mpBtnCancelarEd" onclick="mpCancelarEdicao()" class="hidden bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold px-4 py-2 rounded-lg text-xs transition">Cancelar</button>
+        <button type="button" id="mpBtnSalvar" onclick="mpSalvar()" class="hidden bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2 rounded-lg text-xs transition">Salvar estante</button>
+        <button type="button" onclick="mpFechar()" class="ml-auto bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold px-4 py-2 rounded-lg text-xs transition">Fechar</button>
+      </div>
+    </div>
+  </div>
+</section>

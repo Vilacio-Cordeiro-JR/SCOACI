@@ -117,7 +117,7 @@ function cxCardSetor(s) {
       <div class="flex items-center gap-1 p-4">
         <button type="button" id="cxBotao-${chave}" onclick="cxAlternar('${chave}')" aria-expanded="${aberto}" class="flex-1 min-w-0 flex items-center gap-2 text-left">
           <div class="min-w-0 flex-1">
-            <h2 class="text-sm font-bold text-gray-800 truncate"><i class="fa-solid fa-layer-group text-amber-500"></i> ${esc(s.nome)}</h2>
+            <h2 class="text-sm font-bold text-gray-800 truncate"><i class="fa-solid fa-layer-group text-amber-500"></i> ${s.sigla ? `<span class="sca-badge sca-badge-gold font-mono">${esc(s.sigla)}</span> ` : ''}${esc(s.nome)}</h2>
             <p class="text-[11px] text-gray-500">${esc(s.grupo ? s.grupo + ' · ' : '')}${esc(s.total)} caixa(s)${faixas ? ' · ' + esc(faixas) : ''}${s.perdidas ? ` · <span class="text-red-600 font-semibold">${esc(s.perdidas)} perdida(s)</span>` : ''}</p>
           </div>
           <i class="cx-seta fa-solid fa-chevron-down text-gray-400 text-xs transition-transform ${aberto ? '' : '-rotate-90'}"></i>
@@ -342,6 +342,7 @@ async function cxAbrirSetor(id) {
   $('cxSetorId').value = s ? s.id : '';
   $('cxSetorNome').value = s ? s.nome : '';
   $('cxSetorGrupo').value = s ? (s.grupo || '') : '';
+  $('cxSetorSigla').value = s ? (s.sigla || '') : '';
   cxOpcoesPasta(s ? s.pastaId : null);
   $('cxSetorDe').value = ''; $('cxSetorAte').value = '';
   $('cxSetorTitulo').innerHTML = s
@@ -355,7 +356,7 @@ async function cxAbrirSetor(id) {
 function cxFecharSetor() { $('cxModalSetor').classList.add('hidden'); }
 
 async function cxSalvarSetor() {
-  const res = await Api.chamar('caixas.setorSalvar', { id: $('cxSetorId').value, nome: $('cxSetorNome').value, grupo: $('cxSetorGrupo').value, pastaId: $('cxSetorPasta').value }, { sucesso: true });
+  const res = await Api.chamar('caixas.setorSalvar', { id: $('cxSetorId').value, nome: $('cxSetorNome').value, grupo: $('cxSetorGrupo').value, sigla: $('cxSetorSigla').value, pastaId: $('cxSetorPasta').value }, { sucesso: true });
   if (res) { cxFecharSetor(); cxSetores = []; cxRecarregar(); }
 }
 

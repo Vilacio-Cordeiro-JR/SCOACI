@@ -33,6 +33,7 @@ type Setor struct {
 	ID       int
 	Nome     string
 	Grupo    string
+	Sigla    string // aparece nas estantes do mapa do arquivo
 	PastaID  *int
 	Pasta    string
 	Total    int
@@ -89,7 +90,7 @@ type Detalhe struct {
 
 // Setores na ordem das caixas (menor caixa de cada setor); setores sem caixas no fim, por nome.
 func Setores(ctx context.Context, ex database.Executor) ([]Setor, error) {
-	rows, err := ex.QueryContext(ctx, `SELECT s.id, s.nome::text, coalesce(s.grupo, ''), s.pasta_id, coalesce(p.nome::text, ''),
+	rows, err := ex.QueryContext(ctx, `SELECT s.id, s.nome::text, coalesce(s.grupo, ''), coalesce(s.sigla, ''), s.pasta_id, coalesce(p.nome::text, ''),
 		count(c.numero), count(c.numero) FILTER (WHERE c.perdida)
 		FROM setores s LEFT JOIN caixas c ON c.setor_id = s.id LEFT JOIN setor_pastas p ON p.id = s.pasta_id
 		GROUP BY s.id, p.nome
@@ -103,7 +104,7 @@ func Setores(ctx context.Context, ex database.Executor) ([]Setor, error) {
 	for rows.Next() {
 		var s Setor
 		var pasta sql.NullInt64
-		if err := rows.Scan(&s.ID, &s.Nome, &s.Grupo, &pasta, &s.Pasta, &s.Total, &s.Perdidas); err != nil {
+		if err := rows.Scan(&s.ID, &s.Nome, &s.Grupo, &s.Sigla, &pasta, &s.Pasta, &s.Total, &s.Perdidas); err != nil {
 			return nil, err
 		}
 		if pasta.Valid {
@@ -195,18 +196,21 @@ func ExcluirPasta(ctx context.Context, ex database.Executor, id int) (nome strin
 	return nome, setores, err
 }
 
-// SalvarSetor cria (id 0) ou altera um setor. pastaID 0 = sem pasta. Devolve o id.
-func SalvarSetor(ctx context.Context, ex database.Executor, id int, nome, grupo string, pastaID int) (int, error) {
-	nome, grupo = strings.TrimSpace(nome), strings.TrimSpace(grupo)
+// SalvarSetor cria (id 0) ou altera um setor. pastaID 0 = sem pasta; sigla vazia = sem sigla. Devolve o id.
+func SalvarSetor(ctx context.Context, ex database.Executor, id int, nome, grupo, sigla string, pastaID int) (int, error) {
+	nome, grupo, sigla = strings.TrimSpace(nome), strings.TrimSpace(grupo), strings.ToUpper(strings.TrimSpace(sigla))
+	if len([]rune(sigla)) > 10 {
+		return 0, erros.Novo(erros.DadosInvalidos, "A sigla do setor tem no máximo 10 caracteres.")
+	}
 	if nome == "" || len(nome) > 80 {
 		return 0, erros.Novo(erros.DadosInvalidos, "Informe o nome do setor (até 80 caracteres).")
 	}
 	var err error
 	if id == 0 {
-		err = ex.QueryRowContext(ctx, `INSERT INTO setores (nome, grupo, pasta_id) VALUES ($1, nullif($2, ''), nullif($3, 0)) RETURNING id`, nome, grupo, pastaID).Scan(&id)
+		err = ex.QueryRowContext(ctx, `INSERT INTO setores (nome, grupo, pasta_id, sigla) VALUES ($1, nullif($2, ''), nullif($3, 0), nullif($4, '')) RETURNING id`, nome, grupo, pastaID, sigla).Scan(&id)
 	} else {
 		var r sql.Result
-		r, err = ex.ExecContext(ctx, `UPDATE setores SET nome = $2, grupo = nullif($3, ''), pasta_id = nullif($4, 0) WHERE id = $1`, id, nome, grupo, pastaID)
+		r, err = ex.ExecContext(ctx, `UPDATE setores SET nome = $2, grupo = nullif($3, ''), pasta_id = nullif($4, 0), sigla = nullif($5, '') WHERE id = $1`, id, nome, grupo, pastaID, sigla)
 		if err == nil {
 			if n, _ := r.RowsAffected(); n == 0 {
 				return 0, erros.Novo(erros.NaoEncontrado, "Setor não encontrado.")

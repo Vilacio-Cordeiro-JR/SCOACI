@@ -15,7 +15,7 @@ func Setores(l []caixas.Setor) []M {
 		}
 		faixas := make([][2]int, 0, len(s.Faixas))
 		faixas = append(faixas, s.Faixas...)
-		out = append(out, M{"id": s.ID, "nome": s.Nome, "grupo": s.Grupo, "pastaId": pasta, "pasta": s.Pasta,
+		out = append(out, M{"id": s.ID, "nome": s.Nome, "grupo": s.Grupo, "sigla": s.Sigla, "pastaId": pasta, "pasta": s.Pasta,
 			"total": s.Total, "perdidas": s.Perdidas, "faixas": faixas})
 	}
 	return out
@@ -65,4 +65,24 @@ func DetalheCaixa(d caixas.Detalhe) M {
 	}
 	m["sugestoes"] = sug
 	return m
+}
+
+// Mapa: estantes do andar com os setores de cada uma (sigla, nome, total de caixas e faixas).
+func Mapa(andar int, atribuicoes map[string][]int, setores []caixas.Setor) M {
+	porID := map[int]M{}
+	lista := Setores(setores)
+	for _, s := range lista {
+		porID[s["id"].(int)] = s
+	}
+	posicoes := M{}
+	for p, ids := range atribuicoes {
+		l := make([]M, 0, len(ids))
+		for _, id := range ids {
+			if s, ok := porID[id]; ok {
+				l = append(l, s)
+			}
+		}
+		posicoes[p] = l
+	}
+	return M{"andar": andar, "posicoes": posicoes, "setores": lista}
 }
