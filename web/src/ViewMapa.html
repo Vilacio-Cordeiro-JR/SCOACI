@@ -2,73 +2,83 @@
      o ADM define até 2 setores por estante e a sigla que aparece escrita nela. Desenho em ScriptMapa (MAPA_ANDARES). -->
 <section id="view-mapa" class="hidden space-y-6">
   <style>
-    #view-mapa .mp-palco{width:100%;aspect-ratio:1839/2007;max-height:78vh;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+    #view-mapa .mp-palco{width:100%;aspect-ratio:1839/2007;max-height:82vh;touch-action:pan-y;user-select:none;-webkit-user-select:none}
     #view-mapa .mp-palco.ampliado{touch-action:none;cursor:grab}
     #view-mapa .mp-palco.arrastando{cursor:grabbing}
-    #mpPlanta svg{display:block;width:100%;height:100%}
-    #mpPlanta .mp-chao{fill:#AAB2BF}
-    #mpPlanta .mp-corredor{fill:#9F81F8}
-    #mpPlanta .mp-salinha{fill:#6A39FC}
-    #mpPlanta .mp-arqrh{fill:#499EF6}
-    #mpPlanta .mp-porta,#mpPlanta .mp-pergolado,#mpPlanta .mp-piso,#mpPlanta .mp-escada{fill:#CCE3FD}
-    #mpPlanta .mp-degrau{fill:#B0B3B4}
-    #mpPlanta .mp-almoxti{fill:#499EF6}
-    #mpPlanta .mp-trabalho{fill:#0066D0}
-    #mpPlanta .mp-almoxarq{fill:#6E91C2}
+    .mp-planta svg{display:block;width:100%;height:100%}
+    .mp-planta .mp-chao{fill:#AAB2BF}
+    .mp-planta .mp-corredor{fill:#9F81F8}
+    .mp-planta .mp-salinha{fill:#6A39FC}
+    .mp-planta .mp-arqrh{fill:#499EF6}
+    .mp-planta .mp-porta,.mp-planta .mp-pergolado,.mp-planta .mp-piso,.mp-planta .mp-escada{fill:#CCE3FD}
+    .mp-planta .mp-degrau{fill:#B0B3B4}
+    .mp-planta .mp-almoxti{fill:#499EF6}
+    .mp-planta .mp-trabalho{fill:#0066D0}
+    .mp-planta .mp-almoxarq{fill:#6E91C2}
 
-    #mpPlanta .mp-estante text.escuro{fill:#0B1730}
-    #mpPlanta .mp-estante text.escuro.mais{fill:#5B6275}
-    #mpPlanta .mp-rh{fill:#FF99C7}
-    #mpPlanta .mp-entrada{fill:#2EE6CF;stroke:#0F8F80;stroke-width:3}
-    #mpPlanta .mp-sala-txt.entrada{fill:#0B5C53;opacity:1}
-    html[data-tema=escuro] #mpPlanta .mp-sala-txt.entrada{fill:#5EF2DF}
-    #mpPlanta .mp-sala-txt{fill:#0B1730;font-weight:700;opacity:.75;pointer-events:none}
-    #mpPlanta .mp-sala-txt.claro{fill:#FFFFFF;opacity:.9}
-    #mpPlanta .mp-estante{cursor:pointer;outline:none}
-    #mpPlanta .mp-estante rect{fill:#686868;stroke:#B0B3B4;stroke-width:4;transition:fill .15s}
-    #mpPlanta .mp-estante.ocupada rect{fill:#3E4452}
-    #mpPlanta .mp-estante:hover rect,#mpPlanta .mp-estante:focus-visible rect{fill:#1F3A68}
-    #mpPlanta .mp-estante:focus-visible rect{stroke:#C9A227;stroke-width:10}
-    #mpPlanta .mp-estante.vazia.ro{cursor:default}
-    #mpPlanta .mp-estante.vazia.ro:hover rect{fill:#686868}
-    #mpPlanta .mp-estante text{fill:#FFFFFF;font-weight:700;pointer-events:none;font-family:'IBM Plex Sans',sans-serif;letter-spacing:.04em}
-    #mpPlanta .mp-estante text.mais{fill:#D9DDE3;font-weight:400}
-    html[data-tema=escuro] #mpPlanta .mp-chao{fill:#1B2A47}
-    html[data-tema=escuro] #mpPlanta .mp-estante rect{fill:#4A5468;stroke:#0a192f}
-    html[data-tema=escuro] #mpPlanta .mp-estante.ocupada rect{fill:#2A3A5E}
-    html[data-tema=escuro] #mpPlanta .mp-estante:hover rect{fill:#3B5A92}
+    .mp-planta .mp-estante text.escuro{fill:#0B1730}
+    .mp-planta .mp-estante text.escuro.mais{fill:#5B6275}
+    .mp-planta .mp-rh{fill:#FF99C7}
+    .mp-planta .mp-entrada{fill:#2EE6CF;stroke:#0F8F80;stroke-width:3}
+    .mp-planta .mp-sala-txt.entrada{fill:#0B5C53;opacity:1}
+    html[data-tema=escuro] .mp-planta .mp-sala-txt.entrada{fill:#5EF2DF}
+    .mp-planta .mp-sala-txt{fill:#0B1730;font-weight:700;opacity:.75;pointer-events:none}
+    .mp-planta .mp-sala-txt.claro{fill:#FFFFFF;opacity:.9}
+    .mp-planta .mp-estante{cursor:pointer;outline:none}
+    .mp-planta .mp-estante rect{fill:#686868;stroke:#B0B3B4;stroke-width:4;transition:fill .15s}
+    .mp-planta .mp-estante.ocupada rect{fill:#3E4452}
+    .mp-planta .mp-estante:hover rect,.mp-planta .mp-estante:focus-visible rect{fill:#1F3A68}
+    .mp-planta .mp-estante:focus-visible rect{stroke:#C9A227;stroke-width:10}
+    .mp-planta .mp-estante.vazia.ro{cursor:default}
+    .mp-planta .mp-estante.vazia.ro:hover rect{fill:#686868}
+    .mp-planta .mp-estante text{fill:#FFFFFF;font-weight:700;pointer-events:none;font-family:'IBM Plex Sans',sans-serif;letter-spacing:.04em}
+    .mp-planta .mp-estante text.mais{fill:#D9DDE3;font-weight:400}
+    html[data-tema=escuro] .mp-planta .mp-chao{fill:#1B2A47}
+    html[data-tema=escuro] .mp-planta .mp-estante rect{fill:#4A5468;stroke:#0a192f}
+    html[data-tema=escuro] .mp-planta .mp-estante.ocupada rect{fill:#2A3A5E}
+    html[data-tema=escuro] .mp-planta .mp-estante:hover rect{fill:#3B5A92}
     /* área de clique no vão das estantes em U: transparente (é piso), só realça ao passar o mouse */
-    #mpPlanta .mp-estante rect.mp-alvo,#mpPlanta .mp-estante.ocupada rect.mp-alvo,html[data-tema=escuro] #mpPlanta .mp-estante rect.mp-alvo{fill:transparent;stroke:none}
-    #mpPlanta .mp-estante:hover rect.mp-alvo,#mpPlanta .mp-estante:focus-visible rect.mp-alvo{fill:rgba(31,58,104,.12);stroke:none}
+    .mp-planta .mp-estante rect.mp-alvo,.mp-planta .mp-estante.ocupada rect.mp-alvo,html[data-tema=escuro] .mp-planta .mp-estante rect.mp-alvo{fill:transparent;stroke:none}
+    .mp-planta .mp-estante:hover rect.mp-alvo,.mp-planta .mp-estante:focus-visible rect.mp-alvo{fill:rgba(31,58,104,.12);stroke:none}
   </style>
 
   <div class="flex flex-wrap justify-between items-center gap-3">
     <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-map-location-dot text-amber-500"></i> Mapa do arquivo</h1>
-    <div class="flex flex-wrap items-center gap-2">
     <button type="button" onclick="mpBaixarPdf()" title="Baixar os dois andares numa folha A4 para imprimir" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold text-xs px-3 py-2 rounded-lg transition"><i class="fa-solid fa-file-pdf text-red-600"></i> Baixar PDF (A4)</button>
-    <div class="flex rounded-lg border overflow-hidden text-xs font-semibold" role="tablist" aria-label="Andar">
-      <button type="button" id="mpAndar1" role="tab" onclick="mpTrocarAndar(1)" class="px-3 py-2 bg-blue-600 text-white">1º andar</button>
-      <button type="button" id="mpAndar2" role="tab" onclick="mpTrocarAndar(2)" class="px-3 py-2 bg-white text-gray-600">2º andar</button>
-    </div>
-    </div>
   </div>
+  <p id="mpDicaAdm" class="hidden text-[11px] text-gray-500"><i class="fa-solid fa-pen text-blue-600"></i> Como ADM, toque numa estante e use <b>Definir setores</b> para escolher os setores (até 2) e a sigla escrita nela.</p>
 
-  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3">
-    <div id="mpLegenda" class="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-gray-600"></div>
-    <p id="mpDicaAdm" class="hidden text-[11px] text-gray-500"><i class="fa-solid fa-pen text-blue-600"></i> Como ADM, toque numa estante e use <b>Definir setores</b> para escolher os setores (até 2) e a sigla escrita nela.</p>
-    <p id="mpAvisoProvisorio" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><i class="fa-solid fa-triangle-exclamation"></i> Planta provisória.</p>
-    <!-- Palco: a planta inteira cabe na tela; zoom pelos botões, pinça (celular) ou Ctrl + roda do mouse; arrastar move quando ampliado -->
-    <div class="relative rounded-lg border border-gray-200 overflow-hidden">
-      <div id="mpPalco" class="mp-palco"><div id="mpPlanta" class="w-full h-full"></div></div>
-      <div class="absolute top-2 right-2 flex flex-col gap-1.5" role="group" aria-label="Zoom do mapa">
-        <button type="button" onclick="mpZoomBotao(1.5)" title="Aproximar" aria-label="Aproximar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
-        <button type="button" onclick="mpZoomBotao(1/1.5)" title="Afastar" aria-label="Afastar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
-        <button type="button" onclick="mpVistaInteira()" title="Ver a planta inteira" aria-label="Ver a planta inteira" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-expand"></i></button>
-        <span id="mpZoomPct" class="text-center text-[10px] font-semibold text-gray-700 bg-white/90 rounded px-1">100%</span>
+  <!-- Os dois andares juntos: no computador o 2º à esquerda e o 1º à direita; no celular, um embaixo do outro.
+       Cada planta cabe inteira; zoom pelos botões, pinça (celular) ou Ctrl + roda do mouse; arrastar move quando ampliado. -->
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+    <div class="lg:order-2 bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 min-w-0">
+      <h2 class="text-base font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-layer-group text-amber-500"></i> 1º andar</h2>
+      <div id="mpLegenda1" class="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-gray-600"></div>
+      <div class="relative rounded-lg border border-gray-200 overflow-hidden">
+        <div id="mpPalco1" class="mp-palco"><div id="mpPlanta1" class="mp-planta w-full h-full"></div></div>
+        <div class="absolute top-2 right-2 flex flex-col gap-1.5" role="group" aria-label="Zoom do 1º andar">
+          <button type="button" onclick="mpZoomBotao(1, 1.5)" title="Aproximar" aria-label="Aproximar o 1º andar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+          <button type="button" onclick="mpZoomBotao(1, 1/1.5)" title="Afastar" aria-label="Afastar o 1º andar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+          <button type="button" onclick="mpVistaInteira(1)" title="Ver a planta inteira" aria-label="Ver o 1º andar inteiro" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-expand"></i></button>
+          <span id="mpZoomPct1" class="text-center text-[10px] font-semibold text-gray-700 bg-white/90 rounded px-1">100%</span>
+        </div>
       </div>
     </div>
-    <p class="text-[11px] text-gray-400">Zoom: botões ao lado, pinça com dois dedos no celular ou Ctrl + roda do mouse. Com o mapa ampliado, arraste para mover.</p>
+    <div class="lg:order-1 bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 min-w-0">
+      <h2 class="text-base font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-layer-group text-amber-500"></i> 2º andar</h2>
+      <div id="mpLegenda2" class="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-gray-600"></div>
+      <div class="relative rounded-lg border border-gray-200 overflow-hidden">
+        <div id="mpPalco2" class="mp-palco"><div id="mpPlanta2" class="mp-planta w-full h-full"></div></div>
+        <div class="absolute top-2 right-2 flex flex-col gap-1.5" role="group" aria-label="Zoom do 2º andar">
+          <button type="button" onclick="mpZoomBotao(2, 1.5)" title="Aproximar" aria-label="Aproximar o 2º andar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
+          <button type="button" onclick="mpZoomBotao(2, 1/1.5)" title="Afastar" aria-label="Afastar o 2º andar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-minus"></i></button>
+          <button type="button" onclick="mpVistaInteira(2)" title="Ver a planta inteira" aria-label="Ver o 2º andar inteiro" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-expand"></i></button>
+          <span id="mpZoomPct2" class="text-center text-[10px] font-semibold text-gray-700 bg-white/90 rounded px-1">100%</span>
+        </div>
+      </div>
+    </div>
   </div>
+  <p class="text-[11px] text-gray-400">Zoom: botões ao lado de cada planta, pinça com dois dedos no celular ou Ctrl + roda do mouse. Com a planta ampliada, arraste para mover.</p>
 
   <!-- MODAL DA ESTANTE -->
   <div id="mpModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mpModalTitulo">

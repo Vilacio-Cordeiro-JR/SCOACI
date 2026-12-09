@@ -140,40 +140,33 @@ function mpCaixaTexto(e) {
   return { x, y, w: Math.max(...ps.map(p => p.x + p.w)) - x, h: Math.max(...ps.map(p => p.y + p.h)) - y };
 }
 
-let mpAndar = 1, mpDados = null, mpEstanteAtual = null;
+/* Os dois andares ficam na tela ao mesmo tempo (2º à esquerda, 1º à direita; no celular um embaixo do outro).
+   Cada andar tem seus dados, sua vista (zoom) e seus elementos (sufixo do andar no id). mpAndar = andar em uso
+   na operação corrente (definido por quem chama: clique, zoom, carregamento). */
+let mpAndar = 1, mpEstanteAtual = null, mpModalAndar = 1;
+const mpDadosPor = {};
+const MP_ANDARES_TELA = [1, 2];
 
 Views.mapa = {
   aoAbrir() {
     $('mpDicaAdm').classList.toggle('hidden', !Sessao.ehAdm());
-    mpTrocarAndar(mpAndar);
+    MP_ANDARES_TELA.forEach(n => {
+      const leg = (MAPA_ANDARES[n] && MAPA_ANDARES[n].legenda) || [];
+      $('mpLegenda' + n).innerHTML = leg.map(([cor, txt]) => `<span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm border border-gray-300" style="background:${cor}"></span> ${esc(txt)}</span>`).join('');
+      mpCarregar(n);
+    });
   }
 };
 
-function mpTrocarAndar(n) {
-  mpAndar = n;
-  const ativo = 'px-3 py-2 bg-blue-600 text-white', inativo = 'px-3 py-2 bg-white text-gray-600';
-  $('mpAndar1').className = n === 1 ? ativo : inativo;
-  $('mpAndar2').className = n === 2 ? ativo : inativo;
-  $('mpAndar1').setAttribute('aria-selected', n === 1); $('mpAndar2').setAttribute('aria-selected', n === 2);
-  $('mpAvisoProvisorio').classList.toggle('hidden', !(MAPA_ANDARES[n] && MAPA_ANDARES[n].provisorio));
-  const leg = (MAPA_ANDARES[n] && MAPA_ANDARES[n].legenda) || [];
-  $('mpLegenda').innerHTML = leg.map(([cor, txt]) => `<span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm border border-gray-300" style="background:${cor}"></span> ${esc(txt)}</span>`).join('');
-  if (!MAPA_ANDARES[n]) {
-    mpDados = null;
-    $('mpPlanta').innerHTML = `<div class="py-16 text-center text-sm text-gray-400"><i class="fa-solid fa-map text-3xl mb-3 block"></i>A planta do ${n}º andar ainda não foi cadastrada.</div>`;
-    return;
-  }
-  mpCarregar();
-}
-
-async function mpCarregar() {
-  const res = await Api.chamar('mapa.carregar', { andar: mpAndar });
+async function mpCarregar(n) {
+  const res = await Api.chamar('mapa.carregar', { andar: n });
   if (!res) return;
-  mpDados = res.data;
+  mpDadosPor[n] = res.data;
+  mpAndar = n;
   mpDesenhar();
 }
 
-const mpSetores = pos => ((mpDados && mpDados.posicoes) || {})[pos] || [];
+const mpSetores = pos => ((mpDadosPor[mpAndar] && mpDadosPor[mpAndar].posicoes) || {})[pos] || [];
 const mpRotulo = id => id.toUpperCase();
 const mpSigla = s => s.sigla || s.nome;
 
@@ -230,22 +223,22 @@ function mpDesenhar() {
     </g>`;
   }).join('');
   const D = mpDim(m);
-  $('mpPalco').style.aspectRatio = `${D.w} / ${D.h}`;
-  const v = mpVista && mpVista.andar === mpAndar ? mpVista : (mpVista = { andar: mpAndar, x: D.x0, y: D.y0, w: D.w, h: D.h });
-  $('mpPlanta').innerHTML = `<svg viewBox="${v.x} ${v.y} ${v.w} ${v.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Planta do ${mpAndar}º andar do arquivo">
+  $('mpPalco' + mpAndar).style.aspectRatio = `${D.w} / ${D.h}`;
+  const v = mpVistas[mpAndar] && mpVistas[mpAndar].andar === mpAndar ? mpVistas[mpAndar] : (mpVistas[mpAndar] = { andar: mpAndar, x: D.x0, y: D.y0, w: D.w, h: D.h });
+  $('mpPlanta' + mpAndar).innerHTML = `<svg viewBox="${v.x} ${v.y} ${v.w} ${v.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Planta do ${mpAndar}º andar do arquivo">
     <rect class="mp-chao" x="0" y="0" width="${m.largura}" height="${m.altura}"></rect>${salas}${estantes}</svg>`;
   mpAplicarVista();
 }
 
 /* ------------------------------------------------------------------ zoom e arrastar
    A vista é o viewBox do SVG: zoom = viewBox menor; arrastar = mover o viewBox. Vai de 100% a 800%. */
-let mpVista = null;
+const mpVistas = {};
 const MP_ZOOM_MAX = 8;
-const mpSvg = () => $('mpPlanta').querySelector('svg');
+const mpSvg = () => $('mpPlanta' + mpAndar).querySelector('svg');
 
 function mpAplicarVista() {
-  const svg = mpSvg(), m = MAPA_ANDARES[mpAndar]; if (!svg || !m || !mpVista) return;
-  const v = mpVista;
+  const svg = mpSvg(), m = MAPA_ANDARES[mpAndar]; if (!svg || !m || !mpVistas[mpAndar]) return;
+  const v = mpVistas[mpAndar];
   const D = mpDim(m);
   v.w = Math.min(D.w, Math.max(D.w / MP_ZOOM_MAX, v.w));
   v.h = v.w * D.h / D.w;
@@ -253,8 +246,8 @@ function mpAplicarVista() {
   v.y = Math.min(D.y0 + D.h - v.h, Math.max(D.y0, v.y));
   svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
   const pct = Math.round(D.w / v.w * 100);
-  $('mpZoomPct').textContent = pct + '%';
-  $('mpPalco').classList.toggle('ampliado', pct > 100);
+  $('mpZoomPct' + mpAndar).textContent = pct + '%';
+  $('mpPalco' + mpAndar).classList.toggle('ampliado', pct > 100);
 }
 
 // ponto da tela -> coordenada da planta
@@ -265,8 +258,8 @@ function mpPonto(cx, cy) {
 }
 
 function mpZoom(fator, px, py) {
-  const m = MAPA_ANDARES[mpAndar]; if (!m || !mpVista) return;
-  const v = mpVista;
+  const m = MAPA_ANDARES[mpAndar]; if (!m || !mpVistas[mpAndar]) return;
+  const v = mpVistas[mpAndar];
   if (px == null) { px = v.x + v.w / 2; py = v.y + v.h / 2; }
   const D = mpDim(m);
   const novaW = Math.min(D.w, Math.max(D.w / MP_ZOOM_MAX, v.w / fator));
@@ -274,8 +267,9 @@ function mpZoom(fator, px, py) {
   v.x = px - (px - v.x) * k; v.y = py - (py - v.y) * k; v.w = novaW;
   mpAplicarVista();
 }
-const mpZoomBotao = f => mpZoom(f);
-function mpVistaInteira() { const m = MAPA_ANDARES[mpAndar]; if (!m) return; const D = mpDim(m); mpVista = { andar: mpAndar, x: D.x0, y: D.y0, w: D.w, h: D.h }; mpAplicarVista(); }
+const mpZoomBotao = (n, f) => { mpAndar = n; mpZoom(f); };
+function mpVistaInteira(n) {
+  if (n) mpAndar = n; const m = MAPA_ANDARES[mpAndar]; if (!m) return; const D = mpDim(m); mpVistas[mpAndar] = { andar: mpAndar, x: D.x0, y: D.y0, w: D.w, h: D.h }; mpAplicarVista(); }
 // tamanho total do desenho: planta + faixas de fora (nomes das portas)
 function mpDim(m) {
   const g = m.margem || {};
@@ -285,9 +279,10 @@ function mpDim(m) {
 // Ponteiros (mouse e toque): 1 dedo arrasta quando ampliado; 2 dedos fazem pinça. Arrastar não abre a estante.
 const mpToques = new Map();
 let mpPinca = null, mpArrastou = false;
-function mpIniciarGestos() {
-  const palco = $('mpPalco');
+function mpIniciarGestos(n) {
+  const palco = $('mpPalco' + n);
   palco.addEventListener('pointerdown', ev => {
+    mpAndar = n;
     mpToques.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
     mpArrastou = false;
     if (mpToques.size === 2) {
@@ -296,7 +291,7 @@ function mpIniciarGestos() {
     }
   });
   palco.addEventListener('pointermove', ev => {
-    const ant = mpToques.get(ev.pointerId); if (!ant || !mpVista) return;
+    const ant = mpToques.get(ev.pointerId); if (!ant || !mpVistas[mpAndar]) return;
     const atual = { x: ev.clientX, y: ev.clientY };
     if (mpToques.size === 2 && mpPinca) {
       mpToques.set(ev.pointerId, atual);
@@ -307,9 +302,9 @@ function mpIniciarGestos() {
       mpPinca.d = d; mpArrastou = true;
       return;
     }
-    if (!$('mpPalco').classList.contains('ampliado')) { mpToques.set(ev.pointerId, atual); return; }
+    if (!palco.classList.contains('ampliado')) { mpToques.set(ev.pointerId, atual); return; }
     const p0 = mpPonto(ant.x, ant.y), p1 = mpPonto(atual.x, atual.y);
-    if (p0 && p1) { mpVista.x -= p1.x - p0.x; mpVista.y -= p1.y - p0.y; mpAplicarVista(); }
+    if (p0 && p1) { mpVistas[mpAndar].x -= p1.x - p0.x; mpVistas[mpAndar].y -= p1.y - p0.y; mpAplicarVista(); }
     if (Math.abs(atual.x - ant.x) + Math.abs(atual.y - ant.y) > 2) {
       if (!mpArrastou) { mpArrastou = true; palco.setPointerCapture(ev.pointerId); }
       palco.classList.add('arrastando');
@@ -327,6 +322,7 @@ function mpIniciarGestos() {
   // Ctrl + roda (e pinça do touchpad, que chega como Ctrl + roda) aproxima/afasta no ponto do mouse
   palco.addEventListener('wheel', ev => {
     if (!ev.ctrlKey && !ev.metaKey) return;
+    mpAndar = n;
     ev.preventDefault();
     const c = mpPonto(ev.clientX, ev.clientY);
     if (c) mpZoom(ev.deltaY < 0 ? 1.2 : 1 / 1.2, c.x, c.y);
@@ -337,7 +333,7 @@ function mpIniciarGestos() {
 function mpAbrirEstante(pos) {
   const l = mpSetores(pos), adm = Sessao.ehAdm();
   if (!l.length && !adm) return;
-  mpEstanteAtual = pos;
+  mpEstanteAtual = pos; mpModalAndar = mpAndar;
   $('mpModalTitulo').innerHTML = `<i class="fa-solid fa-layer-group text-amber-500"></i> Estante ${esc(mpRotulo(pos))}`;
   $('mpModalSub').textContent = `${mpAndar}º andar · ${l.length ? l.length + ' setor(es)' : 'sem setor definido'}`;
   $('mpModalCorpo').innerHTML = l.length ? l.map(s => `
@@ -389,12 +385,12 @@ function mpSiglaSugerida(nome) {
 
 // Em que outra estante este setor já está (aviso, não bloqueia).
 function mpOutraEstante(setorId) {
-  const pos = Object.keys((mpDados && mpDados.posicoes) || {}).filter(p => p !== mpEstanteAtual && mpSetores(p).some(s => Number(s.id) === Number(setorId)));
+  const pos = Object.keys((mpDadosPor[mpAndar] && mpDadosPor[mpAndar].posicoes) || {}).filter(p => p !== mpEstanteAtual && mpSetores(p).some(s => Number(s.id) === Number(setorId)));
   return pos.map(mpRotulo).join(', ');
 }
 
 function mpLinhaEdicao(i, atual) {
-  const opcoes = '<option value="">— nenhum —</option>' + ((mpDados && mpDados.setores) || [])
+  const opcoes = '<option value="">— nenhum —</option>' + ((mpDadosPor[mpAndar] && mpDadosPor[mpAndar].setores) || [])
     .map(s => `<option value="${Number(s.id)}"${atual && Number(atual.id) === Number(s.id) ? ' selected' : ''}>${esc(s.sigla ? s.sigla + ' – ' : '')}${esc(s.nome)}</option>`).join('');
   return `
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
@@ -430,7 +426,7 @@ function mpAvisar(i) {
 
 function mpEscolheuSetor(i) {
   const id = $('mpEdSetor' + i).value;
-  const s = ((mpDados && mpDados.setores) || []).find(x => String(x.id) === id);
+  const s = ((mpDadosPor[mpAndar] && mpDadosPor[mpAndar].setores) || []).find(x => String(x.id) === id);
   $('mpEdSigla' + i).value = s ? (s.sigla || mpSiglaSugerida(s.nome)) : '';
   mpAvisar(i);
 }
@@ -447,10 +443,11 @@ async function mpSalvar() {
   const setores = [1, 2].map(i => ({ id: $('mpEdSetor' + i).value, sigla: $('mpEdSigla' + i).value }))
     .filter(s => s.id);
   if (setores.length === 2 && setores[0].id === setores[1].id) { Modal.erro('Escolha dois setores diferentes.'); return; }
-  const pos = mpEstanteAtual;
-  const res = await Api.chamar('mapa.salvar', { andar: mpAndar, posicao: pos, setores }, { sucesso: true });
+  const pos = mpEstanteAtual, andar = mpModalAndar;
+  const res = await Api.chamar('mapa.salvar', { andar, posicao: pos, setores }, { sucesso: true });
   if (!res) return;
-  await mpCarregar();
+  await mpCarregar(andar);
+  mpAndar = andar;
   mpAbrirEstante(pos);
 }
 
@@ -600,18 +597,20 @@ async function mpBaixarPdf() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  const p = $('mpPlanta'); if (!p) return;
-  mpIniciarGestos();
-  p.addEventListener('click', ev => {
-    if (mpArrastou) { mpArrastou = false; return; } // foi arraste/pinça, não toque
-    const g = ev.target.closest('.mp-estante'); if (g) mpAbrirEstante(g.dataset.pos);
-  });
-  p.addEventListener('keydown', ev => {
-    if (ev.key !== 'Enter' && ev.key !== ' ') return;
-    const g = ev.target.closest('.mp-estante'); if (!g) return;
-    ev.preventDefault(); mpAbrirEstante(g.dataset.pos);
+  MP_ANDARES_TELA.forEach(n => {
+    const p = $('mpPlanta' + n); if (!p) return;
+    mpIniciarGestos(n);
+    p.addEventListener('click', ev => {
+      if (mpArrastou) { mpArrastou = false; return; } // foi arraste/pinça, não toque
+      const g = ev.target.closest('.mp-estante'); if (g) { mpAndar = n; mpAbrirEstante(g.dataset.pos); }
+    });
+    p.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      const g = ev.target.closest('.mp-estante'); if (!g) return;
+      ev.preventDefault(); mpAndar = n; mpAbrirEstante(g.dataset.pos);
+    });
   });
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('mpModal').classList.contains('hidden')) mpFechar(); });
-  window.addEventListener('sca-tema', () => { if (mpDados) mpDesenhar(); });
+  window.addEventListener('sca-tema', () => MP_ANDARES_TELA.forEach(n => { if (mpDadosPor[n]) { mpAndar = n; mpDesenhar(); } }));
 });
 </script>
