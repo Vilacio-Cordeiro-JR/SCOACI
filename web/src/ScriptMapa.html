@@ -81,9 +81,8 @@ const MAPA_ANDARES = {
       { tipo: 'mp-almoxarq', x: 1031, y: 945, w: 129, h: 107, rotulo: 'Almox. arquivo', claro: true, tam: 15 }
     ],
     estantes: [
-      { id: 'p01', x: 1023, y: 5, w: 45, h: 655 },
-      { id: 'p02', x: 1068, y: 2, w: 702, h: 43 },
-      { id: 'p03', x: 1725, y: 45, w: 45, h: 350 },
+      // estante em U em volta de tudo (parede esquerda, fundo e direita): um setor só; sigla escrita no fundo
+      { id: 'p01', partes: [{ x: 1023, y: 5, w: 45, h: 655 }, { x: 1068, y: 2, w: 702, h: 43 }, { x: 1725, y: 45, w: 45, h: 350 }], texto: { x: 1068, y: 2, w: 657, h: 43 }, textoClaro: true },
       { id: 'u01', partes: [{ x: 1169, y: 131, w: 146, h: 41 }, { x: 1170, y: 172, w: 16, h: 374 }, { x: 1299, y: 172, w: 16, h: 374 }], texto: { x: 1186, y: 172, w: 113, h: 374 } },
       { id: 'u02', partes: [{ x: 1324, y: 131, w: 146, h: 41 }, { x: 1325, y: 172, w: 16, h: 374 }, { x: 1454, y: 172, w: 16, h: 374 }], texto: { x: 1341, y: 172, w: 113, h: 374 } },
       { id: 'u03', partes: [{ x: 1479, y: 131, w: 146, h: 41 }, { x: 1480, y: 172, w: 16, h: 374 }, { x: 1609, y: 172, w: 16, h: 374 }], texto: { x: 1496, y: 172, w: 113, h: 374 } },
@@ -225,9 +224,9 @@ function mpDesenhar() {
     return `<g class="mp-estante ${ocupada ? 'ocupada' : 'vazia'}${interativa ? '' : ' ro'}" data-pos="${e.id}"
       ${interativa ? `tabindex="0" role="button" aria-label="Estante ${mpRotulo(e.id)}: ${esc(nomes)}"` : 'aria-hidden="true"'}>
       <title>Estante ${mpRotulo(e.id)} — ${esc(nomes)}</title>
-      ${e.texto ? `<rect class="mp-alvo" x="${e.texto.x}" y="${e.texto.y}" width="${e.texto.w}" height="${e.texto.h}"></rect>` : ''}
+ ${e.texto && !e.textoClaro ? `<rect class="mp-alvo" x="${e.texto.x}" y="${e.texto.y}" width="${e.texto.w}" height="${e.texto.h}"></rect>` : ''}
       ${mpPartes(e).map(p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"></rect>`).join('')}
-      ${texto ? mpTexto(mpCaixaTexto(e), texto, (ocupada ? '' : 'mais') + (e.texto ? ' escuro' : '')) : ''}
+      ${texto ? mpTexto(mpCaixaTexto(e), texto, (ocupada ? '' : 'mais') + (e.texto && !e.textoClaro ? ' escuro' : '')) : ''}
     </g>`;
   }).join('');
   const D = mpDim(m);
@@ -541,7 +540,7 @@ function mpPdfConteudo(dadosPorAndar) {
       let tam = Math.min(curto * 0.5, 14);
       const larg = mpLarguraTexto(txt, tam);
       if (larg > longo * 0.9) tam *= (longo * 0.9) / larg;
-      texto(txt, X(cx_.x + cx_.w / 2), Y(cx_.y + cx_.h / 2), Math.max(tam, 3.5), e.texto ? MP_CORES_PDF.tinta : MP_CORES_PDF.branco, { alinhar: 'centro', meio: true, vertical });
+      texto(txt, X(cx_.x + cx_.w / 2), Y(cx_.y + cx_.h / 2), Math.max(tam, 3.5), e.texto && !e.textoClaro ? MP_CORES_PDF.tinta : MP_CORES_PDF.branco, { alinhar: 'centro', meio: true, vertical });
     });
   });
   // legenda e rodapé

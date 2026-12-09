@@ -15,8 +15,7 @@
     #mpPlanta .mp-almoxti{fill:#499EF6}
     #mpPlanta .mp-trabalho{fill:#0066D0}
     #mpPlanta .mp-almoxarq{fill:#6E91C2}
-    #mpPlanta .mp-estante rect.mp-alvo{fill:transparent;stroke:none}
-    #mpPlanta .mp-estante:hover rect.mp-alvo{fill:rgba(31,58,104,.12)}
+
     #mpPlanta .mp-estante text.escuro{fill:#0B1730}
     #mpPlanta .mp-estante text.escuro.mais{fill:#5B6275}
     #mpPlanta .mp-rh{fill:#FF99C7}
@@ -38,6 +37,9 @@
     html[data-tema=escuro] #mpPlanta .mp-estante rect{fill:#4A5468;stroke:#0a192f}
     html[data-tema=escuro] #mpPlanta .mp-estante.ocupada rect{fill:#2A3A5E}
     html[data-tema=escuro] #mpPlanta .mp-estante:hover rect{fill:#3B5A92}
+    /* área de clique no vão das estantes em U: transparente (é piso), só realça ao passar o mouse */
+    #mpPlanta .mp-estante rect.mp-alvo,#mpPlanta .mp-estante.ocupada rect.mp-alvo,html[data-tema=escuro] #mpPlanta .mp-estante rect.mp-alvo{fill:transparent;stroke:none}
+    #mpPlanta .mp-estante:hover rect.mp-alvo,#mpPlanta .mp-estante:focus-visible rect.mp-alvo{fill:rgba(31,58,104,.12);stroke:none}
   </style>
 
   <div class="flex flex-wrap justify-between items-center gap-3">
