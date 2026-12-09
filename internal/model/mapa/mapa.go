@@ -25,11 +25,13 @@ var Posicoes = map[int][]string{
 		"r01",                                                                              // ao lado do RH
 		"d01", "d02", "d03", "d04", "d05", "d06", "d07", "d08", "d09", "d10", "d11", "d12", // bloco dos corredores
 	},
-}
-
-func init() {
-	// 2º andar: provisoriamente a mesma planta do 1º (estantes independentes), até a planta real chegar.
-	Posicoes[2] = append([]string(nil), Posicoes[1]...)
+	2: {
+		"p01", "p02", "p03", // estantes de parede (esquerda, fundo, direita)
+		"u01", "u02", "u03", // estantes em U
+		"v01", "v02", // estantes avulsas ao lado dos U
+		"e01", "e02", "e03", "e04", "e05", "e06", // coluna da esquerda
+		"f01", "f02", "f03", "f04", "f05", "f06", "f07", "f08", "f09", "f10", // coluna da direita
+	},
 }
 
 func valida(andar int, posicao string) bool {

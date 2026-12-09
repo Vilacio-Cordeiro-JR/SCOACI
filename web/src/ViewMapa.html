@@ -10,7 +10,15 @@
     #mpPlanta .mp-corredor{fill:#9F81F8}
     #mpPlanta .mp-salinha{fill:#6A39FC}
     #mpPlanta .mp-arqrh{fill:#499EF6}
-    #mpPlanta .mp-porta{fill:#CCE3FD}
+    #mpPlanta .mp-porta,#mpPlanta .mp-pergolado,#mpPlanta .mp-piso,#mpPlanta .mp-escada{fill:#CCE3FD}
+    #mpPlanta .mp-degrau{fill:#B0B3B4}
+    #mpPlanta .mp-almoxti{fill:#499EF6}
+    #mpPlanta .mp-trabalho{fill:#0066D0}
+    #mpPlanta .mp-almoxarq{fill:#6E91C2}
+    #mpPlanta .mp-estante rect.mp-alvo{fill:transparent;stroke:none}
+    #mpPlanta .mp-estante:hover rect.mp-alvo{fill:rgba(31,58,104,.12)}
+    #mpPlanta .mp-estante text.escuro{fill:#0B1730}
+    #mpPlanta .mp-estante text.escuro.mais{fill:#5B6275}
     #mpPlanta .mp-rh{fill:#FF99C7}
     #mpPlanta .mp-entrada{fill:#2EE6CF;stroke:#0F8F80;stroke-width:3}
     #mpPlanta .mp-sala-txt.entrada{fill:#0B5C53;opacity:1}
@@ -44,17 +52,9 @@
   </div>
 
   <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3">
-    <div class="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-gray-600">
-      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#3E4452"></span> Estante com setor (toque para ver as caixas)</span>
-      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#686868"></span> Estante sem setor</span>
-      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#9F81F8"></span> Corredor das prateleiras</span>
-      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#6A39FC"></span> Salinha do arquivo</span>
-      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#499EF6"></span> Arquivo do RH</span>
-      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#FF99C7"></span> RH</span>
-      <span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm" style="background:#2EE6CF"></span> Porta de entrada (rua e almoxarifado)</span>
-    </div>
+    <div id="mpLegenda" class="flex flex-wrap gap-x-4 gap-y-2 text-[11px] text-gray-600"></div>
     <p id="mpDicaAdm" class="hidden text-[11px] text-gray-500"><i class="fa-solid fa-pen text-blue-600"></i> Como ADM, toque numa estante e use <b>Definir setores</b> para escolher os setores (até 2) e a sigla escrita nela.</p>
-    <p id="mpAvisoProvisorio" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><i class="fa-solid fa-triangle-exclamation"></i> Planta provisória: cópia do 1º andar até a planta do 2º andar ser cadastrada. Os setores de cada andar são definidos separadamente.</p>
+    <p id="mpAvisoProvisorio" class="hidden text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2"><i class="fa-solid fa-triangle-exclamation"></i> Planta provisória.</p>
     <!-- Palco: a planta inteira cabe na tela; zoom pelos botões, pinça (celular) ou Ctrl + roda do mouse; arrastar move quando ampliado -->
     <div class="relative rounded-lg border border-gray-200 overflow-hidden">
       <div id="mpPalco" class="mp-palco"><div id="mpPlanta" class="w-full h-full"></div></div>

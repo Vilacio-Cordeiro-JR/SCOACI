@@ -3,60 +3,143 @@
    Estantes cinza são clicáveis: mostram os setores (1 ou 2) e as caixas. O ADM define os setores e a sigla,
    que aparece escrita na estante, na mesma orientação dela (estante em pé = texto em pé).
    Os ids das estantes precisam bater com mapa.Posicoes no servidor. */
+/* Plantas no sistema de coordenadas das imagens originais (1775×1943 px), como o arquivo desenha.
+   girar180: a tela mostra a planta girada 180° (pedido do arquivo); os ids das estantes são da estante física.
+   Estante pode ter várias partes (estante em U) e uma caixa própria para a sigla (texto). */
 const MAPA_ANDARES = {
-  // Planta girada 180° em relação à primeira versão: os ids das estantes continuam presos à mesma estante física
-  // (setores já definidos não mudam de lugar). D01 é a de baixo do bloco dos corredores; D12, a de cima.
   1: {
-    largura: 1775, altura: 1943,
-    margem: { dir: 64, baixo: 64 }, // faixa fora da planta para os nomes das portas
+    largura: 1775, altura: 1943, girar180: true,
+    margem: { esq: 64, topo: 64 }, // faixas fora da planta para os nomes das portas
+    legenda: [['#3E4452', 'Estante com setor (toque para ver as caixas)'], ['#686868', 'Estante sem setor'], ['#9F81F8', 'Corredor das prateleiras'], ['#6A39FC', 'Salinha do arquivo'], ['#499EF6', 'Arquivo do RH'], ['#FF99C7', 'RH'], ['#CCE3FD', 'Pergolado'], ['#2EE6CF', 'Porta de entrada (rua e almoxarifado)']],
     salas: [
-      { tipo: 'mp-corredor', x: 0, y: 56, w: 749, h: 71, rotulo: 'Corredor 1' },
-      { tipo: 'mp-corredor', x: 0, y: 233, w: 749, h: 71, rotulo: 'Corredor 2' },
-      { tipo: 'mp-corredor', x: 0, y: 410, w: 749, h: 70, rotulo: 'Corredor 3' },
-      { tipo: 'mp-corredor', x: 0, y: 586, w: 749, h: 71, rotulo: 'Corredor 4' },
-      { tipo: 'mp-corredor', x: 0, y: 763, w: 749, h: 71, rotulo: 'Corredor 5' },
-      { tipo: 'mp-corredor', x: 0, y: 940, w: 749, h: 70, rotulo: 'Corredor 6' },
-      { tipo: 'mp-corredor', x: 0, y: 1116, w: 749, h: 71, rotulo: 'Corredor 7' },
-      { tipo: 'mp-corredor', x: 0, y: 1293, w: 749, h: 70, rotulo: 'Corredor 8' },
-      { tipo: 'mp-corredor', x: 0, y: 1469, w: 749, h: 71, rotulo: 'Corredor 9' },
-      { tipo: 'mp-corredor', x: 0, y: 1646, w: 749, h: 70, rotulo: 'Corredor 10' },
-      { tipo: 'mp-corredor', x: 0, y: 1822, w: 749, h: 71, rotulo: 'Corredor 11' },
-      { tipo: 'mp-salinha',  x: 1050, y: 1701, w: 714, h: 148, rotulo: 'Salinha do arquivo', claro: true },
-      { tipo: 'mp-arqrh', pontos: '1058,1130 1160,1130 1160,1208 1058,1208 1058,1604 1764,1604 1764,1130', rotulo: 'Arquivo do RH', cx: 1411, cy: 1382, claro: true },
-      { tipo: 'mp-porta',    x: 1491, y: 1089, w: 264, h: 25 },
-      { tipo: 'mp-rh',       x: 1006, y: 5,    w: 747, h: 538, rotulo: 'RH' },
-      // portas de entrada do arquivo (turquesa)
-      { tipo: 'mp-entrada',  x: 1756, y: 1080, w: 18, h: 64, rotulo: 'Entrada da rua', lx: 1807, ly: 1112, vertical: true, tam: 30 },
-      { tipo: 'mp-entrada',  x: 940,  y: 1920, w: 106, h: 22, rotulo: 'Entrada do almoxarifado', lx: 993, ly: 1975, tam: 30 }
+      { tipo: 'mp-corredor', x: 1026, y: 49, w: 749, h: 71, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 226, w: 749, h: 70, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 402, w: 749, h: 71, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 579, w: 749, h: 70, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 755, w: 749, h: 71, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 932, w: 749, h: 70, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 1108, w: 749, h: 71, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 1285, w: 749, h: 71, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 1462, w: 749, h: 70, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 1638, w: 749, h: 71, rotulo: 'Corredor' },
+      { tipo: 'mp-corredor', x: 1026, y: 1815, w: 749, h: 71, rotulo: 'Corredor' },
+      { tipo: 'mp-salinha', x: 10, y: 93, w: 714, h: 148, rotulo: 'Salinha do arquivo', claro: true },
+      { tipo: 'mp-arqrh', pontos: '10,338 716,338 716,734 614,734 614,812 45,812 45,703 10,703', rotulo: 'Arquivo do RH', cx: 363, cy: 560, claro: true },
+      { tipo: 'mp-pergolado', x: 10, y: 828, w: 273, h: 25, rotulo: 'Pergolado', tam: 18 },
+      { tipo: 'mp-rh', x: 21, y: 1399, w: 747, h: 538, rotulo: 'RH' },
+      // portas de entrada (turquesa); o nome fica fora da planta, paralelo à porta,
+      { tipo: 'mp-entrada', x: 10, y: 712, w: 25, h: 96, rotulo: 'Entrada da rua', lx: -32, ly: 760, vertical: true, tam: 30 },
+      { tipo: 'mp-entrada', x: 736, y: 11, w: 96, h: 25, rotulo: 'Entrada do almoxarifado', lx: 784, ly: -32, tam: 30 }
     ],
     estantes: [
-      { id: 'a01', x: 1053, y: 1854, w: 721, h: 77 },
-      { id: 'a02', x: 1053, y: 1619, w: 721, h: 77 },
-      { id: 'm01', x: 1659, y: 591, w: 72, h: 371 },
-      { id: 'm02', x: 1523, y: 591, w: 72, h: 371 },
-      { id: 'm03', x: 1079, y: 999, w: 371, h: 71 },
-      { id: 'm04', x: 1079, y: 863, w: 371, h: 71 },
-      { id: 'm05', x: 1079, y: 728, w: 371, h: 71 },
-      { id: 'm06', x: 1079, y: 591, w: 371, h: 72 },
-      { id: 'c01', x: 860, y: 618, w: 71, h: 1285 },
-      { id: 'r01', x: 941, y: 0, w: 48, h: 550 },
-      { id: 'd01', x: 7, y: 1898, w: 752, h: 44 },
-      { id: 'd02', x: 7, y: 1721, w: 752, h: 96 },
-      { id: 'd03', x: 7, y: 1545, w: 752, h: 96 },
-      { id: 'd04', x: 7, y: 1368, w: 752, h: 96 },
-      { id: 'd05', x: 7, y: 1192, w: 752, h: 96 },
-      { id: 'd06', x: 7, y: 1015, w: 752, h: 96 },
-      { id: 'd07', x: 7, y: 839, w: 752, h: 96 },
-      { id: 'd08', x: 7, y: 662, w: 752, h: 96 },
-      { id: 'd09', x: 7, y: 485, w: 752, h: 96 },
-      { id: 'd10', x: 7, y: 309, w: 752, h: 96 },
-      { id: 'd11', x: 7, y: 132, w: 752, h: 96 },
-      { id: 'd12', x: 1, y: 0, w: 753, h: 51 }
+      { id: 'a01', x: 0, y: 11, w: 721, h: 77 },
+      { id: 'a02', x: 0, y: 246, w: 721, h: 77 },
+      { id: 'm01', x: 43, y: 980, w: 72, h: 371 },
+      { id: 'm02', x: 179, y: 980, w: 72, h: 371 },
+      { id: 'm03', x: 324, y: 872, w: 371, h: 71 },
+      { id: 'm04', x: 324, y: 1008, w: 371, h: 71 },
+      { id: 'm05', x: 324, y: 1143, w: 371, h: 71 },
+      { id: 'm06', x: 324, y: 1279, w: 371, h: 72 },
+      { id: 'c01', x: 843, y: 39, w: 72, h: 1285 },
+      { id: 'r01', x: 785, y: 1392, w: 48, h: 551 },
+      { id: 'd01', x: 1016, y: 0, w: 752, h: 44 },
+      { id: 'd02', x: 1016, y: 125, w: 752, h: 96 },
+      { id: 'd03', x: 1016, y: 301, w: 752, h: 96 },
+      { id: 'd04', x: 1016, y: 478, w: 752, h: 96 },
+      { id: 'd05', x: 1016, y: 654, w: 752, h: 96 },
+      { id: 'd06', x: 1016, y: 831, w: 752, h: 96 },
+      { id: 'd07', x: 1016, y: 1007, w: 752, h: 96 },
+      { id: 'd08', x: 1016, y: 1184, w: 752, h: 96 },
+      { id: 'd09', x: 1016, y: 1361, w: 752, h: 96 },
+      { id: 'd10', x: 1016, y: 1537, w: 752, h: 96 },
+      { id: 'd11', x: 1016, y: 1714, w: 752, h: 96 },
+      { id: 'd12', x: 1021, y: 1891, w: 753, h: 52 }
     ]
   },
-  2: null // provisório: cópia do 1º andar (abaixo), até a planta do 2º andar chegar
+  2: {
+    largura: 1775, altura: 1943, girar180: true,
+    legenda: [['#3E4452', 'Estante com setor (toque para ver as caixas)'], ['#686868', 'Estante sem setor'], ['#CCE3FD', 'Arquivo (piso) e escada'], ['#0066D0', 'Área de trabalho'], ['#6E91C2', 'Almoxarifado do arquivo'], ['#499EF6', 'Almoxarifado da TI']],
+    salas: [
+      { tipo: 'mp-almoxti', x: 10, y: 10, w: 706, h: 645, rotulo: 'Almoxarifado da TI', claro: true },
+      { tipo: 'mp-piso', x: 1023, y: 45, w: 752, h: 1898 },
+      { tipo: 'mp-piso', x: 423, y: 675, w: 602, h: 95 },
+      { tipo: 'mp-escada', x: 10, y: 675, w: 413, h: 95 },
+      { tipo: 'mp-degrau', x: 112, y: 675, w: 10, h: 95 },
+      { tipo: 'mp-degrau', x: 136, y: 675, w: 12, h: 95 },
+      { tipo: 'mp-degrau', x: 162, y: 675, w: 10, h: 95 },
+      { tipo: 'mp-degrau', x: 186, y: 675, w: 12, h: 95 },
+      { tipo: 'mp-degrau', x: 212, y: 675, w: 11, h: 95 },
+      { tipo: 'mp-degrau', x: 237, y: 675, w: 12, h: 95 },
+      { tipo: 'mp-degrau', x: 263, y: 675, w: 10, h: 95 },
+      { tipo: 'mp-degrau', x: 287, y: 675, w: 12, h: 95 },
+      { tipo: 'mp-degrau', x: 313, y: 675, w: 10, h: 95 },
+      { tipo: 'mp-degrau', x: 337, y: 675, w: 12, h: 95 },
+      { tipo: 'mp-degrau', x: 363, y: 675, w: 10, h: 95 },
+      { tipo: 'mp-degrau', x: 387, y: 675, w: 12, h: 95 },
+      { tipo: 'mp-degrau', x: 413, y: 675, w: 10, h: 95 },
+      { tipo: 'mp-trabalho', x: 1032, y: 790, w: 239, h: 145, rotulo: 'Área de trabalho', claro: true, tam: 28 },
+      { tipo: 'mp-almoxarq', x: 1031, y: 945, w: 129, h: 107, rotulo: 'Almox. arquivo', claro: true, tam: 15 }
+    ],
+    estantes: [
+      { id: 'p01', x: 1023, y: 5, w: 45, h: 655 },
+      { id: 'p02', x: 1068, y: 2, w: 702, h: 43 },
+      { id: 'p03', x: 1725, y: 45, w: 45, h: 350 },
+      { id: 'u01', partes: [{ x: 1169, y: 131, w: 146, h: 41 }, { x: 1170, y: 172, w: 16, h: 374 }, { x: 1299, y: 172, w: 16, h: 374 }], texto: { x: 1186, y: 172, w: 113, h: 374 } },
+      { id: 'u02', partes: [{ x: 1324, y: 131, w: 146, h: 41 }, { x: 1325, y: 172, w: 16, h: 374 }, { x: 1454, y: 172, w: 16, h: 374 }], texto: { x: 1341, y: 172, w: 113, h: 374 } },
+      { id: 'u03', partes: [{ x: 1479, y: 131, w: 146, h: 41 }, { x: 1480, y: 172, w: 16, h: 374 }, { x: 1609, y: 172, w: 16, h: 374 }], texto: { x: 1496, y: 172, w: 113, h: 374 } },
+      { id: 'v01', x: 1135, y: 179, w: 24, h: 367 },
+      { id: 'v02', x: 1631, y: 179, w: 24, h: 367 },
+      { id: 'e01', x: 1021, y: 1065, w: 295, h: 43 },
+      { id: 'e02', x: 1021, y: 1189, w: 295, h: 96 },
+      { id: 'e03', x: 1021, y: 1365, w: 295, h: 96 },
+      { id: 'e04', x: 1021, y: 1542, w: 295, h: 96 },
+      { id: 'e05', x: 1021, y: 1719, w: 295, h: 96 },
+      { id: 'e06', x: 1023, y: 1896, w: 295, h: 47 },
+      { id: 'f01', x: 1473, y: 614, w: 295, h: 43 },
+      { id: 'f02', x: 1473, y: 704, w: 295, h: 43 },
+      { id: 'f03', x: 1473, y: 791, w: 295, h: 43 },
+      { id: 'f04', x: 1473, y: 881, w: 295, h: 43 },
+      { id: 'f05', x: 1473, y: 1012, w: 295, h: 96 },
+      { id: 'f06', x: 1473, y: 1189, w: 295, h: 96 },
+      { id: 'f07', x: 1473, y: 1365, w: 295, h: 96 },
+      { id: 'f08', x: 1473, y: 1542, w: 295, h: 96 },
+      { id: 'f09', x: 1473, y: 1719, w: 295, h: 96 },
+      { id: 'f10', x: 1475, y: 1896, w: 295, h: 47 }
+    ]
+  }
 };
-MAPA_ANDARES[2] = Object.assign(JSON.parse(JSON.stringify(MAPA_ANDARES[1])), { provisorio: true });
+
+// Gira a planta 180° (coordenadas, pontos de polígono, posições de texto, margens) e numera os corredores
+// de cima para baixo na orientação final.
+function mpPrepararAndar(m) {
+  if (m.girar180) {
+    const W = m.largura, H = m.altura;
+    const r = o => { if (o.x != null && o.w != null) { o.x = W - o.x - o.w; o.y = H - o.y - o.h; } };
+    const troca = { start: 'end', end: 'start' };
+    m.salas.forEach(s => {
+      r(s);
+      if (s.pontos) s.pontos = s.pontos.split(' ').map(p => { const [x, y] = p.split(',').map(Number); return `${W - x},${H - y}`; }).join(' ');
+      if (s.cx != null) { s.cx = W - s.cx; s.cy = H - s.cy; }
+      if (s.lx != null) { s.lx = W - s.lx; s.ly = H - s.ly; }
+      if (s.ancora) s.ancora = troca[s.ancora] || s.ancora;
+    });
+    m.estantes.forEach(e => { r(e); (e.partes || []).forEach(r); if (e.texto) r(e.texto); });
+    const g = m.margem || {};
+    m.margem = { esq: g.dir || 0, dir: g.esq || 0, topo: g.baixo || 0, baixo: g.topo || 0 };
+  }
+  m.salas.filter(s => s.tipo === 'mp-corredor').sort((a, b) => a.y - b.y).forEach((s, k) => { s.rotulo = `Corredor ${k + 1}`; });
+  return m;
+}
+Object.values(MAPA_ANDARES).forEach(m => m && mpPrepararAndar(m));
+
+// partes desenhadas de uma estante e a caixa onde vai a sigla
+const mpPartes = e => e.partes || [e];
+function mpCaixaTexto(e) {
+  if (e.texto) return e.texto;
+  const ps = mpPartes(e);
+  const x = Math.min(...ps.map(p => p.x)), y = Math.min(...ps.map(p => p.y));
+  return { x, y, w: Math.max(...ps.map(p => p.x + p.w)) - x, h: Math.max(...ps.map(p => p.y + p.h)) - y };
+}
 
 let mpAndar = 1, mpDados = null, mpEstanteAtual = null;
 
@@ -74,6 +157,8 @@ function mpTrocarAndar(n) {
   $('mpAndar2').className = n === 2 ? ativo : inativo;
   $('mpAndar1').setAttribute('aria-selected', n === 1); $('mpAndar2').setAttribute('aria-selected', n === 2);
   $('mpAvisoProvisorio').classList.toggle('hidden', !(MAPA_ANDARES[n] && MAPA_ANDARES[n].provisorio));
+  const leg = (MAPA_ANDARES[n] && MAPA_ANDARES[n].legenda) || [];
+  $('mpLegenda').innerHTML = leg.map(([cor, txt]) => `<span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm border border-gray-300" style="background:${cor}"></span> ${esc(txt)}</span>`).join('');
   if (!MAPA_ANDARES[n]) {
     mpDados = null;
     $('mpPlanta').innerHTML = `<div class="py-16 text-center text-sm text-gray-400"><i class="fa-solid fa-map text-3xl mb-3 block"></i>A planta do ${n}º andar ainda não foi cadastrada.</div>`;
@@ -105,7 +190,7 @@ function mpTexto(e, texto, classe) {
   const tam = Math.max(14, Math.min(base, (longo * 0.9) / (Math.max(texto.length, 1) * 0.62)));
   const cx = e.x + e.w / 2, cy = e.y + e.h / 2;
   const rot = vertical ? ` transform="rotate(-90 ${cx} ${cy})"` : '';
-  return `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${tam.toFixed(1)}"${rot}${classe ? ` class="${classe}"` : ''}>${esc(texto)}</text>`;
+  return `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="central" font-size="${tam.toFixed(1)}"${rot}${classe.trim() ? ` class="${classe.trim()}"` : ''}>${esc(texto)}</text>`;
 }
 
 // onde e como escrever o nome de uma sala/porta (usado na tela e no PDF)
@@ -140,13 +225,14 @@ function mpDesenhar() {
     return `<g class="mp-estante ${ocupada ? 'ocupada' : 'vazia'}${interativa ? '' : ' ro'}" data-pos="${e.id}"
       ${interativa ? `tabindex="0" role="button" aria-label="Estante ${mpRotulo(e.id)}: ${esc(nomes)}"` : 'aria-hidden="true"'}>
       <title>Estante ${mpRotulo(e.id)} — ${esc(nomes)}</title>
-      <rect x="${e.x}" y="${e.y}" width="${e.w}" height="${e.h}"></rect>
-      ${texto ? mpTexto(e, texto, ocupada ? '' : 'mais') : ''}
+      ${e.texto ? `<rect class="mp-alvo" x="${e.texto.x}" y="${e.texto.y}" width="${e.texto.w}" height="${e.texto.h}"></rect>` : ''}
+      ${mpPartes(e).map(p => `<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}"></rect>`).join('')}
+      ${texto ? mpTexto(mpCaixaTexto(e), texto, (ocupada ? '' : 'mais') + (e.texto ? ' escuro' : '')) : ''}
     </g>`;
   }).join('');
   const D = mpDim(m);
   $('mpPalco').style.aspectRatio = `${D.w} / ${D.h}`;
-  const v = mpVista && mpVista.andar === mpAndar ? mpVista : (mpVista = { andar: mpAndar, x: 0, y: 0, w: D.w, h: D.h });
+  const v = mpVista && mpVista.andar === mpAndar ? mpVista : (mpVista = { andar: mpAndar, x: D.x0, y: D.y0, w: D.w, h: D.h });
   $('mpPlanta').innerHTML = `<svg viewBox="${v.x} ${v.y} ${v.w} ${v.h}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Planta do ${mpAndar}º andar do arquivo">
     <rect class="mp-chao" x="0" y="0" width="${m.largura}" height="${m.altura}"></rect>${salas}${estantes}</svg>`;
   mpAplicarVista();
@@ -164,8 +250,8 @@ function mpAplicarVista() {
   const D = mpDim(m);
   v.w = Math.min(D.w, Math.max(D.w / MP_ZOOM_MAX, v.w));
   v.h = v.w * D.h / D.w;
-  v.x = Math.min(D.w - v.w, Math.max(0, v.x));
-  v.y = Math.min(D.h - v.h, Math.max(0, v.y));
+  v.x = Math.min(D.x0 + D.w - v.w, Math.max(D.x0, v.x));
+  v.y = Math.min(D.y0 + D.h - v.h, Math.max(D.y0, v.y));
   svg.setAttribute('viewBox', `${v.x} ${v.y} ${v.w} ${v.h}`);
   const pct = Math.round(D.w / v.w * 100);
   $('mpZoomPct').textContent = pct + '%';
@@ -190,9 +276,12 @@ function mpZoom(fator, px, py) {
   mpAplicarVista();
 }
 const mpZoomBotao = f => mpZoom(f);
-function mpVistaInteira() { const m = MAPA_ANDARES[mpAndar]; if (!m) return; const D = mpDim(m); mpVista = { andar: mpAndar, x: 0, y: 0, w: D.w, h: D.h }; mpAplicarVista(); }
+function mpVistaInteira() { const m = MAPA_ANDARES[mpAndar]; if (!m) return; const D = mpDim(m); mpVista = { andar: mpAndar, x: D.x0, y: D.y0, w: D.w, h: D.h }; mpAplicarVista(); }
 // tamanho total do desenho: planta + faixas de fora (nomes das portas)
-function mpDim(m) { const g = m.margem || {}; return { w: m.largura + (g.dir || 0), h: m.altura + (g.baixo || 0) }; }
+function mpDim(m) {
+  const g = m.margem || {};
+  return { x0: -(g.esq || 0), y0: -(g.topo || 0), w: m.largura + (g.esq || 0) + (g.dir || 0), h: m.altura + (g.topo || 0) + (g.baixo || 0) };
+}
 
 // Ponteiros (mouse e toque): 1 dedo arrasta quando ampliado; 2 dedos fazem pinça. Arrastar não abre a estante.
 const mpToques = new Map();
@@ -373,10 +462,13 @@ async function mpSalvar() {
 const MP_CORES_PDF = {
   chao: [0.667, 0.698, 0.749], corredor: [0.624, 0.506, 0.973], salinha: [0.416, 0.224, 0.988],
   arqrh: [0.286, 0.620, 0.965], porta: [0.800, 0.890, 0.992], rh: [1, 0.6, 0.78], entrada: [0.180, 0.902, 0.812],
+  piso: [0.800, 0.890, 0.992], degrau: [0.69, 0.70, 0.71], trabalho: [0, 0.4, 0.816], almoxarq: [0.431, 0.569, 0.761],
   estante: [0.408, 0.408, 0.408], ocupada: [0.243, 0.267, 0.322], borda: [0.69, 0.70, 0.71],
   branco: [1, 1, 1], tinta: [0.043, 0.090, 0.188], cinza: [0.36, 0.38, 0.46]
 };
-const MP_TIPO_COR = { 'mp-corredor': 'corredor', 'mp-salinha': 'salinha', 'mp-arqrh': 'arqrh', 'mp-porta': 'porta', 'mp-rh': 'rh', 'mp-entrada': 'entrada' };
+const MP_TIPO_COR = { 'mp-corredor': 'corredor', 'mp-salinha': 'salinha', 'mp-arqrh': 'arqrh', 'mp-porta': 'porta', 'mp-pergolado': 'porta', 'mp-rh': 'rh', 'mp-entrada': 'entrada',
+  'mp-almoxti': 'arqrh', 'mp-piso': 'piso', 'mp-escada': 'piso', 'mp-degrau': 'degrau', 'mp-trabalho': 'trabalho', 'mp-almoxarq': 'almoxarq' };
+const mpHexRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 // larguras da Helvetica-Bold (milésimos do tamanho) para centralizar os textos
 const MP_LARG = (() => {
   const t = { ' ': 278, '·': 278, '-': 333, '/': 278, '.': 278, ',': 278, '(': 333, ')': 333, 'º': 365 };
@@ -415,14 +507,14 @@ function mpPdfConteudo(dadosPorAndar) {
   const agora = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
   texto('SCOACI - Mapa do arquivo', M, A - M - 14, 16, MP_CORES_PDF.tinta);
   texto('Sistema de Controle Operacional de Arquivo Corrente e Intermediário - Prefeitura de Bertioga', M, A - M - 30, 8.5, MP_CORES_PDF.cinza, { normal: true });
-  const topo = A - M - 46, rodape = M + 34, gap = 20;
+  const topo = A - M - 46, rodape = M + 46, gap = 20;
   const largPainel = (L - 2 * M - gap) / 2, altPainel = topo - rodape - 16;
   [1, 2].forEach((andar, i) => {
     const m = MAPA_ANDARES[andar]; if (!m) return;
     const D = mpDim(m);
     const esc_ = Math.min(largPainel / D.w, altPainel / D.h);
     const w = m.largura * esc_, h = m.altura * esc_;
-    const x0 = M + i * (largPainel + gap) + (largPainel - D.w * esc_) / 2, yTopo = topo - 16;
+    const x0 = M + i * (largPainel + gap) + (largPainel - D.w * esc_) / 2 - D.x0 * esc_, yTopo = topo - 16 + D.y0 * esc_;
     texto(`${andar}º andar${m.provisorio ? ' (provisório: cópia da planta do 1º)' : ''}`, x0, topo - 10, 10, MP_CORES_PDF.tinta);
     const X = x => x0 + x * esc_, Y = y => yTopo - y * esc_;
     ret(X(0), Y(m.altura), w, h, MP_CORES_PDF.chao);
@@ -441,22 +533,31 @@ function mpPdfConteudo(dadosPorAndar) {
     const pos = (dadosPorAndar[andar] && dadosPorAndar[andar].posicoes) || {};
     m.estantes.forEach(e => {
       const l = pos[e.id] || [];
-      ret(X(e.x), Y(e.y + e.h), e.w * esc_, e.h * esc_, l.length ? MP_CORES_PDF.ocupada : MP_CORES_PDF.estante, MP_CORES_PDF.borda);
+      mpPartes(e).forEach(p => ret(X(p.x), Y(p.y + p.h), p.w * esc_, p.h * esc_, l.length ? MP_CORES_PDF.ocupada : MP_CORES_PDF.estante, MP_CORES_PDF.borda));
       if (!l.length) return;
+      const cx_ = mpCaixaTexto(e);
       const txt = l.map(mpSigla).join(' · ');
-      const vertical = e.h > e.w, longo = (vertical ? e.h : e.w) * esc_, curto = (vertical ? e.w : e.h) * esc_;
+      const vertical = cx_.h > cx_.w, longo = (vertical ? cx_.h : cx_.w) * esc_, curto = (vertical ? cx_.w : cx_.h) * esc_;
       let tam = Math.min(curto * 0.5, 14);
       const larg = mpLarguraTexto(txt, tam);
       if (larg > longo * 0.9) tam *= (longo * 0.9) / larg;
-      texto(txt, X(e.x + e.w / 2), Y(e.y + e.h / 2), Math.max(tam, 3.5), MP_CORES_PDF.branco, { alinhar: 'centro', meio: true, vertical });
+      texto(txt, X(cx_.x + cx_.w / 2), Y(cx_.y + cx_.h / 2), Math.max(tam, 3.5), e.texto ? MP_CORES_PDF.tinta : MP_CORES_PDF.branco, { alinhar: 'centro', meio: true, vertical });
     });
   });
   // legenda e rodapé
-  let lx = M;
-  [['ocupada', 'Estante com setor (sigla)'], ['estante', 'Estante sem setor'], ['corredor', 'Corredor'], ['salinha', 'Salinha do arquivo'], ['arqrh', 'Arquivo do RH'], ['rh', 'RH'], ['entrada', 'Porta de entrada']].forEach(([c, t]) => {
-    ret(lx, M + 14, 9, 9, MP_CORES_PDF[c]);
-    texto(t, lx + 13, M + 15.5, 8, MP_CORES_PDF.tinta, { normal: true });
-    lx += 22 + mpLarguraTexto(t, 8) * 0.95;
+  // legenda dos dois andares (sem repetir), em até duas linhas
+  const vistos = new Set(), itens = [];
+  [1, 2].forEach(n => ((MAPA_ANDARES[n] && MAPA_ANDARES[n].legenda) || []).forEach(([cor, t]) => {
+    const curto = t.replace(/ \(toque.*\)$/, '');
+    if (!vistos.has(curto)) { vistos.add(curto); itens.push([cor, curto]); }
+  }));
+  let lx = M, ly = M + 26;
+  itens.forEach(([cor, t]) => {
+    const larg = 22 + mpLarguraTexto(t, 8) * 0.95;
+    if (lx + larg > L - M) { lx = M; ly -= 12; }
+    ret(lx, ly, 9, 9, mpHexRgb(cor), [0.75, 0.75, 0.75]);
+    texto(t, lx + 13, ly + 1.5, 8, MP_CORES_PDF.tinta, { normal: true });
+    lx += larg;
   });
   texto(`Gerado em ${agora}`, M, M, 7, MP_CORES_PDF.cinza, { normal: true });
   ops.push('Q');
