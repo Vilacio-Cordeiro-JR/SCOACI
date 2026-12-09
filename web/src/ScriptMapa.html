@@ -147,9 +147,50 @@ let mpAndar = 1, mpEstanteAtual = null, mpModalAndar = 1;
 const mpDadosPor = {};
 const MP_ANDARES_TELA = [1, 2];
 
+// Andar visível (um por vez). Lembrado no navegador; abre no 1º na primeira vez.
+const MP_CHAVE_ANDAR = 'sca_mapa_andar';
+let mpAndarVisivel = (() => { try { return Number(localStorage.getItem(MP_CHAVE_ANDAR)) === 2 ? 2 : 1; } catch (e) { return 1; } })();
+let mpTrocando = false;
+
+function mpMostrarAndar(n) {
+  [1, 2].forEach(k => {
+    $('mpCamada' + k).classList.toggle('hidden', k !== n);
+    $('mpLegenda' + k).classList.toggle('hidden', k !== n);
+  });
+  $('mpAndarTitulo').innerHTML = `<i class="fa-solid fa-layer-group text-amber-500"></i> ${n}º andar`;
+  $('mpChave').setAttribute('aria-checked', n === 2 ? 'true' : 'false');
+  $('mpChaveRot1').className = 'text-xs ' + (n === 1 ? 'font-bold text-gray-800' : 'font-semibold text-gray-400');
+  $('mpChaveRot2').className = 'text-xs ' + (n === 2 ? 'font-bold text-gray-800' : 'font-semibold text-gray-400');
+}
+
+// Sobe (1→2) ou desce (2→1) com fade: a planta atual sai e a nova entra na direção do movimento.
+function mpAlternarAndar() {
+  if (mpTrocando) return;
+  const de = mpAndarVisivel, para = de === 1 ? 2 : 1, sentido = para > de ? 'subindo' : 'descendo';
+  const sai = $('mpCamada' + de), entra = $('mpCamada' + para);
+  mpTrocando = true;
+  mpAndarVisivel = para;
+  try { localStorage.setItem(MP_CHAVE_ANDAR, String(para)); } catch (e) {}
+  sai.classList.add('saindo', 'mp-sai-' + sentido);
+  mpMostrarAndar(para);
+  sai.classList.remove('hidden'); // continua visível (por cima) até terminar de sair
+  entra.classList.add('mp-entra-' + sentido);
+  mpAndar = para; mpAplicarVista();
+  let fim = false;
+  const terminar = () => {
+    if (fim) return; fim = true;
+    sai.classList.remove('saindo', 'mp-sai-' + sentido); sai.classList.add('hidden');
+    entra.classList.remove('mp-entra-' + sentido);
+    mpTrocando = false;
+  };
+  entra.addEventListener('animationend', terminar, { once: true });
+  setTimeout(terminar, 700); // garantia caso o navegador não dispare o fim da animação
+}
+
 Views.mapa = {
   aoAbrir() {
     $('mpDicaAdm').classList.toggle('hidden', !Sessao.ehAdm());
+    mpMostrarAndar(mpAndarVisivel);
     MP_ANDARES_TELA.forEach(n => {
       const leg = (MAPA_ANDARES[n] && MAPA_ANDARES[n].legenda) || [];
       $('mpLegenda' + n).innerHTML = leg.map(([cor, txt]) => `<span class="flex items-center gap-1.5"><span class="inline-block w-3.5 h-3.5 rounded-sm border border-gray-300" style="background:${cor}"></span> ${esc(txt)}</span>`).join('');

@@ -4,6 +4,25 @@
   <style>
     #view-mapa .mp-palco{width:100%;aspect-ratio:1839/2007;max-height:82vh;touch-action:pan-y;user-select:none;-webkit-user-select:none}
     #view-mapa .mp-palco.ampliado{touch-action:none;cursor:grab}
+    #view-mapa .mp-camada{position:relative}
+    #view-mapa .mp-camada.saindo{position:absolute;inset:0;pointer-events:none}
+    @keyframes mpEntraSubindo{from{opacity:0;transform:translateY(-4%) scale(.96)}to{opacity:1;transform:none}}
+    @keyframes mpSaiSubindo{from{opacity:1;transform:none}to{opacity:0;transform:translateY(4%) scale(1.04)}}
+    @keyframes mpEntraDescendo{from{opacity:0;transform:translateY(4%) scale(1.04)}to{opacity:1;transform:none}}
+    @keyframes mpSaiDescendo{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-4%) scale(.96)}}
+    #view-mapa .mp-entra-subindo{animation:mpEntraSubindo .42s ease-out both}
+    #view-mapa .mp-sai-subindo{animation:mpSaiSubindo .42s ease-in both}
+    #view-mapa .mp-entra-descendo{animation:mpEntraDescendo .42s ease-out both}
+    #view-mapa .mp-sai-descendo{animation:mpSaiDescendo .42s ease-in both}
+    @media (prefers-reduced-motion: reduce){
+      @keyframes mpSoFadeEntra{from{opacity:0}to{opacity:1}}
+      @keyframes mpSoFadeSai{from{opacity:1}to{opacity:0}}
+      #view-mapa .mp-entra-subindo,#view-mapa .mp-entra-descendo{animation:mpSoFadeEntra .25s linear both}
+      #view-mapa .mp-sai-subindo,#view-mapa .mp-sai-descendo{animation:mpSoFadeSai .25s linear both}
+    }
+    #mpChave[aria-checked=true] #mpTrilho{background:#1F3A68}
+    #mpChave[aria-checked=true] #mpBolinha{transform:translateX(1.75rem)}
+    html[data-tema=escuro] #mpChave[aria-checked=true] #mpTrilho{background:#d4af37}
     #view-mapa .mp-palco.arrastando{cursor:grabbing}
     .mp-planta svg{display:block;width:100%;height:100%}
     .mp-planta .mp-chao{fill:#AAB2BF}
@@ -48,13 +67,23 @@
   </div>
   <p id="mpDicaAdm" class="hidden text-[11px] text-gray-500"><i class="fa-solid fa-pen text-blue-600"></i> Como ADM, toque numa estante e use <b>Definir setores</b> para escolher os setores (até 2) e a sigla escrita nela.</p>
 
-  <!-- Os dois andares juntos: no computador o 2º à esquerda e o 1º à direita; no celular, um embaixo do outro.
+  <!-- Um andar por vez: a chave troca o andar com uma transição de "subir/descer" (fade + leve movimento).
        Cada planta cabe inteira; zoom pelos botões, pinça (celular) ou Ctrl + roda do mouse; arrastar move quando ampliado. -->
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-    <div class="lg:order-2 bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 min-w-0">
-      <h2 class="text-base font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-layer-group text-amber-500"></i> 1º andar</h2>
-      <div id="mpLegenda1" class="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-gray-600"></div>
-      <div class="relative rounded-lg border border-gray-200 overflow-hidden">
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="mpAndarTitulo" class="text-base font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-layer-group text-amber-500"></i> 1º andar</h2>
+      <button type="button" id="mpChave" role="switch" aria-checked="false" aria-label="Trocar de andar (1º ou 2º)" onclick="mpAlternarAndar()" class="flex items-center gap-2 select-none rounded-full px-1 py-1 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400">
+        <span id="mpChaveRot1" class="text-xs font-bold text-gray-800">1º andar</span>
+        <span id="mpTrilho" class="relative inline-block w-14 h-7 rounded-full bg-gray-300 transition-colors duration-300">
+          <span id="mpBolinha" class="absolute top-1 left-1 w-5 h-5 rounded-full bg-white shadow transition-transform duration-300"></span>
+        </span>
+        <span id="mpChaveRot2" class="text-xs font-semibold text-gray-400">2º andar</span>
+      </button>
+    </div>
+    <div id="mpLegenda1" class="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-gray-600"></div>
+    <div id="mpLegenda2" class="hidden flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-gray-600"></div>
+    <div id="mpPalcoAndares" class="relative rounded-lg border border-gray-200 overflow-hidden">
+      <div id="mpCamada1" class="mp-camada" aria-label="Planta do 1º andar">
         <div id="mpPalco1" class="mp-palco"><div id="mpPlanta1" class="mp-planta w-full h-full"></div></div>
         <div class="absolute top-2 right-2 flex flex-col gap-1.5" role="group" aria-label="Zoom do 1º andar">
           <button type="button" onclick="mpZoomBotao(1, 1.5)" title="Aproximar" aria-label="Aproximar o 1º andar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
@@ -63,11 +92,7 @@
           <span id="mpZoomPct1" class="text-center text-[10px] font-semibold text-gray-700 bg-white/90 rounded px-1">100%</span>
         </div>
       </div>
-    </div>
-    <div class="lg:order-1 bg-white rounded-xl shadow-sm border border-gray-200 p-4 space-y-3 min-w-0">
-      <h2 class="text-base font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-layer-group text-amber-500"></i> 2º andar</h2>
-      <div id="mpLegenda2" class="flex flex-wrap gap-x-3 gap-y-1.5 text-[11px] text-gray-600"></div>
-      <div class="relative rounded-lg border border-gray-200 overflow-hidden">
+      <div id="mpCamada2" class="mp-camada hidden" aria-label="Planta do 2º andar">
         <div id="mpPalco2" class="mp-palco"><div id="mpPlanta2" class="mp-planta w-full h-full"></div></div>
         <div class="absolute top-2 right-2 flex flex-col gap-1.5" role="group" aria-label="Zoom do 2º andar">
           <button type="button" onclick="mpZoomBotao(2, 1.5)" title="Aproximar" aria-label="Aproximar o 2º andar" class="w-10 h-10 rounded-lg bg-white/90 hover:bg-white border border-gray-300 text-gray-700 shadow flex items-center justify-center"><i class="fa-solid fa-magnifying-glass-plus"></i></button>
@@ -77,8 +102,8 @@
         </div>
       </div>
     </div>
+    <p class="text-[11px] text-gray-400">Use a chave para subir ou descer de andar. Zoom: botões ao lado da planta, pinça com dois dedos no celular ou Ctrl + roda do mouse. Com a planta ampliada, arraste para mover.</p>
   </div>
-  <p class="text-[11px] text-gray-400">Zoom: botões ao lado de cada planta, pinça com dois dedos no celular ou Ctrl + roda do mouse. Com a planta ampliada, arraste para mover.</p>
 
   <!-- MODAL DA ESTANTE -->
   <div id="mpModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm hidden z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mpModalTitulo">
