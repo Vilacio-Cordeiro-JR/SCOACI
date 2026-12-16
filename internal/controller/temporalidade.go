@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -97,7 +98,7 @@ func (m *moduloTT) arquivo(nome string) (*ttArquivo, error) {
 		return nil, err
 	}
 	if nome == "index.html" {
-		dados = injetarPonteTT(dados)
+		dados = m.versionarReferencias(injetarPonteTT(dados))
 	}
 	soma := sha256.Sum256(dados)
 	a := &ttArquivo{dados: dados, etag: `"` + hex.EncodeToString(soma[:8]) + `"`, tipo: mime.TypeByExtension(path.Ext(nome))}
@@ -115,6 +116,29 @@ func (m *moduloTT) arquivo(nome string) (*ttArquivo, error) {
 	}
 	m.arquivos[nome] = a
 	return a, nil
+}
+
+var reRefLocalTT = regexp.MustCompile(`(src|href)="([A-Za-z0-9_][A-Za-z0-9_./-]*\.(?:js|css))"`)
+
+// versionarReferencias acrescenta ?v=<hash do arquivo> aos scripts e estilos locais da página. Assim um deploy
+// novo nunca roda com a ponte ou os scripts antigos guardados no cache do navegador.
+func (m *moduloTT) versionarReferencias(html []byte) []byte {
+	return reRefLocalTT.ReplaceAllFunc(html, func(ref []byte) []byte {
+		sm := reRefLocalTT.FindSubmatch(ref)
+		nome := string(sm[2])
+		var b []byte
+		var err error
+		if p, ok := strings.CutPrefix(nome, "_scoaci/"); ok {
+			b, err = fs.ReadFile(m.ponte, p)
+		} else {
+			b, err = fs.ReadFile(m.origem, nome)
+		}
+		if err != nil {
+			return ref
+		}
+		soma := sha256.Sum256(b)
+		return []byte(string(sm[1]) + `="` + nome + "?v=" + hex.EncodeToString(soma[:4]) + `"`)
+	})
 }
 
 // injetarPonteTT põe a ponte (tema antes da pintura + estilo da marca) no <head> da página da tabela.
@@ -182,8 +206,9 @@ func (a *App) ttArquivo(w http.ResponseWriter, r *http.Request) {
 	}
 	h := w.Header()
 	if nome != "index.html" {
-		// Muda só a cada deploy: o navegador revalida por ETag depois de 1 h (resposta 304, sem baixar de novo).
-		h.Set("Cache-Control", "private, max-age=3600")
+		// Sempre revalida pelo ETag: sem mudança a resposta é um 304 pequeno; com deploy novo chega o arquivo novo
+		// (os JSONs são pedidos pelo app.js sem versão no endereço, então cache "cego" deixaria dados velhos).
+		h.Set("Cache-Control", "private, no-cache")
 	}
 	if nome == "index.html" {
 		h.Set("Content-Security-Policy", cspTT)

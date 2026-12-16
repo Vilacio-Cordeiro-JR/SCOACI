@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -45,7 +46,8 @@ func TestTemporalidadeSoComSessao(t *testing.T) {
 
 	c.entrar("Administrador", "1234")
 	resp, b := c.req("GET", "/app/temporalidade/", nil, nil)
-	if resp.StatusCode != 200 || !strings.Contains(string(b), `_scoaci/scoaci.js`) || !strings.Contains(string(b), "SCOACI · ") {
+	if resp.StatusCode != 200 || !regexp.MustCompile(`src="_scoaci/scoaci\.js\?v=[0-9a-f]{8}"`).Match(b) ||
+		!regexp.MustCompile(`src="app\.js\?v=[0-9a-f]{8}"`).Match(b) || !strings.Contains(string(b), "SCOACI · ") {
 		t.Fatalf("página com sessão: %d", resp.StatusCode)
 	}
 	if csp := resp.Header.Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self';") || !strings.Contains(csp, "frame-ancestors 'self'") {
@@ -67,6 +69,9 @@ func TestTemporalidadeSoComSessao(t *testing.T) {
 	}
 	if len(b) > 600<<10 {
 		t.Fatalf("árvore deveria vir comprimida: %d bytes", len(b))
+	}
+	if cc := resp.Header.Get("Cache-Control"); cc != "private, no-cache" {
+		t.Fatalf("arquivos devem revalidar sempre: %q", cc)
 	}
 	if r2, _ := c.req("GET", arvore, nil, map[string]string{"If-None-Match": resp.Header.Get("ETag")}); r2.StatusCode != http.StatusNotModified {
 		t.Fatalf("revalidação: %d", r2.StatusCode)
