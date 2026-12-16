@@ -84,6 +84,7 @@ web/
   src/             front da SPA (Index, View*, Script*, Style)
   transporte/      scripts injetados pelo buildweb (transporte fetch, portão, sessão, PWA)
   public/          manifest, service worker, ícones, página offline
+  tt/              Tabela de Temporalidade: origem/ (sincronizada do repositório da tabela) e ponte/ (tema/sessão)
 integracoes/
   planilha/        Apps Script da planilha espelho (+ LEIAME)
 testes/
@@ -266,6 +267,8 @@ Nunca coloque valores reais no repositório. Em produção, configure no painel 
 | `LINK_SITE` | — | Endereço público (links nos avisos) |
 | `NTFY_URL` | — | Servidor ntfy (padrão `https://ntfy.sh`) |
 | `EVOLUTION_URL`, `EVOLUTION_APIKEY`, `EVOLUTION_INSTANCIA`, `WEBHOOK_SEGREDO` | para WhatsApp | Integração opcional com a Evolution API |
+| `LLM_API_KEY` | para o assistente | Chave do provedor de IA do assistente da Tabela de Temporalidade (Groq por padrão). Sem ela o assistente fica desligado e a tabela funciona só com a pesquisa local |
+| `LLM_API_URL`, `LLM_MODELO`, `LLM_MODELO_RESERVA`, `LLM_RACIOCINIO`, `LLM_LIMITE_HORA` | — | Provedor (padrão `https://api.groq.com/openai/v1`), modelo (`openai/gpt-oss-20b`), modelo reserva, esforço de raciocínio (`low`) e perguntas por usuário por hora (30) |
 | `PROXIES_CONFIAVEIS` | — | Quantos proxies confiáveis contar no `X-Forwarded-For` |
 | `DB_MAX_CONEXOES`, `HTTP_TIMEOUT_SEG`, `LOG_LEVEL`, `FUSO`, `PORT`, `WEB_DIR` | — | Ajustes finos |
 
@@ -296,6 +299,25 @@ o mesmo binário roda sem mudanças.
 | Web Push | `internal/platform/webpush`, `internal/model/notificacoes/webpush.go`, `web/public/sw.js` | VAPID + criptografia aes128gcm (RFC 8291/8292) só com a biblioteca padrão. Só aceita endpoints dos serviços oficiais de push (evita SSRF). |
 | ntfy | `internal/model/notificacoes` | Tópico secreto por usuário. |
 | WhatsApp | `internal/model/whatsapp` | Webhook idempotente; responde só a números cadastrados. Opcional. |
+| Tabela de Temporalidade | `web/tt`, `internal/controller/temporalidade.go`, `internal/model/temporalidade`, `internal/platform/llm` | Ver 11.1. |
+
+### 11.1 Tabela de Temporalidade
+
+A tabela (Decreto n. 4.999/2025) tem repositório próprio,
+[TabelaDeTemporalidade](https://github.com/Vilacio-Cordeiro-JR/TabelaDeTemporalidade), que continua sendo a fonte do
+conteúdo e da interface. No SCOACI ela vira a tela **Temporalidade**:
+
+- `web/tt/origem/` é uma **cópia sincronizada** daquele repositório (página, scripts, estilo, JSONs da árvore e do
+  glossário e os prompts do assistente). Não edite à mão: rode `scripts/sincronizar-temporalidade.sh [ref]` e faça
+  commit. O script aceita o formato atual (arquivos na raiz) e o em camadas (`view/`, `content/`, `agent/`), troca o
+  endereço do assistente para o backend do SCOACI e grava a origem em `ORIGEM.txt`.
+- `web/tt/ponte/` é a adaptação ao SCOACI: aplica o tema (cookie `sca_tema` e mensagens da tela principal), esconde a
+  barra própria da tabela quando embutida e avisa a tela principal se a sessão cair.
+- O servidor entrega tudo em `/app/temporalidade/` (embutido no binário): a página só com sessão válida; os demais
+  arquivos com o cookie de sessão, ETag e gzip (a árvore de 1,2 MB trafega com ~150 KB e depois só revalida).
+- O assistente (`/app/temporalidade/agente`) é a porta para Go de `api/agente.js`: exige sessão, mesma origem e corpo
+  JSON, tem limite por usuário por hora e a chave fica só no servidor. Os logs guardam só usuário e modo, nunca a pergunta.
+- O site público da tabela segue no ar só para consulta; o assistente dele fica desligado sem `LLM_API_KEY` naquele projeto da Vercel.
 
 ## 12. Segurança e LGPD no dia a dia
 

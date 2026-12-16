@@ -1,0 +1,30 @@
+<script>
+/* ===================== TABELA DE TEMPORALIDADE =====================
+   A tabela é uma página do próprio SCOACI (/app/temporalidade/), servida só com sessão.
+   Aqui: carrega o quadro na primeira abertura (os JSONs ficam no cache do navegador),
+   repassa a troca de tema e trata sessão expirada vinda do assistente. */
+const TT_URL = '/app/temporalidade/';
+
+function ttQuadro() { return document.getElementById('ttQuadro'); }
+
+function ttAbrirSozinha() { window.open(TT_URL, '_blank', 'noopener'); }
+
+Views.temporalidade = {
+  aoAbrir() {
+    const q = ttQuadro();
+    if (q && !q.getAttribute('src')) q.setAttribute('src', TT_URL);
+  }
+};
+
+window.addEventListener('sca-tema', (e) => {
+  const q = ttQuadro();
+  if (q && q.contentWindow && q.getAttribute('src')) {
+    try { q.contentWindow.postMessage({ tipo: 'sca-tema', tema: e.detail }, location.origin); } catch (err) { /* quadro ainda carregando */ }
+  }
+});
+
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !e.data || e.data.tipo !== 'sca-tt-sessao') return;
+  Modal.aviso('Sua sessão terminou. Entre de novo para continuar.', { titulo: 'Sessão expirada' }).then(() => Auth.encerrarLocal());
+});
+</script>

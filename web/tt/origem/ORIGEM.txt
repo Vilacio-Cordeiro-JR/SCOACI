@@ -1,0 +1,3 @@
+Origem: https://github.com/Vilacio-Cordeiro-JR/TabelaDeTemporalidade
+Commit: dce187afde3b8cfa2cba2b9d717d7878e5a3d802
+Sincronizado em: 2026-12-16T01:36Z

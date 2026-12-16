@@ -1,0 +1,19 @@
+<!-- TABELA DE TEMPORALIDADE (Decreto n. 4.999/2025): navegação pelo plano de classificação, pesquisa com glossário,
+     favoritos e o assistente de classificação. A tabela roda numa página própria do mesmo site (/app/temporalidade/),
+     embutida aqui: mesma sessão, mesmo tema. Conteúdo sincronizado do repositório TabelaDeTemporalidade. -->
+<section id="view-temporalidade" class="hidden space-y-4">
+  <style>
+    #view-temporalidade .tt-quadro{width:100%;height:calc(100dvh - 11rem);min-height:520px;border:0;display:block;background:transparent}
+    @media (min-width:768px){#view-temporalidade .tt-quadro{height:calc(100dvh - 9rem)}}
+  </style>
+  <div class="flex flex-wrap justify-between items-center gap-3">
+    <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-hourglass-half text-amber-500"></i> Tabela de Temporalidade</h1>
+    <div class="flex items-center gap-2">
+      <span class="text-[11px] text-gray-500 hidden sm:inline">Decreto n. 4.999/2025 · prazos em anos</span>
+      <button type="button" onclick="ttAbrirSozinha()" title="Abrir a tabela numa aba própria (tela cheia, impressão do plano)" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold text-xs px-3 py-2 rounded-lg transition"><i class="fa-solid fa-up-right-from-square"></i> Abrir em nova aba</button>
+    </div>
+  </div>
+  <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+    <iframe id="ttQuadro" class="tt-quadro" title="Tabela de Temporalidade"></iframe>
+  </div>
+</section>

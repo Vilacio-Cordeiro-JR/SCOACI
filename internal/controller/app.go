@@ -8,17 +8,19 @@ import (
 	"crypto/subtle"
 	"database/sql"
 	"net/http"
-	"scoaci/internal/model/espelho"
 	"sync"
 	"time"
 
 	"scoaci/internal/model/acesso"
 	"scoaci/internal/model/auditoria"
 	"scoaci/internal/model/dashboard"
+	"scoaci/internal/model/espelho"
 	"scoaci/internal/model/notificacoes"
 	"scoaci/internal/model/ordens"
 	"scoaci/internal/model/seguranca"
+	"scoaci/internal/model/temporalidade"
 	"scoaci/internal/model/whatsapp"
+	"scoaci/internal/platform/llm"
 	"scoaci/internal/rpc"
 	"scoaci/internal/view"
 )
@@ -40,6 +42,10 @@ type App struct {
 	PaginaApp      func() ([]byte, error) // HTML das telas internas (só com sessão)
 	Espelho        *espelho.Cliente       // espelho no Google Sheets (nil/vazio = desligado)
 	Agora          func() time.Time
+	LLM            *llm.Cliente // assistente da Tabela de Temporalidade (sem chave = desligado)
+
+	tt       moduloTT
+	ttLimite temporalidade.Limite
 
 	muRec     sync.Mutex
 	ultimaRec time.Time
@@ -62,6 +68,7 @@ func (a *App) Registrar(api *rpc.Servidor, mux *http.ServeMux) {
 	a.registrarPortao(mux)
 	a.registrarEspelho(mux)
 	a.registrarPaginas(mux)
+	a.registrarTemporalidade(mux)
 	a.registrarWebhooks(mux)
 	a.registrarCron(mux)
 }

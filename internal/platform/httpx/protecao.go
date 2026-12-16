@@ -112,7 +112,7 @@ const PoliticaCSP = "default-src 'self'; " +
 	"font-src 'self' https://cdnjs.cloudflare.com https://fonts.gstatic.com data:; " +
 	"img-src 'self' data: blob:; " +
 	"connect-src 'self'; " +
-	"frame-src https://www.google.com; " +
+	"frame-src 'self' https://www.google.com; " +
 	"object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 
 // CabecalhoHTML aplica CSP e cabeçalhos de página.

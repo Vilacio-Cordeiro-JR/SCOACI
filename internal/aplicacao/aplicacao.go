@@ -19,6 +19,7 @@ import (
 	"scoaci/internal/model/seguranca"
 	"scoaci/internal/model/whatsapp"
 	"scoaci/internal/platform/httpx"
+	"scoaci/internal/platform/llm"
 	"scoaci/internal/rpc"
 	"scoaci/internal/view/paginas"
 	"scoaci/internal/webapp"
@@ -47,6 +48,8 @@ func Construir(cfg config.Config, db *sql.DB) (*controller.App, error) {
 		}
 		app.Captcha = app.Local
 	}
+	app.LLM = &llm.Cliente{URL: cfg.LLMURL, Chave: cfg.LLMChave, Modelo: cfg.LLMModelo, Reserva: cfg.LLMReserva, Raciocinio: cfg.LLMRaciocinio}
+	app.ConfigurarTemporalidade(cfg.LLMLimiteHora)
 	enviadores := []notificacoes.Enviador{app.Ntfy}
 	if cfg.EvolutionURL != "" {
 		app.WhatsApp = &whatsapp.Cliente{URL: cfg.EvolutionURL, APIKey: cfg.EvolutionAPIKey, Instancia: cfg.EvolutionInstancia}

@@ -30,6 +30,8 @@ aparência e o funcionamento que a equipe já conhecia.
 | **Rearquivo / Desarquivo** | Registro direto e histórico pesquisável dos movimentos. |
 | **Perdidos** | Plano de busca em etapas (POP 1 a 4: vizinhas, permutação, variação de dígitos, personalizadas), verificação caixa a caixa, reincidência e situação final (Encontrado / Extraviado). |
 | **Caixas** | Caixas por setor ou todas; existentes (amarelas) e perdidas (vermelhas); processos de cada caixa; sugestões de busca para caixa perdida. |
+| **Mapa do arquivo** | Planta dos dois andares com as estantes e os setores de cada uma; PDF A4 para imprimir. |
+| **Tabela de Temporalidade** | Plano de classificação e prazos do Decreto n. 4.999/2025: navegação, pesquisa com glossário, favoritos e assistente de classificação (só com login). |
 | **Ordens de Serviço** | Fila por peso do cargo, prioridade e antiguidade; atender, agendar, recusar, concluir; comentários com aviso ao autor; OS recorrentes. |
 | **Notificações** | Sino no site e avisos no aparelho (Web Push, mesmo com o site fechado), com alternativa pelo app ntfy. |
 | **Usuários e cargos** | Perfis Operador, Supervisor e ADM, mais cargos próprios da equipe. |

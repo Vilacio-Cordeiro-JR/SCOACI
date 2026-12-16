@@ -1,0 +1,78 @@
+/* Ponte SCOACI → Tabela de Temporalidade.
+   Carregado DEPOIS do style.css da tabela (que vem sincronizado do repositório dela e não é editado aqui).
+   1) Dentro do SCOACI a barra institucional da tabela sai (a tela do SCOACI já tem título).
+   2) Tema claro: paleta da marca SCOACI. 3) Tema escuro: mesma paleta do modo escuro do SCOACI.
+   Impressão (plano de classificação) continua sempre clara. */
+html.no-scoaci .topbar { display: none; }
+html.no-scoaci body { font-family: 'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+
+/* ---------- Claro (marca) ---------- */
+html[data-tema=claro] {
+    --navy: #0B1730; --blue: #1F3A68; --blue-soft: #E8ECF4; --blue-row: #F1F3F8;
+    --paper: #F6F4EE; --line: #D6D2C4; --line-soft: #E3E0D6; --ink: #0B1730; --muted: #5B6275;
+    --gold: #C9A227; --focus: #2C4C84;
+}
+
+/* ---------- Escuro ---------- */
+@media screen {
+html[data-tema=escuro] {
+    color-scheme: dark;
+    --navy: #e6f1ff; --blue: #64ffda; --blue-soft: rgba(100,255,218,.10); --blue-row: #14284a;
+    --paper: #0a192f; --card: #112240; --line: #27396a; --line-soft: #1d2d50;
+    --ink: #ccd6f6; --muted: #8892b0; --gold: #d4af37;
+    --perm: #6ee7a8; --perm-bg: rgba(110,231,168,.12); --elim: #f87171; --elim-bg: rgba(248,113,113,.14);
+    --fav: #d4af37; --focus: #64ffda;
+}
+html[data-tema=escuro] .toolbar,
+html[data-tema=escuro] .statusbar { background: #112240; color: #a8b2d1; }
+html[data-tema=escuro] .statusbar > span + span { border-left-color: #27396a; }
+html[data-tema=escuro] .seg__btn,
+html[data-tema=escuro] .btn { background: #1d2d50; color: #ccd6f6; }
+html[data-tema=escuro] .seg__btn:hover,
+html[data-tema=escuro] .btn:hover { background: #27396a; }
+html[data-tema=escuro] .seg__btn.is-active { background: #d4af37; border-color: #d4af37; color: #0a192f; }
+html[data-tema=escuro] .search-box input,
+html[data-tema=escuro] .filters__item select,
+html[data-tema=escuro] .plan-jump select { background-color: #0a192f; color: #e6f1ff; border-color: #27396a; }
+html[data-tema=escuro] .tg::before,
+html[data-tema=escuro] .folder__head,
+html[data-tema=escuro] .plan__toc-title,
+html[data-tema=escuro] .pa__head { background: #1d2d50; color: #e6f1ff; }
+html[data-tema=escuro] .nodeblk__n,
+html[data-tema=escuro] .doc__top,
+html[data-tema=escuro] .result-group__title,
+html[data-tema=escuro] .plan__toc,
+html[data-tema=escuro] .pa__head .plan-lvl { background: #14284a; color: #ccd6f6; }
+html[data-tema=escuro] .result-group--partial .result-group__title,
+html[data-tema=escuro] .result-group--other-dest .result-group__title { background: #112240; }
+html[data-tema=escuro] .result-group--glossary .result-group__title { background: rgba(110,231,168,.10); }
+html[data-tema=escuro] .pd:nth-child(even) { background: rgba(255,255,255,.02); }
+html[data-tema=escuro] .doc__obs,
+html[data-tema=escuro] .plan-toc__list ul a,
+html[data-tema=escuro] .plan-escopo,
+html[data-tema=escuro] .pd__prazos { color: #a8b2d1; }
+html[data-tema=escuro] .gm__warn,
+html[data-tema=escuro] .doc__inativo,
+html[data-tema=escuro] .pd__dest.dest--cond { background: rgba(212,175,55,.14); color: #e6f1ff; }
+html[data-tema=escuro] mark { background: rgba(212,175,55,.45); color: #fff; }
+html[data-tema=escuro] .notice { background: #112240; border-color: #27396a; border-left-color: #64ffda; color: #ccd6f6; }
+html[data-tema=escuro] .gloss__syn li { border-color: #27396a; }
+html[data-tema=escuro] .gloss-modal,
+html[data-tema=escuro] .agente { background: #112240; color: #ccd6f6; border-color: #27396a; }
+html[data-tema=escuro] .ag-cod:hover { background: #27396a; }
+html[data-tema=escuro] .pf__head .plan-lvl { color: #0a192f; }
+/* Superfícies que na tabela usam --navy/--blue como FUNDO (no escuro essas variáveis viram cor de texto). */
+html[data-tema=escuro] .topbar,
+html[data-tema=escuro] .agente__head { background: #0a192f; color: #e6f1ff; }
+html[data-tema=escuro] .folder--l1 > .folder__head,
+html[data-tema=escuro] .result-group--all-title .result-group__title,
+html[data-tema=escuro] .pf__head { background: #1d2d50; border-color: #27396a; color: #e6f1ff; }
+html[data-tema=escuro] .btn--primary,
+html[data-tema=escuro] .btn--primary:hover { background: #d4af37; border-color: #d4af37; color: #0a192f; }
+html[data-tema=escuro] .ag-msg--user { background: #1d2d50; color: #e6f1ff; }
+html[data-tema=escuro] .agente__form textarea { background: #0a192f; color: #e6f1ff; border-color: #27396a; }
+html[data-tema=escuro] .gm__kw-bar i { background: #64ffda; }
+html[data-tema=escuro] ::-webkit-scrollbar { width: 10px; height: 10px; }
+html[data-tema=escuro] ::-webkit-scrollbar-thumb { background: #27396a; border-radius: 6px; }
+html[data-tema=escuro] ::-webkit-scrollbar-track { background: #0a192f; }
+}
