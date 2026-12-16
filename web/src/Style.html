@@ -166,8 +166,8 @@ html[data-tema=escuro] #sidebarApp .nav-grupo.tem-ativo{box-shadow:inset 3px 0 0
 }
 @media (prefers-reduced-motion:reduce){#sidebarApp .nav-sub,#sidebarApp .nav-grupo-seta{transition:none;}}
 
-/* ===== Assistente: botão flutuante redondo (canto inferior esquerdo) e janela da conversa ===== */
-#agenteFab{position:fixed;left:var(--ag-fab-x,16px);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:45;width:56px;height:56px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;border:2px solid transparent;transition:transform .15s ease,box-shadow .15s ease,background-color .15s ease;}
+/* ===== Assistente: botão flutuante redondo (canto inferior direito) e janela da conversa ===== */
+#agenteFab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:45;width:56px;height:56px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;border:2px solid transparent;transition:transform .15s ease,box-shadow .15s ease,background-color .15s ease;}
 #agenteFab:hover{transform:translateY(-2px);}
 #agenteFab:focus-visible{outline:3px solid #C9A227;outline-offset:3px;}
 #agenteFab .ag-fab-fechar{display:none;}
@@ -177,7 +177,7 @@ html[data-tema=claro] #agenteFab{background:#1F3A68;color:#F6F4EE;border-color:#
 html[data-tema=claro] #agenteFab:hover{background:#2C4C84;}
 html[data-tema=escuro] #agenteFab{background:#d4af37;color:#0a192f;border-color:#e6c250;box-shadow:0 8px 22px rgba(0,0,0,.5);}
 html[data-tema=escuro] #agenteFab:hover{background:#e6c250;}
-#agenteJanela{position:fixed;left:var(--ag-fab-x,16px);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:45;width:min(420px,calc(100vw - 32px));height:min(620px,calc(100dvh - 120px));border-radius:16px;overflow:hidden;animation:agJanela .18s ease-out;}
+#agenteJanela{position:fixed;right:16px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:45;width:min(420px,calc(100vw - 32px));height:min(620px,calc(100dvh - 120px));border-radius:16px;overflow:hidden;animation:agJanela .18s ease-out;}
 #agenteJanela[hidden]{display:none;}
 #agenteJanela iframe{width:100%;height:100%;border:0;display:block;}
 html[data-tema=claro] #agenteJanela{background:#fff;border:1px solid #E3E0D6;box-shadow:0 18px 48px rgba(11,23,48,.28);}

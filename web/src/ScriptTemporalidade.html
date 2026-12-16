@@ -3,7 +3,7 @@
    A tabela é uma página do próprio SCOACI (/app/temporalidade/), servida só com sessão.
    Aqui: carrega o quadro na primeira abertura (os JSONs ficam no cache do navegador),
    repassa a troca de tema e trata sessão expirada vinda do assistente.
-   Também o botão flutuante do assistente (canto inferior esquerdo, em todas as telas): abre um painel
+   Também o botão flutuante do assistente (canto inferior direito, em todas as telas): abre um painel
    com a tabela em modo "só assistente" (?agente=1). A conversa fica guardada neste aparelho e é
    apagada ao sair do sistema. */
 const TT_URL = '/app/temporalidade/';
@@ -52,19 +52,7 @@ window.AgenteFab = {
     jan.innerHTML = '<iframe id="agenteQuadro" data-tt title="Assistente de classificação"></iframe>';
 
     shell.appendChild(jan); shell.appendChild(fab);
-    this.posicionar();
-    const sb = document.getElementById('sidebarApp');
-    if (sb && window.ResizeObserver) new ResizeObserver(() => this.posicionar()).observe(sb);
-    window.addEventListener('resize', () => this.posicionar());
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.aberto()) this.fechar(); });
-  },
-  // Canto inferior esquerdo da área de conteúdo (no computador, logo depois do menu lateral).
-  posicionar() {
-    const sb = document.getElementById('sidebarApp');
-    let x = 16;
-    if (sb && window.innerWidth >= 768) x = Math.round(sb.getBoundingClientRect().right) + 16;
-    if (x > window.innerWidth / 2) x = 16; // menu ainda sem estilo / em transição: nunca jogar o botão para fora
-    document.documentElement.style.setProperty('--ag-fab-x', x + 'px');
   },
   aberto() { const j = document.getElementById('agenteJanela'); return !!j && !j.hidden; },
   abrir() {
