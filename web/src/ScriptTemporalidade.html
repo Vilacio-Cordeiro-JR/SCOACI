@@ -53,6 +53,28 @@ window.AgenteFab = {
 
     shell.appendChild(jan); shell.appendChild(fab);
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && this.aberto()) this.fechar(); });
+    const vv = window.visualViewport;
+    if (vv) { vv.addEventListener('resize', () => this.ajustarTela()); vv.addEventListener('scroll', () => this.ajustarTela()); }
+    window.addEventListener('resize', () => this.ajustarTela());
+  },
+  /* Celular: a janela segue a área VISÍVEL da tela (visualViewport). Com o teclado aberto, ela encolhe para
+     caber entre o topo e o teclado, o botão redondo some (o × do painel fecha) e a página de trás não rola. */
+  ajustarTela() {
+    const j = document.getElementById('agenteJanela'), f = document.getElementById('agenteFab');
+    if (!j || !f) return;
+    const vv = window.visualViewport;
+    if (!this.aberto() || window.innerWidth >= 768 || !vv) {
+      j.style.top = j.style.height = j.style.bottom = '';
+      f.classList.remove('teclado'); document.documentElement.classList.remove('ag-trava');
+      return;
+    }
+    const teclado = vv.height < window.innerHeight * 0.8;
+    const margem = 8, espacoFab = teclado ? 0 : 80;
+    j.style.top = Math.round(vv.offsetTop + margem) + 'px';
+    j.style.bottom = 'auto';
+    j.style.height = Math.max(200, Math.round(vv.height - margem * 2 - espacoFab)) + 'px';
+    f.classList.toggle('teclado', teclado);
+    document.documentElement.classList.add('ag-trava');
   },
   aberto() { const j = document.getElementById('agenteJanela'); return !!j && !j.hidden; },
   abrir() {
@@ -61,12 +83,14 @@ window.AgenteFab = {
     if (!q.getAttribute('src')) q.setAttribute('src', TT_AGENTE_URL);
     else ttParaQuadros({ tipo: 'sca-agente-foco' });
     j.hidden = false; f.classList.add('aberto'); f.setAttribute('aria-expanded', 'true');
+    this.ajustarTela();
     f.setAttribute('aria-label', 'Fechar o assistente');
   },
   fechar() {
     const j = document.getElementById('agenteJanela'), f = document.getElementById('agenteFab');
     if (!j) return;
     j.hidden = true; f.classList.remove('aberto'); f.setAttribute('aria-expanded', 'false');
+    this.ajustarTela();
     f.setAttribute('aria-label', 'Abrir o assistente de classificação');
   },
   alternar() { this.aberto() ? this.fechar() : this.abrir(); },

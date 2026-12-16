@@ -183,7 +183,7 @@ html[data-tema=escuro] #agenteFab:hover{background:#e6c250;}
 html[data-tema=claro] #agenteJanela{background:#fff;border:1px solid #E3E0D6;box-shadow:0 18px 48px rgba(11,23,48,.28);}
 html[data-tema=escuro] #agenteJanela{background:#112240;border:1px solid #27396a;box-shadow:0 18px 48px rgba(0,0,0,.55);}
 @keyframes agJanela{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:none}}
-@media (max-width:767px){#agenteJanela{left:8px;right:8px;width:auto;bottom:calc(80px + env(safe-area-inset-bottom,0px));height:calc(100dvh - 160px);}}
+@media (max-width:767px){#agenteJanela{left:8px;right:8px;width:auto;top:8px;bottom:calc(80px + env(safe-area-inset-bottom,0px));height:auto;}#agenteFab.teclado{display:none;}html.ag-trava,html.ag-trava body{overflow:hidden;overscroll-behavior:none;}}
 @media (prefers-reduced-motion:reduce){#agenteJanela{animation:none;}#agenteFab{transition:none;}}
 @media print{#agenteFab,#agenteJanela{display:none!important;}}
 </style>
