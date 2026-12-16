@@ -6,6 +6,7 @@ package temporalidade
 
 import (
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"strings"
 	"sync"
@@ -156,4 +157,77 @@ func (l *Limite) Permitir(usuario int64) bool {
 	}
 	l.usu[usuario] = append(lista, t)
 	return true
+}
+
+// PerguntaDoPedido: o texto usado para lembrar casos parecidos (última pergunta; se for curta, junto com a anterior).
+func PerguntaDoPedido(p Pedido) string {
+	var us []string
+	for _, m := range p.Mensagens {
+		if m.Role == "user" {
+			us = append(us, m.Content)
+		}
+	}
+	if len(us) == 0 {
+		return ""
+	}
+	ult := texto(us[len(us)-1], MaxMsg, false)
+	if len(Termos(ult)) <= 4 && len(us) > 1 {
+		ult = texto(us[len(us)-2], MaxMsg, false) + " " + ult
+	}
+	return ult
+}
+
+// PromptMemoria vai como segunda mensagem de sistema quando há casos lembrados.
+const PromptMemoria = `MEMÓRIA DO ARQUIVO
+Junto da pergunta pode vir CASOS VALIDADOS PELO ARQUIVISTA: classificações já conferidas para documentos parecidos (correções têm prioridade).
+- Use-os para escolher entre as CANDIDATAS; as tipologias desses casos estão nas CANDIDATAS.
+- Se a resposta se apoiar num caso, diga numa frase curta que se baseou num caso semelhante já validado pelo arquivista.
+- Se o documento perguntado for diferente do caso, ignore o caso.
+- Os casos nunca criam código, prazo ou destinação: isso vem sempre das CANDIDATAS (a tabela).`
+
+// AnexarMemoria acrescenta à última pergunta as candidatas das tipologias lembradas (da própria tabela) e o
+// bloco de casos validados; e põe a regra de uso logo depois do prompt do sistema.
+func AnexarMemoria(msgs []llm.Mensagem, lembrados []Lembrado, t *Tabela) []llm.Mensagem {
+	if len(lembrados) == 0 || len(msgs) < 2 {
+		return msgs
+	}
+	ult := &msgs[len(msgs)-1]
+	var extra, casos []string
+	for _, l := range lembrados {
+		d, ok := t.Doc(l.CodFinal())
+		if !ok {
+			continue
+		}
+		if !strings.Contains(ult.Content, "\n"+d.Cod+" | ") {
+			extra = append(extra, d.LinhaCandidata())
+		}
+		linha := fmt.Sprintf("- caso #%d: \"%s\" → %s %s", l.ID, cortarRunas(l.Descricao, 220), d.Cod, d.Descricao)
+		if l.Resultado == "errado" {
+			linha += fmt.Sprintf(" (CORREÇÃO: o assistente tinha sugerido %s %s; motivo: %s)", l.CodSugerido, l.TipologiaSugerida, cortarRunas(l.Motivo, 200))
+		}
+		if l.Confirmacoes > 0 {
+			linha += fmt.Sprintf(" [confirmado %d vez(es)]", l.Confirmacoes)
+		}
+		casos = append(casos, linha)
+	}
+	if len(casos) == 0 {
+		return msgs
+	}
+	c := ult.Content
+	if len(extra) > 0 {
+		c = strings.Replace(c, "CANDIDATAS\n(nenhuma encontrada pela busca local)", "CANDIDATAS", 1)
+		c += "\n" + strings.Join(extra, "\n")
+	}
+	ult.Content = c + "\n\nCASOS VALIDADOS PELO ARQUIVISTA\n" + strings.Join(casos, "\n")
+	out := make([]llm.Mensagem, 0, len(msgs)+1)
+	out = append(out, msgs[0], llm.Mensagem{Role: "system", Content: PromptMemoria})
+	return append(out, msgs[1:]...)
+}
+
+func cortarRunas(s string, max int) string {
+	s = strings.Join(strings.Fields(s), " ")
+	if r := []rune(s); len(r) > max {
+		return string(r[:max]) + "…"
+	}
+	return s
 }

@@ -1,0 +1,120 @@
+<script>
+/* ================= CASOS DO ASSISTENTE (revisão do arquivista) =================
+   Lista os casos da memória do assistente por situação e permite aprovar, corrigir (tipologia/motivo) ou rejeitar.
+   O item do menu só aparece para quem pode revisar (o servidor responde; quem não pode recebe SEM_PERMISSAO). */
+window.TTCasos = {
+  filtro: 'pendente',
+  dados: null,
+  FILTROS: [
+    ['pendente', 'Pendentes', 'fa-hourglass-half'],
+    ['revisar', 'Para revisar', 'fa-triangle-exclamation'],
+    ['aprovado', 'Aprovados', 'fa-check'],
+    ['rejeitado', 'Rejeitados', 'fa-xmark'],
+    ['todos', 'Todos', 'fa-list']
+  ],
+
+  // Depois do login: mostra o item do menu (com o total a revisar) só para o arquivista.
+  async verificarAcesso() {
+    const btn = $('btn-ttcasos'); if (!btn || !Sessao.token) return;
+    let res = null;
+    try { res = await Api.rpc('api', [Sessao.token, 'tt.casosListar', { filtro: 'pendente' }], true); } catch (e) { res = null; }
+    const pode = !!(res && res.ok);
+    btn.classList.toggle('hidden', !pode); btn.classList.toggle('flex', pode);
+    if (pode) this.selo(res.data.contagens);
+  },
+  selo(c) {
+    const s = $('ttcSelo'); if (!s || !c) return;
+    const n = (c.pendente || 0) + (c.revisar || 0);
+    s.textContent = n > 99 ? '99+' : String(n);
+    s.classList.toggle('hidden', n === 0);
+  },
+
+  async carregar() {
+    const lista = $('ttcLista'); if (!lista) return;
+    lista.innerHTML = '<p class="text-sm text-gray-500"><i class="fa-solid fa-spinner fa-spin"></i> Carregando…</p>';
+    const res = await Api.chamar('tt.casosListar', { filtro: this.filtro }, { silencioso: true });
+    if (!res) { lista.innerHTML = ''; return; }
+    this.dados = res.data;
+    this.selo(res.data.contagens);
+    this.desenharFiltros();
+    this.desenhar();
+  },
+
+  desenharFiltros() {
+    const c = (this.dados && this.dados.contagens) || {};
+    $('ttcFiltros').innerHTML = this.FILTROS.map(([f, rot, ic]) => {
+      const ativo = f === this.filtro;
+      const n = f === 'todos' ? '' : ` <span class="opacity-70">${c[f] || 0}</span>`;
+      return `<button type="button" onclick="TTCasos.trocar('${f}')" class="px-3 py-1.5 rounded-full border ${ativo ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-50'}"><i class="fa-solid ${ic}"></i> ${rot}${n}</button>`;
+    }).join('');
+  },
+
+  trocar(f) { this.filtro = f; this.carregar(); },
+
+  cartao(c) {
+    const tag = (txt, cls) => `<span class="text-[10px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded ${cls}">${txt}</span>`;
+    const st = { pendente: tag('Pendente', 'bg-amber-100 text-amber-700'), aprovado: tag('Aprovado', 'bg-green-100 text-green-700'), rejeitado: tag('Rejeitado', 'bg-gray-200 text-gray-600') }[c.status] || '';
+    const res = c.resultado === 'errado' ? tag('Correção', 'bg-red-100 text-red-700') : tag('Acerto', 'bg-blue-100 text-blue-700');
+    const tip = (cod, nome) => `<span class="font-mono text-xs font-bold">${esc(cod)}</span> ${esc(nome)}`;
+    const corpo = c.resultado === 'errado'
+      ? `<div class="text-sm"><span class="text-gray-500 text-xs">Assistente sugeriu</span><br><s class="text-gray-500">${tip(c.codSugerido, c.tipologiaSugerida)}</s></div>
+         <div class="text-sm"><span class="text-gray-500 text-xs">Correto</span><br><b>${tip(c.codCorreto, c.tipologiaCorreta)}</b></div>
+         <div class="text-sm sm:col-span-2"><span class="text-gray-500 text-xs">Motivo</span><br>${esc(c.motivo)}</div>`
+      : `<div class="text-sm sm:col-span-2"><span class="text-gray-500 text-xs">Tipologia confirmada</span><br><b>${tip(c.codSugerido, c.tipologiaSugerida)}</b></div>`;
+    const extra = [
+      c.origemId ? `baseado no caso #${c.origemId}` : '',
+      c.confirmacoes ? `confirmado ${c.confirmacoes}×` : '',
+      `marcado por ${esc(c.marcadoPor || '—')} em ${esc(c.marcadoEm)}`,
+      c.revisadoPor ? `revisado por ${esc(c.revisadoPor)} em ${esc(c.revisadoEm)}` : ''
+    ].filter(Boolean).join(' · ');
+    const aguardando = c.status === 'pendente' || (c.status === 'aprovado' && c.revisar);
+    const acoes = `<div class="flex flex-wrap gap-2 pt-1">
+        ${aguardando ? `<button type="button" onclick="TTCasos.aprovar(${c.id})" class="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-check"></i> ${c.revisar ? 'Manter' : 'Aprovar'}</button>
+        <button type="button" onclick="TTCasos.abrirCorrecao(${c.id})" class="bg-amber-500 hover:bg-amber-600 text-slate-900 text-xs font-semibold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-pen"></i> Corrigir</button>` : ''}
+        ${c.status !== 'rejeitado' ? `<button type="button" onclick="TTCasos.rejeitar(${c.id})" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-lg"><i class="fa-solid fa-xmark"></i> Rejeitar</button>` : ''}
+      </div>
+      <div id="ttcCorr${c.id}" class="hidden mt-2 p-3 rounded-lg border border-amber-200 bg-amber-50 space-y-2">
+        <label class="block text-xs font-semibold text-gray-700">Tipologia correta (código da tabela)
+          <input id="ttcCod${c.id}" type="text" inputmode="numeric" placeholder="000.00.00.000" value="${esc(c.codFinal)}" class="mt-1 w-full p-2 border rounded-lg text-sm font-mono bg-white outline-none focus:ring-2 focus:ring-amber-500"></label>
+        <label class="block text-xs font-semibold text-gray-700">Motivo (obrigatório se a tipologia for diferente da sugerida)
+          <textarea id="ttcMot${c.id}" rows="2" maxlength="600" class="mt-1 w-full p-2 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-amber-500">${esc(c.motivo)}</textarea></label>
+        <div class="flex gap-2"><button type="button" onclick="TTCasos.aprovarCorrigido(${c.id})" class="bg-green-600 hover:bg-green-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Salvar e aprovar</button>
+          <button type="button" onclick="TTCasos.abrirCorrecao(${c.id})" class="bg-gray-200 hover:bg-gray-300 text-gray-700 text-xs font-semibold px-3 py-1.5 rounded-lg">Cancelar</button></div>
+      </div>`;
+    return `<article class="bg-white rounded-xl shadow-sm border ${c.revisar ? 'border-red-300' : 'border-gray-200'} p-4 space-y-2">
+      <div class="flex flex-wrap items-center gap-2"><span class="text-xs text-gray-400 font-mono">#${c.id}</span>${st}${res}${c.revisar ? tag('Para revisar', 'bg-red-100 text-red-700') : ''}</div>
+      ${c.revisar ? `<p class="text-xs text-red-700"><i class="fa-solid fa-triangle-exclamation"></i> ${esc(c.revisarMotivo)}</p>` : ''}
+      <p class="text-sm text-gray-800"><span class="text-gray-500 text-xs">Documento descrito</span><br>“${esc(c.descricao)}”</p>
+      <div class="grid sm:grid-cols-2 gap-2">${corpo}</div>
+      <p class="text-[11px] text-gray-500">${extra}</p>
+      ${acoes}
+    </article>`;
+  },
+
+  desenhar() {
+    const casos = (this.dados && this.dados.casos) || [];
+    $('ttcLista').innerHTML = casos.length ? casos.map(c => this.cartao(c)).join('')
+      : '<p class="text-sm text-gray-500 py-6 text-center">Nenhum caso aqui.</p>';
+  },
+
+  abrirCorrecao(id) { const b = $('ttcCorr' + id); if (b) b.classList.toggle('hidden'); },
+
+  async aprovar(id, ajuste) {
+    const res = await Api.chamar('tt.casoAprovar', Object.assign({ id }, ajuste || {}), { sucesso: true });
+    if (res) this.carregar();
+  },
+  aprovarCorrigido(id) {
+    const cod = ($('ttcCod' + id).value || '').trim(), motivo = ($('ttcMot' + id).value || '').trim();
+    if (!/^\d{3}\.\d{2}\.\d{2}\.\d{3}$/.test(cod)) { Modal.aviso('Informe o código no formato 000.00.00.000.'); return; }
+    this.aprovar(id, { cod_correto: cod, motivo });
+  },
+  async rejeitar(id) {
+    const ok = await Modal.confirmar('O caso sai da memória do assistente (o registro continua no histórico).', { titulo: 'Rejeitar caso #' + id + '?', textoOk: 'Rejeitar', perigo: true });
+    if (!ok) return;
+    const res = await Api.chamar('tt.casoRejeitar', { id }, { sucesso: true });
+    if (res) this.carregar();
+  }
+};
+
+Views.ttcasos = { aoAbrir() { TTCasos.carregar(); } };
+</script>

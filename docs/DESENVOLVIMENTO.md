@@ -317,6 +317,13 @@ conteúdo e da interface. No SCOACI ela vira a tela **Temporalidade**:
   arquivos com o cookie de sessão, ETag e gzip (a árvore de 1,2 MB trafega com ~150 KB e depois só revalida).
 - O assistente (`/app/temporalidade/agente`) é a porta para Go de `api/agente.js`: exige sessão, mesma origem e corpo
   JSON, tem limite por usuário por hora e a chave fica só no servidor. Os logs guardam só usuário e modo, nunca a pergunta.
+- **Memória do assistente** (`internal/model/temporalidade/casos.go`, tabela `tt_casos`, migração 00013): os botões
+  Certo/Errado de cada resposta (ponte, `POST /app/temporalidade/feedback`, sem chamar a IA) gravam casos PENDENTES;
+  o arquivista (Supervisor/ADM) aprova, corrige ou rejeita na tela *Casos do assistente* (RPC `tt.casos*`). Regras:
+  código precisa existir na tabela com o mesmo nome; acerto óbvio é descartado; descrição equivalente com a mesma
+  tipologia só soma confirmação; correção que contradiz um aprovado o devolve para revisão; 20 marcações por
+  usuário/hora. A cada pergunta, até 4 aprovados parecidos (correções primeiro) vão para o contexto da IA, junto
+  com as linhas da tabela das tipologias deles; a resposta devolve `casos` e o painel mostra em qual se baseou.
 - O site público da tabela segue no ar só para consulta; o assistente dele fica desligado sem `LLM_API_KEY` naquele projeto da Vercel.
 
 ## 12. Segurança e LGPD no dia a dia

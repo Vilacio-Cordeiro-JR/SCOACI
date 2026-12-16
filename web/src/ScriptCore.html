@@ -568,6 +568,7 @@ const Auth = {
     }
 
     if (window.Presenca) window.Presenca.iniciar();
+    if (window.TTCasos) window.TTCasos.verificarAcesso();
     if (window.Notif) window.Notif.iniciar();
     aplicarEstadoSidebar();
     navegarPara(tela, tela === 'dashboard' ? d.dashboard : null);

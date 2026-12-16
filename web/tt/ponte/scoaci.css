@@ -86,3 +86,35 @@ html.so-agente body { background: var(--card); }
 html.so-agente .agente { position: fixed; inset: 0; width: 100%; border: 0; box-shadow: none; }
 html.so-agente .agente__head { border-radius: 0; }
 html.so-agente .sca-desligado { opacity: .5; pointer-events: none; }
+
+/* ---------- Memória do assistente: Certo / Errado em cada resposta ---------- */
+.sca-fb { margin-top: 0.6rem; padding-top: 0.55rem; border-top: 1px dashed var(--line); font-size: 0.8rem; }
+.sca-fb-tit { font-weight: 600; color: var(--muted); margin-bottom: 0.35rem; }
+.sca-fb-ops { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
+.sca-fb-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 0.25rem 0.75rem; font-size: 0.8rem; font-weight: 600; }
+.sca-fb-btn:hover { background: var(--blue-row); }
+.sca-fb-btn--ok { border-color: var(--perm); color: var(--perm); }
+.sca-fb-btn--nao { border-color: var(--elim); color: var(--elim); }
+.sca-fb-link { border: 0; background: none; color: var(--muted); text-decoration: underline; font-size: 0.78rem; padding: 0.2rem; }
+.sca-fb-chip { display: block; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 6px; padding: 0.35rem 0.55rem; font-size: 0.8rem; }
+.sca-fb-chip:hover { border-color: var(--perm); }
+.sca-fb-chip b { font-family: var(--mono); }
+.sca-fb-lbl { display: block; font-weight: 600; color: var(--muted); margin: 0.35rem 0 0.15rem; }
+.sca-fb-lbl input, .sca-fb-lbl textarea, .sca-fb-lbl select {
+    display: block; width: 100%; margin-top: 0.2rem; padding: 0.35rem 0.5rem; font: inherit; font-weight: 400;
+    color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 4px;
+}
+.sca-fb-lbl input { font-family: var(--mono); }
+.sca-fb-previa { min-height: 1em; font-size: 0.76rem; color: var(--elim); }
+.sca-fb-previa.ok { color: var(--perm); font-weight: 600; }
+.sca-fb-erro { color: var(--elim); font-size: 0.78rem; margin-top: 0.25rem; }
+.sca-fb-erro:empty { display: none; }
+.sca-fb-msg { color: var(--muted); font-style: italic; }
+.sca-fb-msg--pendente, .sca-fb-msg--confirmado { color: var(--perm); font-style: normal; font-weight: 600; }
+.sca-fb-base { margin-top: 0.45rem; font-size: 0.75rem; color: var(--muted); }
+.sca-fb-base::before { content: "📎 "; }
+html[data-tema=escuro] .sca-fb-lbl input, html[data-tema=escuro] .sca-fb-lbl textarea, html[data-tema=escuro] .sca-fb-lbl select,
+html[data-tema=escuro] .sca-fb-btn, html[data-tema=escuro] .sca-fb-chip { background: #0a192f; color: #e6f1ff; border-color: #27396a; }
+html[data-tema=escuro] .sca-fb-btn--ok { color: #6ee7a8; border-color: #6ee7a8; }
+html[data-tema=escuro] .sca-fb-btn--nao { color: #f87171; border-color: #f87171; }
+@media print { .sca-fb, .sca-fb-base { display: none !important; } }

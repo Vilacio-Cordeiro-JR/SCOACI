@@ -134,3 +134,73 @@ func TestTemporalidadeAssistente(t *testing.T) {
 		t.Fatalf("limite: %d %s", resp.StatusCode, b)
 	}
 }
+
+func TestTemporalidadeMemoriaDoAssistente(t *testing.T) {
+	a := novoAmbiente(t)
+	var recebidos []map[string]any
+	prov := provedorFalso(t, &recebidos)
+	a.app.LLM = &llm.Cliente{URL: prov.URL, Chave: "chave-de-teste", Modelo: "modelo-a"}
+	c := a.cliente()
+	c.entrar("Administrador", "1234")
+
+	desc := "papel que a faculdade manda para o aluno começar a trabalhar na prefeitura"
+	fb := map[string]any{"descricao": desc, "cod_sugerido": "003.02.07.002", "tipologia_sugerida": "Contrato de estágio", "resultado": "certo"}
+	// Feedback só da própria página (mesma origem, JSON) e com sessão.
+	if resp, _ := c.req("POST", "/app/temporalidade/feedback", fb, map[string]string{"Origin": "https://malicioso.example"}); resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("outra origem: %d", resp.StatusCode)
+	}
+	resp, b := c.req("POST", "/app/temporalidade/feedback", fb, nil)
+	if resp.StatusCode != 200 || !strings.Contains(string(b), `"acao":"pendente"`) {
+		t.Fatalf("feedback: %d %s", resp.StatusCode, b)
+	}
+	if len(recebidos) != 0 {
+		t.Fatal("marcar Certo/Errado não pode chamar a IA")
+	}
+	// Incoerente com a tabela: não guarda.
+	_, b = c.req("POST", "/app/temporalidade/feedback", map[string]any{"descricao": desc, "cod_sugerido": "003.02.07.002", "tipologia_sugerida": "Atestado de óbito", "resultado": "certo"}, nil)
+	if !strings.Contains(string(b), `"acao":"descartado"`) {
+		t.Fatalf("incoerente: %s", b)
+	}
+
+	// Revisão do arquivista (RPC).
+	env := c.api("tt.casosListar", map[string]any{"filtro": "pendente"})
+	var lista struct {
+		Casos []struct {
+			ID     int64  `json:"id"`
+			Status string `json:"status"`
+		} `json:"casos"`
+		Contagens map[string]int `json:"contagens"`
+	}
+	if !env.OK || json.Unmarshal(env.Data, &lista) != nil || len(lista.Casos) != 1 || lista.Contagens["pendente"] != 1 {
+		t.Fatalf("listar: %+v %s", env, env.Data)
+	}
+	if env := c.api("tt.casoAprovar", map[string]any{"id": lista.Casos[0].ID}); !env.OK {
+		t.Fatalf("aprovar: %+v", env)
+	}
+
+	// Pergunta parecida: o caso aprovado vai no contexto da IA e volta na resposta.
+	resp, b = c.req("POST", "/app/temporalidade/agente", map[string]any{"mensagens": []map[string]string{{"role": "user", "content": "a faculdade mandou um papel para o aluno trabalhar na prefeitura, onde guardo?"}}}, nil)
+	if resp.StatusCode != 200 || !strings.Contains(string(b), `"casos":[{`) || !strings.Contains(string(b), `"cod":"003.02.07.002"`) {
+		t.Fatalf("agente com memória: %d %s", resp.StatusCode, b)
+	}
+	msgs, _ := recebidos[len(recebidos)-1]["messages"].([]any)
+	tudo, _ := json.Marshal(msgs)
+	if !strings.Contains(string(tudo), "CASOS VALIDADOS PELO ARQUIVISTA") || !strings.Contains(string(tudo), "003.02.07.002 | Contrato de estágio") {
+		t.Fatalf("contexto sem a memória: %s", tudo)
+	}
+}
+
+func TestTemporalidadeRevisaoSoArquivista(t *testing.T) {
+	a := novoAmbiente(t)
+	op := a.cliente()
+	adm := a.cliente()
+	adm.entrar("Administrador", "1234")
+	// cria um operador e entra com ele
+	if env := adm.api("usuarios.salvar", map[string]any{"nome": "Op Teste", "cargo": "Operador", "senha": "segredo123"}); !env.OK {
+		t.Skipf("sem rota para criar usuário neste teste: %+v", env)
+	}
+	op.entrar("Op Teste", "segredo123")
+	if env := op.api("tt.casosListar", map[string]any{"filtro": "pendente"}); env.OK || env.Code != "SEM_PERMISSAO" {
+		t.Fatalf("operador não revisa: %+v", env)
+	}
+}

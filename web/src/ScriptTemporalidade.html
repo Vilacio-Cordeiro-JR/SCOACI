@@ -114,7 +114,7 @@ window.AgenteFab = {
   alternar() { this.aberto() ? this.fechar() : this.abrir(); },
   // Ao sair: apaga a conversa deste aparelho e descarrega o painel.
   encerrar() {
-    try { localStorage.removeItem(TT_CHAVE_CONVERSA); } catch (e) { /* sem storage */ }
+    try { localStorage.removeItem(TT_CHAVE_CONVERSA); localStorage.removeItem('sca_tt_agente_meta'); } catch (e) { /* sem storage */ }
     this.fechar();
     const q = document.getElementById('agenteQuadro'); if (q) q.removeAttribute('src');
     const t = ttQuadro(); if (t) t.removeAttribute('src');

@@ -64,6 +64,7 @@ func (a *App) Registrar(api *rpc.Servidor, mux *http.ServeMux) {
 	a.registrarOS(api)
 	a.registrarCaixas(api)
 	a.registrarMapa(api)
+	a.registrarTTCasos(api)
 	a.registrarNotificacoes(api)
 	a.registrarPortao(mux)
 	a.registrarEspelho(mux)

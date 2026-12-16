@@ -1,0 +1,12 @@
+<!-- CASOS DO ASSISTENTE (memória de classificações validadas): o arquivista (Supervisor ou ADM) revisa o que os
+     usuários marcaram como Certo/Errado nas respostas do assistente da Tabela de Temporalidade.
+     Só casos APROVADOS entram no contexto do assistente. Lógica em ScriptTTCasos. -->
+<section id="view-ttcasos" class="hidden space-y-4">
+  <div class="flex flex-wrap justify-between items-center gap-3">
+    <h1 class="text-xl md:text-2xl font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-brain text-amber-500"></i> Casos do assistente</h1>
+    <button type="button" onclick="TTCasos.carregar()" title="Recarregar" class="bg-gray-200 hover:bg-gray-300 font-semibold text-xs px-3 py-2 rounded-lg transition"><i class="fa-solid fa-rotate"></i></button>
+  </div>
+  <p class="text-xs text-gray-500 max-w-3xl">Respostas do assistente marcadas como <b>Certo</b> ou <b>Errado</b> pelos usuários. Aprovar ensina o assistente: ele passa a usar o caso como exemplo em perguntas parecidas. <b>Corrigir</b> ajusta a tipologia ou o motivo antes de aprovar. A tabela continua sendo a fonte oficial: o caso só ajuda a escolher.</p>
+  <div id="ttcFiltros" class="flex flex-wrap gap-2 text-xs font-semibold"></div>
+  <div id="ttcLista" class="space-y-3"></div>
+</section>

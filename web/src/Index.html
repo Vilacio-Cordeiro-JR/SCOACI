@@ -184,6 +184,11 @@
                 <i class="fa-solid fa-hourglass-half text-base shrink-0 w-5 text-center"></i>
                 <span class="sidebar-text truncate">Tabela de Temporalidade</span>
               </button>
+              <button id="btn-ttcasos" onclick="navegarPara('ttcasos')" title="Casos do assistente (revisão do arquivista)" class="nav-btn hidden w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-brain text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate flex-1 text-left">Casos do assistente</span>
+                <span id="ttcSelo" class="sidebar-text hidden text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-amber-500 text-slate-900">0</span>
+              </button>
               <button id="btn-classificacao" type="button" onclick="Modal.aviso('A classificação de processos (código da tabela, prazos e datas de transferência e destinação) está em desenvolvimento.', { titulo: 'Em breve' })" title="Classificação de processos (em desenvolvimento)" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300 opacity-60">
                 <i class="fa-solid fa-tags text-base shrink-0 w-5 text-center"></i>
                 <span class="sidebar-text truncate flex-1 text-left">Classificar processos</span>
@@ -251,6 +256,7 @@
         <?!= include('ViewCaixas'); ?>
         <?!= include('ViewMapa'); ?>
         <?!= include('ViewTemporalidade'); ?>
+        <?!= include('ViewTTCasos'); ?>
         <?!= include('ViewUsuarios'); ?>
         <?!= include('ViewOS'); ?>
         <?!= include('ViewManual'); ?>
@@ -272,6 +278,7 @@
   <?!= include('ScriptCaixas'); ?>
   <?!= include('ScriptMapa'); ?>
   <?!= include('ScriptTemporalidade'); ?>
+  <?!= include('ScriptTTCasos'); ?>
   <?!= include('ScriptUsuarios'); ?>
   <?!= include('ScriptOS'); ?>
   <?!= include('ScriptNotificacoes'); ?>

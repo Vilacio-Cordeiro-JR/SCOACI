@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -20,9 +21,12 @@ import (
 	"time"
 
 	"scoaci/internal/model/acesso"
+	"scoaci/internal/model/erros"
 	"scoaci/internal/model/temporalidade"
 	"scoaci/internal/platform/httpx"
 	"scoaci/internal/platform/llm"
+	"scoaci/internal/rpc"
+	"scoaci/internal/view"
 	"scoaci/web"
 )
 
@@ -51,6 +55,7 @@ type moduloTT struct {
 	origem   fs.FS
 	ponte    fs.FS
 	prompts  temporalidade.Prompts
+	tabela   *temporalidade.Tabela
 	errIni   error
 	mu       sync.Mutex
 	arquivos map[string]*ttArquivo
@@ -73,6 +78,17 @@ func (m *moduloTT) iniciar() error {
 		}
 		if err == nil && (m.prompts.CHAT == "" || m.prompts.PESQUISA == "") {
 			err = errors.New("prompts do assistente vazios")
+		}
+		if err == nil {
+			// A árvore fica na raiz (formato atual do repositório da tabela) ou em data/ (formato em camadas).
+			arv, e := fs.ReadFile(m.origem, "arvore_temporalidade.json")
+			if e != nil {
+				arv, e = fs.ReadFile(m.origem, "data/arvore_temporalidade.json")
+			}
+			if e == nil {
+				m.tabela, e = temporalidade.CarregarTabela(arv)
+			}
+			err = e
 		}
 		m.errIni = err
 		m.arquivos = map[string]*ttArquivo{}
@@ -158,6 +174,7 @@ func (a *App) registrarTemporalidade(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("GET "+ttPrefixo+"agente", a.ttAgenteEstado)
 	mux.HandleFunc("POST "+ttPrefixo+"agente", a.ttAgente)
+	mux.HandleFunc("POST "+ttPrefixo+"feedback", a.ttFeedback)
 	mux.HandleFunc("GET "+ttPrefixo+"{arquivo...}", a.ttArquivo)
 }
 
@@ -288,8 +305,20 @@ func (a *App) ttAgente(w http.ResponseWriter, r *http.Request) {
 		erro(http.StatusBadRequest, "Pedido inválido.")
 		return
 	}
+	// Memória: casos aprovados parecidos com a pergunta entram como exemplos (só no chat).
+	usados := []map[string]any{}
+	if !comoJSON {
+		lemb, err := temporalidade.Lembrar(r.Context(), a.DB, a.tt.tabela, temporalidade.PerguntaDoPedido(p), temporalidade.MaxLembrados)
+		if err != nil {
+			slog.WarnContext(r.Context(), "temporalidade: memória indisponível", "erro", err.Error())
+		}
+		msgs = temporalidade.AnexarMemoria(msgs, lemb, a.tt.tabela)
+		for _, l := range lemb {
+			usados = append(usados, map[string]any{"id": l.ID, "cod": l.CodFinal(), "tipologia": l.TipologiaFinal(), "correcao": l.Resultado == "errado"})
+		}
+	}
 	// Só metadados no log: a pergunta pode conter dados pessoais (LGPD).
-	slog.InfoContext(r.Context(), "temporalidade: assistente", "usuario", s.UsuarioID, "modo", map[bool]string{true: "pesquisa", false: "chat"}[comoJSON])
+	slog.InfoContext(r.Context(), "temporalidade: assistente", "usuario", s.UsuarioID, "modo", map[bool]string{true: "pesquisa", false: "chat"}[comoJSON], "casos", len(usados))
 	txt, modelo, err := a.LLM.Completar(r.Context(), msgs, comoJSON)
 	if err == nil && comoJSON {
 		var obj map[string]any
@@ -301,7 +330,7 @@ func (a *App) ttAgente(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err == nil {
-		httpx.EscreverJSON(w, http.StatusOK, map[string]any{"texto": txt, "modelo": modelo})
+		httpx.EscreverJSON(w, http.StatusOK, map[string]any{"texto": txt, "modelo": modelo, "casos": usados})
 		return
 	}
 	var ep *llm.ErroProvedor
@@ -319,4 +348,129 @@ func (a *App) ConfigurarTemporalidade(limiteHora int) {
 		limiteHora = 30
 	}
 	a.ttLimite.Max = limiteHora
+}
+
+// ttFeedback: Certo/Errado numa resposta do assistente. Não chama a IA; aplica as regras de discernimento
+// (temporalidade.Registrar) e grava como PENDENTE para o arquivista.
+func (a *App) ttFeedback(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	erro := func(st int, msg string) { httpx.EscreverJSON(w, st, map[string]string{"erro": msg}) }
+	if !mesmaOrigem(r) {
+		erro(http.StatusForbidden, "Origem não permitida.")
+		return
+	}
+	s := a.sessaoDoCookie(r)
+	if s == nil {
+		erro(http.StatusUnauthorized, "Sua sessão terminou. Entre de novo no SCOACI.")
+		return
+	}
+	if err := a.tt.iniciar(); err != nil {
+		erro(http.StatusServiceUnavailable, "A tabela está indisponível.")
+		return
+	}
+	var f temporalidade.Feedback
+	if err := json.NewDecoder(io.LimitReader(r.Body, 16<<10)).Decode(&f); err != nil {
+		erro(http.StatusBadRequest, "Pedido inválido.")
+		return
+	}
+	reg, err := temporalidade.Registrar(r.Context(), a.DB, a.tt.tabela, f, s.UsuarioID)
+	if err != nil {
+		if e := erros.Como(err); e != nil && e.Codigo != erros.Interno {
+			st := http.StatusBadRequest
+			if e.Codigo == erros.LimiteExcedido {
+				st = http.StatusTooManyRequests
+			}
+			erro(st, e.Mensagem)
+			return
+		}
+		slog.ErrorContext(r.Context(), "temporalidade: feedback", "erro", err.Error())
+		erro(http.StatusInternalServerError, "Não foi possível registrar agora.")
+		return
+	}
+	if reg.Acao == "pendente" {
+		a.auditar(r.Context(), s.Nome, "TT_CASO_MARCADO", fmt.Sprintf("Caso #%d (%s) enviado para validação.", reg.ID, f.Resultado))
+	}
+	httpx.EscreverJSON(w, http.StatusOK, reg)
+}
+
+// ------------------------------------------------------------- revisão do arquivista (RPC)
+
+// podeValidarTT: quem revisa a memória do assistente (arquivista): ADM ou Supervisor (peso 2+).
+func podeValidarTT(s *rpc.Sessao) bool { return s != nil && (s.Admin || s.Peso >= 2) }
+
+func (a *App) registrarTTCasos(api *rpc.Servidor) {
+	api.RegistrarRota("tt.casosListar", rpc.Rota{Fn: a.ttCasosListar})
+	api.RegistrarRota("tt.casoAprovar", rpc.Rota{Fn: a.ttCasoAprovar})
+	api.RegistrarRota("tt.casoRejeitar", rpc.Rota{Fn: a.ttCasoRejeitar})
+}
+
+func (a *App) exigirArquivista(c *rpc.Chamada) error {
+	if !podeValidarTT(c.Sessao) {
+		return erros.Novo(erros.SemPermissao, "Só o arquivista (Supervisor ou ADM) revisa os casos do assistente.")
+	}
+	if err := a.tt.iniciar(); err != nil {
+		return erros.Novo(erros.RegraNegocio, "A tabela está indisponível.")
+	}
+	return nil
+}
+
+func (a *App) ttCasosListar(c *rpc.Chamada) (rpc.Resultado, error) {
+	if err := a.exigirArquivista(c); err != nil {
+		return rpc.Resultado{}, err
+	}
+	var d struct {
+		Filtro string `json:"filtro"`
+	}
+	if err := c.Decodificar(&d); err != nil {
+		return rpc.Resultado{}, err
+	}
+	if d.Filtro == "" {
+		d.Filtro = "pendente"
+	}
+	casos, err := temporalidade.Listar(c.Ctx(), a.DB, d.Filtro, 300)
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	cont, err := temporalidade.Contagens(c.Ctx(), a.DB)
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	return rpc.Resultado{Dados: view.TTCasos(casos, cont)}, nil
+}
+
+func (a *App) ttCasoAprovar(c *rpc.Chamada) (rpc.Resultado, error) {
+	if err := a.exigirArquivista(c); err != nil {
+		return rpc.Resultado{}, err
+	}
+	var d struct {
+		ID any `json:"id"`
+		temporalidade.Ajuste
+	}
+	if err := c.Decodificar(&d); err != nil {
+		return rpc.Resultado{}, err
+	}
+	caso, err := temporalidade.Aprovar(c.Ctx(), a.DB, a.tt.tabela, idDe(d.ID), c.Sessao.UsuarioID, d.Ajuste)
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	a.auditar(c.Ctx(), c.Sessao.Nome, "TT_CASO_APROVADO", fmt.Sprintf("Caso #%d aprovado: %s (%s).", caso.ID, caso.CodFinal(), caso.Resultado))
+	return rpc.Resultado{Dados: view.TTCaso(caso), Mensagem: "Caso aprovado: o assistente passa a usá-lo."}, nil
+}
+
+func (a *App) ttCasoRejeitar(c *rpc.Chamada) (rpc.Resultado, error) {
+	if err := a.exigirArquivista(c); err != nil {
+		return rpc.Resultado{}, err
+	}
+	var d struct {
+		ID any `json:"id"`
+	}
+	if err := c.Decodificar(&d); err != nil {
+		return rpc.Resultado{}, err
+	}
+	caso, err := temporalidade.Rejeitar(c.Ctx(), a.DB, idDe(d.ID), c.Sessao.UsuarioID)
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	a.auditar(c.Ctx(), c.Sessao.Nome, "TT_CASO_REJEITADO", fmt.Sprintf("Caso #%d rejeitado.", caso.ID))
+	return rpc.Resultado{Dados: view.TTCaso(caso), Mensagem: "Caso rejeitado."}, nil
 }
