@@ -275,4 +275,198 @@ async function salvarNovoPerdido() {
   $('filtroPerdidos').value = 'Em Pesquisa';
   aplicarDetalhe(res.data);               // atualiza (reincidência) ou insere o registro e reordena
 }
+
+/* ------------------------- RELATÓRIO EM PDF (botão BAIXAR PDF) -------------------------
+   Baixa os cards da situação filtrada (Em pesquisa / Encontrados / Extraviados / Todos), na mesma ordem da tela,
+   com resumo, POPs e histórico de cada processo. O PDF é montado aqui no navegador (A4 em pé, várias páginas,
+   Helvetica): nada sai do sistema além das chamadas de detalhe já usadas pelos cards. */
+const PR_LARG = {
+  n: [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584],
+  b: [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584]
+};
+const PR_COR = { tinta: [0.04, 0.09, 0.19], cinza: [0.42, 0.45, 0.5], linha: [0.85, 0.84, 0.8], fundo: [0.965, 0.957, 0.933],
+  ouro: [0.79, 0.64, 0.15], pesquisa: [0.85, 0.47, 0.02], encontrado: [0.09, 0.55, 0.27], extraviado: [0.45, 0.45, 0.48], vermelho: [0.75, 0.15, 0.15] };
+const PR_COR_STATUS = { 'Em Pesquisa': PR_COR.pesquisa, 'Encontrado': PR_COR.encontrado, 'Extraviado': PR_COR.extraviado };
+
+// texto -> string do PDF em WinAnsi (Latin-1 cobre os acentos do português)
+function prPdfTexto(txt) {
+  let r = '';
+  for (const c of String(txt)) {
+    const n = c.codePointAt(0);
+    const ch = n < 256 ? c : (c === '–' || c === '—' ? '-' : (c === '…' ? '...' : '?'));
+    r += (ch === '(' || ch === ')' || ch === '\\') ? '\\' + ch : ch;
+  }
+  return '(' + r + ')';
+}
+
+function prLargura(txt, tam, negrito) {
+  const t = PR_LARG[negrito ? 'b' : 'n'];
+  let n = 0;
+  for (const c of String(txt)) {
+    let k = c.codePointAt(0);
+    if (k < 32 || k > 126) { const base = c.normalize('NFD').replace(/[̀-ͯ]/g, ''); k = base ? base.codePointAt(0) : 63; }
+    n += (k >= 32 && k <= 126) ? t[k - 32] : 556;
+  }
+  return n * tam / 1000;
+}
+
+function prQuebrar(txt, larg, tam, negrito) {
+  const linhas = [];
+  String(txt || '').split('\n').forEach(par => {
+    let atual = '';
+    par.split(/\s+/).filter(Boolean).forEach(p => {
+      const teste = atual ? atual + ' ' + p : p;
+      if (prLargura(teste, tam, negrito) <= larg || !atual) atual = teste; else { linhas.push(atual); atual = p; }
+    });
+    linhas.push(atual);
+  });
+  return linhas;
+}
+
+class PrDoc {
+  constructor() { this.W = 595.28; this.H = 841.89; this.M = 40; this.paginas = []; this.nova(); }
+  nova() { this.ops = []; this.paginas.push(this.ops); this.y = this.H - this.M; }
+  cabe(h) { if (this.y - h < this.M + 24) { this.nova(); return false; } return true; }
+  cor(c, borda) { this.ops.push(`${c.map(v => v.toFixed(3)).join(' ')} ${borda ? 'RG' : 'rg'}`); }
+  ret(x, y, w, h, c) { this.cor(c); this.ops.push(`${x.toFixed(2)} ${y.toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`); }
+  texto(txt, x, y, tam, opc = {}) {
+    let dx = 0;
+    if (opc.direita) dx = -prLargura(txt, tam, opc.negrito);
+    this.cor(opc.cor || PR_COR.tinta);
+    this.ops.push(`BT ${opc.negrito ? '/F2' : '/F1'} ${tam} Tf 1 0 0 1 ${(x + dx).toFixed(2)} ${y.toFixed(2)} Tm ${prPdfTexto(txt)} Tj ET`);
+  }
+  // Parágrafo com quebra automática; uma faixa colorida à esquerda acompanha o card mesmo quando ele muda de página.
+  paragrafo(txt, x, larg, tam, opc = {}) {
+    const alt = tam * 1.35;
+    prQuebrar(txt, larg, tam, opc.negrito).forEach(l => {
+      this.cabe(alt);
+      if (opc.faixa) this.ret(this.M, this.y - alt + 1, 3, alt + 1.5, opc.faixa);
+      this.texto(l, x, this.y - tam, tam, opc);
+      this.y -= alt;
+    });
+  }
+  espaco(h, faixa) { if (faixa && this.y - h > this.M + 24) this.ret(this.M, this.y - h - 0.5, 3, h + 2, faixa); this.y -= h; }
+  montar(titulo, rodape) {
+    const n = this.paginas.length;
+    this.paginas.forEach((ops, i) => {
+      this.ops = ops;
+      this.cor(PR_COR.linha, true); ops.push(`0.5 w ${this.M} ${this.M - 4} m ${this.W - this.M} ${this.M - 4} l S`);
+      this.texto(rodape, this.M, this.M - 16, 7.5, { cor: PR_COR.cinza });
+      this.texto(`Página ${i + 1} de ${n}`, this.W - this.M, this.M - 16, 7.5, { cor: PR_COR.cinza, direita: true });
+    });
+    const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null,
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+      '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+    const kids = [];
+    this.paginas.forEach(ops => {
+      const c = ops.join('\n');
+      const idPag = objs.length + 1;
+      kids.push(`${idPag} 0 R`);
+      objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${this.W} ${this.H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${idPag + 1} 0 R >>`);
+      objs.push(`<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+    });
+    objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
+    let pdf = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+    const pos = [];
+    objs.forEach((o, i) => { pos.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+    const xref = pdf.length;
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + pos.map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('');
+    pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R /Info << /Title ${prPdfTexto(titulo)} /Producer (SCOACI) >> >>\nstartxref\n${xref}\n%%EOF`;
+    const bytes = new Uint8Array(pdf.length);
+    for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 0xff;
+    return new Blob([bytes], { type: 'application/pdf' });
+  }
+}
+
+function prTextoBadges(p) {
+  const b = [];
+  if ((p.requisitadoVezes || 1) > 1) b.push(`Requisitado ${p.requisitadoVezes} vezes`);
+  if (p.buscaAnterior) {
+    const ba = p.buscaAnterior, achou = ba.status === 'Encontrado';
+    b.push(`Já ${achou ? 'encontrado' : (ba.status === 'Extraviado' ? 'dado como extraviado' : 'procurado')} em ${ba.data}${achou && ba.caixa != null ? ' (cx ' + ba.caixa + ')' : ''}`);
+  }
+  if (Number(p.caixaOrigem) === 0) b.push('Caixa sequencial');
+  return b.join(' · ');
+}
+
+function prCard(doc, p, det) {
+  const M = doc.M, X = M + 12, L = doc.W - 2 * M - 12, faixa = PR_COR_STATUS[p.status] || PR_COR.cinza;
+  doc.cabe(60);
+  // cabeçalho do card
+  doc.ret(M, doc.y - 20, doc.W - 2 * M, 20, PR_COR.fundo);
+  doc.ret(M, doc.y - 20, 3, 20, faixa);
+  doc.texto(`${p.numeroProcesso}/${p.anoProcesso}`, X, doc.y - 14, 11.5, { negrito: true });
+  const st = p.status + (p.caixaEncontrada ? ` · cx ${p.caixaEncontrada}` : '');
+  doc.texto(st.toUpperCase(), doc.W - M - 8, doc.y - 14, 8.5, { negrito: true, cor: faixa, direita: true });
+  doc.y -= 26;
+  doc.paragrafo(`Caixa de origem: ${p.caixaOrigem}   ·   Caixas verificadas: ${p.verificadas}/${p.totalPlano}`, X, L, 8.5, { faixa });
+  const bd = prTextoBadges(p);
+  if (bd) doc.paragrafo(bd, X, L, 8.5, { faixa, cor: PR_COR.vermelho });
+  if (!det) { doc.paragrafo('Detalhe indisponível.', X, L, 8, { faixa, cor: PR_COR.cinza }); doc.espaco(12); return; }
+  // POPs
+  det.etapas.forEach(e => {
+    doc.espaco(3, faixa);
+    doc.paragrafo(`${e.titulo} (${e.feitas}/${e.total})`, X, L, 8.5, { faixa, negrito: true });
+    if (e.desativado) { doc.paragrafo(e.aviso || 'Desativado.', X + 8, L - 8, 8, { faixa, cor: PR_COR.cinza }); return; }
+    if (!e.caixas.length) { doc.paragrafo('Sem caixas neste POP.', X + 8, L - 8, 8, { faixa, cor: PR_COR.cinza }); return; }
+    const grupo = est => e.caixas.filter(c => c.estado === est).map(c => c.caixa + (c.manual ? '*' : '')).join(', ');
+    const enc = grupo('encontrado'), vaz = grupo('vazio'), pen = grupo('pendente');
+    if (enc) doc.paragrafo('Encontrado na caixa: ' + enc, X + 8, L - 8, 8, { faixa, negrito: true, cor: PR_COR.encontrado });
+    if (vaz) doc.paragrafo('Verificadas sem o processo: ' + vaz, X + 8, L - 8, 8, { faixa });
+    if (pen) doc.paragrafo('A verificar: ' + pen, X + 8, L - 8, 8, { faixa, cor: PR_COR.cinza });
+  });
+  // histórico
+  doc.espaco(3, faixa);
+  doc.paragrafo('Histórico de verificações', X, L, 8.5, { faixa, negrito: true });
+  if (!det.historico.length) doc.paragrafo('Nenhuma caixa verificada ainda.', X + 8, L - 8, 8, { faixa, cor: PR_COR.cinza });
+  det.historico.forEach(h => doc.paragrafo(`${h.dataHora}  ·  ${h.operador}  ·  ${h.etapa}  ·  cx ${h.caixa}  ·  ${h.resultado}`, X + 8, L - 8, 8,
+    { faixa, cor: h.resultado === 'Encontrado' ? PR_COR.encontrado : PR_COR.tinta, negrito: h.resultado === 'Encontrado' }));
+  doc.espaco(2, faixa);
+  doc.paragrafo(`Registrado por ${det.registradoPor} em ${det.registradoEm} · raio X = ${det.raio}`, X, L, 7.5, { faixa, cor: PR_COR.cinza });
+  doc.espaco(14);
+}
+
+async function baixarRelatorioPerdidos() {
+  const filtro = $('filtroPerdidos').value;
+  const lista = perdidosLista.filter(p => !filtro || p.status === filtro).sort(compararPerdidos);
+  if (!lista.length) { Modal.aviso('Nenhum processo nesta situação para o relatório.'); return; }
+  const btn = $('btnPdfPerdidos'); if (btn) btn.disabled = true;
+  try {
+    // detalhe de cada processo (POPs e histórico), 4 por vez
+    const fila = lista.map(p => p.id).filter(id => !perdidosDetalhe[id]);
+    const trabalhar = async () => {
+      while (fila.length) {
+        const id = fila.shift();
+        const res = await Api.chamar('perdidos.detalhe', { id }, { silencioso: true });
+        if (res) perdidosDetalhe[id] = res.data;
+      }
+    };
+    await Promise.all([1, 2, 3, 4].map(trabalhar));
+
+    const doc = new PrDoc(), M = doc.M;
+    const nomeFiltro = { 'Em Pesquisa': 'Em pesquisa', 'Encontrado': 'Encontrados', 'Extraviado': 'Extraviados', '': 'Todos' }[filtro] || filtro;
+    const agora = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+    doc.texto('SCOACI · Relatório de processos perdidos', M, doc.y - 16, 16, { negrito: true });
+    doc.y -= 24;
+    doc.paragrafo('Sistema de Controle Operacional de Arquivo Corrente e Intermediário · Prefeitura de Bertioga', M, doc.W - 2 * M, 8.5, { cor: PR_COR.cinza });
+    const cont = s => lista.filter(p => p.status === s).length;
+    doc.espaco(4);
+    doc.paragrafo(`Situação: ${nomeFiltro}   ·   ${lista.length} processo(s)` + (filtro ? '' : `   (em pesquisa: ${cont('Em Pesquisa')} · encontrados: ${cont('Encontrado')} · extraviados: ${cont('Extraviado')})`), M, doc.W - 2 * M, 9.5, { negrito: true });
+    doc.paragrafo(`Gerado em ${agora} por ${Sessao.nome}. Caixas com * são caixas personalizadas de pesquisa.`, M, doc.W - 2 * M, 8, { cor: PR_COR.cinza });
+    doc.espaco(4);
+    doc.cor(PR_COR.ouro, true); doc.ops.push(`1.2 w ${M} ${doc.y.toFixed(2)} m ${doc.W - M} ${doc.y.toFixed(2)} l S`);
+    doc.espaco(14);
+    lista.forEach(p => prCard(doc, p, perdidosDetalhe[p.id]));
+
+    const blob = doc.montar('SCOACI - Processos perdidos', `SCOACI · Processos perdidos (${nomeFiltro}) · ${agora}`);
+    const dia = new Date().toISOString().slice(0, 10);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `SCOACI-processos-perdidos-${nomeFiltro.toLowerCase().replace(/\s+/g, '-')}-${dia}.pdf`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 </script>
