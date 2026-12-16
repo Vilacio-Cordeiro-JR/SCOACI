@@ -588,6 +588,7 @@ const Auth = {
 
   encerrarLocal() {
     if (window.Presenca) window.Presenca.parar();
+    if (window.AgenteFab) window.AgenteFab.encerrar();
     if (window.Notif) window.Notif.parar();
     Sessao.token = null;
     Sessao.nome = '';

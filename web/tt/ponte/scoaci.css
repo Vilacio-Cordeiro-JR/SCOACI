@@ -76,3 +76,13 @@ html[data-tema=escuro] ::-webkit-scrollbar { width: 10px; height: 10px; }
 html[data-tema=escuro] ::-webkit-scrollbar-thumb { background: #27396a; border-radius: 6px; }
 html[data-tema=escuro] ::-webkit-scrollbar-track { background: #0a192f; }
 }
+
+/* ---------- Dentro do SCOACI: o assistente é o botão flutuante (fora da tabela) ---------- */
+html.no-scoaci #btnAgente { display: none !important; }
+
+/* ---------- Modo "só assistente" (?agente=1), dentro do painel do botão flutuante ---------- */
+html.so-agente body > *:not(#agentePanel):not(#glossModal) { display: none !important; }
+html.so-agente body { background: var(--card); }
+html.so-agente .agente { position: fixed; inset: 0; width: 100%; border: 0; box-shadow: none; }
+html.so-agente .agente__head { border-radius: 0; }
+html.so-agente .sca-desligado { opacity: .5; pointer-events: none; }
