@@ -79,12 +79,28 @@ function badgesPerdido(p) {
   return b.join('');
 }
 
-function renderizarPerdidos() {
+/* Lista visível: situação escolhida + texto da caixa Procurar (número/ano do processo, caixa de origem ou
+   caixa onde foi encontrado). "1234/98", "1234" ou "98" funcionam; só dígitos e "/" contam. */
+function perdidosVisiveis() {
   const filtro = $('filtroPerdidos').value;
-  const lista = perdidosLista.filter(p => !filtro || p.status === filtro).sort(compararPerdidos);
+  const q = (($('buscaPerdidos') && $('buscaPerdidos').value) || '').replace(/[^\d/]/g, '');
+  const casa = p => {
+    if (!q) return true;
+    const proc = `${p.numeroProcesso}/${p.anoProcesso}`;
+    if (q.includes('/')) {
+      const [n, a] = q.split('/');
+      return String(p.numeroProcesso).startsWith(n) && (!a || String(p.anoProcesso).startsWith(a) || String(p.anoProcesso).slice(-2).startsWith(a));
+    }
+    return proc.replace('/', ' ').split(' ').some(x => x.startsWith(q)) || String(p.caixaOrigem) === q || String(p.caixaEncontrada || '') === q;
+  };
+  return perdidosLista.filter(p => (!filtro || p.status === filtro) && casa(p)).sort(compararPerdidos);
+}
+
+function renderizarPerdidos() {
+  const lista = perdidosVisiveis();
   const c = $('listaPerdidosPainel');
   c.innerHTML = '';
-  if (!lista.length) { c.innerHTML = '<p class="text-gray-400 text-sm text-center py-10">Nenhum processo nesta situação.</p>'; return; }
+  if (!lista.length) { c.innerHTML = `<p class="text-gray-400 text-sm text-center py-10">${$('buscaPerdidos') && $('buscaPerdidos').value.trim() ? 'Nenhum processo encontrado com essa pesquisa nesta situação.' : 'Nenhum processo nesta situação.'}</p>`; return; }
 
   lista.forEach(p => {
     const aberto = perdidosAbertos.has(p.id);
@@ -460,8 +476,9 @@ function prCard(doc, p, det) {
 async function baixarRelatorioPerdidos(ids) {
   const unico = Array.isArray(ids) && ids.length > 0;
   const filtro = unico ? '' : $('filtroPerdidos').value;
-  const lista = unico ? perdidosLista.filter(p => ids.includes(p.id)) : perdidosLista.filter(p => !filtro || p.status === filtro).sort(compararPerdidos);
-  if (!lista.length) { Modal.aviso('Nenhum processo nesta situação para o relatório.'); return; }
+  const pesquisa = unico ? '' : (($('buscaPerdidos') && $('buscaPerdidos').value) || '').trim();
+  const lista = unico ? perdidosLista.filter(p => ids.includes(p.id)) : perdidosVisiveis();
+  if (!lista.length) { Modal.aviso('Nenhum processo listado para o relatório.'); return; }
   const btn = unico ? null : $('btnPdfPerdidos'); if (btn) btn.disabled = true;
   try {
     // detalhe de cada processo (POPs e histórico), 4 por vez
@@ -484,7 +501,7 @@ async function baixarRelatorioPerdidos(ids) {
     doc.paragrafo('Sistema de Controle Operacional de Arquivo Corrente e Intermediário · Prefeitura de Bertioga', M, doc.W - 2 * M, 8.5, { cor: PR_COR.cinza });
     const cont = s => lista.filter(p => p.status === s).length;
     doc.espaco(4);
-    if (!procUnico) doc.paragrafo(`Situação: ${nomeFiltro}   ·   ${lista.length} processo(s)` + (filtro ? '' : `   (em pesquisa: ${cont('Em Pesquisa')} · encontrados: ${cont('Encontrado')} · extraviados: ${cont('Extraviado')})`), M, doc.W - 2 * M, 9.5, { negrito: true });
+    if (!procUnico) doc.paragrafo(`Situação: ${nomeFiltro}${pesquisa ? `   ·   Pesquisa: "${pesquisa}"` : ''}   ·   ${lista.length} processo(s)` + (filtro ? '' : `   (em pesquisa: ${cont('Em Pesquisa')} · encontrados: ${cont('Encontrado')} · extraviados: ${cont('Extraviado')})`), M, doc.W - 2 * M, 9.5, { negrito: true });
     doc.paragrafo(`Gerado em ${agora} por ${Sessao.nome}. Caixas com * são caixas personalizadas de pesquisa.`, M, doc.W - 2 * M, 8, { cor: PR_COR.cinza });
     doc.espaco(4);
     doc.cor(PR_COR.ouro, true); doc.ops.push(`1.2 w ${M} ${doc.y.toFixed(2)} m ${doc.W - M} ${doc.y.toFixed(2)} l S`);

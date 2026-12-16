@@ -1,22 +1,30 @@
 <section id="view-perdidos" class="hidden space-y-6">
-  <div class="flex flex-wrap justify-between items-center gap-3">
+  <div class="space-y-3">
     <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-magnifying-glass-location text-red-600"></i> Processos Perdidos</h1>
-    <div class="flex items-center gap-2">
-    <button id="btnAtualizarPerdidos" onclick="atualizarPerdidos()" title="Recarrega a lista e os cards abertos com os dados mais recentes do servidor" class="bg-gray-200 hover:bg-gray-300 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-1">
-      <i class="fa-solid fa-rotate"></i> ATUALIZAR
-    </button>
-    <button id="btnPdfPerdidos" onclick="baixarRelatorioPerdidos()" title="Baixa um PDF com os cards da situação escolhida (resumo, POPs e histórico), para relatório" class="bg-gray-200 hover:bg-gray-300 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-1">
-      <i class="fa-solid fa-file-pdf"></i> PDF
-    </button>
-    <button onclick="abrirNovoPerdido()" class="bg-red-600 hover:bg-red-700 text-white font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center gap-1">
-      <i class="fa-solid fa-plus"></i> ADICIONAR
-    </button>
-    <select id="filtroPerdidos" onchange="renderizarPerdidos()" class="p-2 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-red-500">
-      <option value="Em Pesquisa">Em pesquisa</option>
-      <option value="Encontrado">Encontrados</option>
-      <option value="Extraviado">Extraviados</option>
-      <option value="">Todos</option>
-    </select>
+    <!-- 1ª linha: ações -->
+    <div class="grid grid-cols-3 sm:flex sm:flex-wrap gap-2">
+      <button id="btnAtualizarPerdidos" onclick="atualizarPerdidos()" title="Recarrega a lista e os cards abertos com os dados mais recentes do servidor" class="bg-gray-200 hover:bg-gray-300 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center justify-center gap-1">
+        <i class="fa-solid fa-rotate"></i> ATUALIZAR
+      </button>
+      <button id="btnPdfPerdidos" onclick="baixarRelatorioPerdidos()" title="Baixa um PDF com os cards listados (situação e pesquisa aplicadas), para relatório" class="bg-gray-200 hover:bg-gray-300 font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center justify-center gap-1">
+        <i class="fa-solid fa-file-pdf"></i> PDF
+      </button>
+      <button onclick="abrirNovoPerdido()" class="bg-red-600 hover:bg-red-700 text-white font-semibold text-xs px-3 py-2 rounded-lg transition flex items-center justify-center gap-1">
+        <i class="fa-solid fa-plus"></i> CADASTRAR
+      </button>
+    </div>
+    <!-- 2ª linha: procurar + situação -->
+    <div class="flex gap-2">
+      <div class="relative flex-1 min-w-0">
+        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs pointer-events-none"></i>
+        <input id="buscaPerdidos" type="search" inputmode="search" autocomplete="off" oninput="renderizarPerdidos()" placeholder="Procurar processo ou caixa..." aria-label="Procurar processo ou caixa" class="w-full pl-8 pr-2 py-2 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-red-500">
+      </div>
+      <select id="filtroPerdidos" onchange="renderizarPerdidos()" aria-label="Situação" class="shrink-0 w-32 sm:w-40 p-2 border rounded-lg text-sm bg-white outline-none focus:ring-2 focus:ring-red-500">
+        <option value="Em Pesquisa">Em pesquisa</option>
+        <option value="Encontrado">Encontrados</option>
+        <option value="Extraviado">Extraviados</option>
+        <option value="">Todos</option>
+      </select>
     </div>
   </div>
 
