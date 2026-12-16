@@ -20,6 +20,6 @@ FIRESTORE_TOKEN="$(gcloud auth print-access-token)"
 export FIRESTORE_TOKEN
 
 echo "== preparando (1ª vez demora ~1 min)"
-go mod tidy >/dev/null 2>&1
+bash scripts/dependencias.sh >/dev/null 2>&1
 echo "== importando do projeto $PROJETO"
 go run ./cmd/etl-firestore -projeto "$PROJETO" -substituir

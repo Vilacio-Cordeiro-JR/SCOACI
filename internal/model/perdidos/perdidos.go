@@ -776,19 +776,26 @@ func Grafico(ctx context.Context, ex database.Executor) ([]DiaGrafico, error) {
 }
 
 // CaixasExistentes: conjunto das caixas cadastradas (planos de busca só sugerem caixas que existem).
+// Lê as caixas já agrupadas em FAIXAS contínuas (técnica gaps-and-islands): o cadastro tem ~12,6 mil caixas
+// quase todas em sequência, então chegam poucas linhas em vez de uma por caixa (auditoria P2).
 func CaixasExistentes(ctx context.Context, ex database.Executor) (Existe, error) {
-	rows, err := ex.QueryContext(ctx, `SELECT numero FROM caixas`)
+	rows, err := ex.QueryContext(ctx, `SELECT min(numero), max(numero)
+		FROM (SELECT numero, numero - row_number() OVER (ORDER BY numero) AS grupo FROM caixas) f
+		GROUP BY grupo ORDER BY 1`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	m := map[int]bool{}
+	var faixas [][2]int
 	for rows.Next() {
-		var n int
-		if err := rows.Scan(&n); err != nil {
+		var f [2]int
+		if err := rows.Scan(&f[0], &f[1]); err != nil {
 			return nil, err
 		}
-		m[n] = true
+		faixas = append(faixas, f)
 	}
-	return func(c int) bool { return m[c] }, rows.Err()
+	return func(c int) bool {
+		i := sort.Search(len(faixas), func(i int) bool { return faixas[i][1] >= c })
+		return i < len(faixas) && faixas[i][0] <= c
+	}, rows.Err()
 }

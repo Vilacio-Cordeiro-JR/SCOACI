@@ -184,7 +184,7 @@ func (a *App) sessaoDoCookie(r *http.Request) *acesso.Sessao {
 		return nil
 	}
 	s, err := acesso.ValidarSessao(r.Context(), a.DB, ck.Value)
-	if err != nil {
+	if err != nil || (s != nil && s.TrocaSenha) { // sessão restrita à troca de senha não usa o módulo
 		return nil
 	}
 	return s

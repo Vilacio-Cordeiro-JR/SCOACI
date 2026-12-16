@@ -330,6 +330,11 @@ func Abrir(ctx context.Context, db *sql.DB, autor Autor, d Dados, rec *Recorrenc
 	}
 	err = database.Transacao(ctx, db, func(tx *sql.Tx) error {
 		if rec != nil && rec.Chave != "" {
+			// Duas execuções do cron ao mesmo tempo: a trava faz a segunda esperar a primeira e então ver
+			// que a ocorrência já existe (auditoria O1).
+			if err := database.Bloquear(ctx, tx, "os-ocorrencia:"+rec.Chave); err != nil {
+				return err
+			}
 			var existe bool
 			if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM ordens_servico WHERE ocorrencia_chave = $1)`, rec.Chave).Scan(&existe); err != nil {
 				return err
@@ -361,8 +366,9 @@ func Abrir(ctx context.Context, db *sql.DB, autor Autor, d Dados, rec *Recorrenc
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8::text[],$9,$10,$11,$12,$13,$13) RETURNING id`,
 			codigo, seq, classe, descr, prio, autor.Nome, autor.Cargo, arrayPG(destinos), recID, recNome, recRot, recChave, agora).Scan(&id)
 		if erros.ViolouUnicidade(err, "ocorrencia_chave") {
-			criada = false
-			return nil
+			// Depois de um erro a transação do PostgreSQL fica abortada: não dá para "fingir sucesso" aqui
+			// dentro. Desfaz a transação e trata como "já existia" fora dela.
+			return errOcorrenciaExistente
 		}
 		if err != nil {
 			return err
@@ -372,8 +378,13 @@ func Abrir(ctx context.Context, db *sql.DB, autor Autor, d Dados, rec *Recorrenc
 			id, Rotulo[Pendente], usuarioEv, obs)
 		return err
 	})
+	if errors.Is(err, errOcorrenciaExistente) {
+		return "", false, nil
+	}
 	return codigo, criada, err
 }
+
+var errOcorrenciaExistente = errors.New("ordens: ocorrência recorrente já criada")
 
 // ----------------------------------------------------------------- Transições
 

@@ -19,14 +19,5 @@
     } catch (e) { location.replace('/'); }
   };
 
-  var aplicarOriginal = Auth.aplicar.bind(Auth);
-  Auth.aplicar = function (d) {
-    aplicarOriginal(d);
-    var aviso = false;
-    try { aviso = sessionStorage.getItem('scoaci_aviso_senha') === '1'; sessionStorage.removeItem('scoaci_aviso_senha'); } catch (e) {}
-    if (aviso && typeof Modal !== 'undefined') {
-      Modal.aviso('Você está usando a senha padrão (1234). Troque-a em Gestão de Usuários.', { titulo: 'Senha insegura' });
-    }
-  };
 })();
 </script>

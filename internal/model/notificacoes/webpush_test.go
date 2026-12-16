@@ -36,8 +36,8 @@ func novoAparelho(id string) aparelhoTeste {
 
 func TestAvisosNoAparelho(t *testing.T) {
 	db := testsupport.Banco(t)
-	ana := testsupport.CriarUsuario(t, db, "Ana", "ADM", "abcd")
-	bia := testsupport.CriarUsuario(t, db, "Bia", "Operador", "abcd")
+	ana := testsupport.CriarUsuario(t, db, "Ana", "ADM", "Senha-Teste-1")
+	bia := testsupport.CriarUsuario(t, db, "Bia", "Operador", "Senha-Teste-1")
 	apAna, apBia, apMorto := novoAparelho("ana"), novoAparelho("bia"), novoAparelho("morto")
 	var mu sync.Mutex
 	chegou := map[string][]byte{}

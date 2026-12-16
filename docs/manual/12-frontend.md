@@ -5,7 +5,7 @@ build de JS**. Veio do Google Apps Script e foi preservado para o usuário não 
 
 - **Tailwind CSS**, para os utilitários de layout (`flex`, `p-4`...);
 - **Font Awesome 6.0**, para os ícones;
-- **Chart.js**, para os gráficos do dashboard;
+- **Chart.js 4.4.1** (versão fixa, auditoria F1), para os gráficos do dashboard;
 - **IBM Plex**, a fonte da marca.
 
 ## 12.1 Organização dos arquivos (`web/src/`)
@@ -53,6 +53,14 @@ build de JS**. Veio do Google Apps Script e foi preservado para o usuário não 
   - `_emVoo` **deduplica** chamadas idênticas simultâneas (um duplo clique não dispara duas gravações).
 - **Texto do usuário em HTML sempre com `esc()`**, que troca `& < > " '` por entidades. Os modais usam
   `textContent`, que nunca interpreta HTML. Esses são os cuidados contra **XSS**.
+- **Sessão sem token no JavaScript** (auditoria S9): `Sessao.token`, `sca_token` e `sca_rt` guardam só o
+  **marcador** `"cookie"`. O token de verdade fica no cookie HttpOnly e o servidor lê de lá. `Auth.guardarToken`
+  grava o marcador; `Auth.iniciar` troca um token antigo, de antes da mudança, pelo marcador que o servidor devolve.
+- **Troca de senha** (`ViewConta` + `ScriptConta`, objeto `Conta`):
+  - voluntária pelo menu Usuário → Trocar minha senha;
+  - obrigatória quando o login ou a `sessaoAtual` trazem `trocarSenha: true`, ou quando alguma rota responde
+    `TROCA_SENHA`. Nesse caso o modal abre sem Cancelar (só Sair), `Auth.aplicar` não inicia os sinais de fundo e,
+    depois da troca, a página recarrega já liberada. A trava de verdade é no servidor; o modal é só a interface.
 - **`localStorage`/`sessionStorage` sempre dentro de `try/catch`**: navegação privada ou bloqueio não pode quebrar
   a tela.
 - **Tema**:

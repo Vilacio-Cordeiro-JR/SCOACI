@@ -157,14 +157,14 @@ func TestComentariosNaOSAvisamQuemAbriu(t *testing.T) {
 	a := novoAmbiente(t)
 	adm := a.cliente()
 	adm.entrar("Administrador", "1234")
-	if e := adm.api("usuarios.salvar", map[string]any{"nome": "Ana", "cargo": "Operador", "senha": "ana123"}); !e.OK {
+	if e := adm.api("usuarios.salvar", map[string]any{"nome": "Ana", "cargo": "Operador", "senha": "Ana-Senha-123"}); !e.OK {
 		t.Fatalf("criar Ana: %+v", e)
 	}
-	if e := adm.api("usuarios.salvar", map[string]any{"nome": "Beto", "cargo": "Operador", "senha": "beto123"}); !e.OK {
+	if e := adm.api("usuarios.salvar", map[string]any{"nome": "Beto", "cargo": "Operador", "senha": "Beto-Senha-123"}); !e.OK {
 		t.Fatalf("criar Beto: %+v", e)
 	}
 	ana := a.cliente()
-	ana.entrar("Ana", "ana123")
+	ana.entrar("Ana", "Ana-Senha-123")
 	l := dados[[]map[string]any](t, ana.api("os.criar", map[string]any{"classeServico": "Higienização", "descricao": "Caixas 1-10", "prioridade": "2"}))
 	id := l[0]["id"]
 
@@ -188,7 +188,7 @@ func TestComentariosNaOSAvisamQuemAbriu(t *testing.T) {
 		t.Fatalf("Ana deveria receber o aviso do comentário: %+v", n)
 	}
 	beto := a.cliente()
-	beto.entrar("Beto", "beto123")
+	beto.entrar("Beto", "Beto-Senha-123")
 	if n := notifs(beto); len(n) != 0 {
 		t.Fatalf("Beto não abriu a OS e não deve ser avisado: %+v", n)
 	}

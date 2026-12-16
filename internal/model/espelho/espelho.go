@@ -61,7 +61,7 @@ var Tabelas = []Tabela{
 	{Nome: "usuarios", Planilha: PlanilhaEspelho, PK: []string{"id"},
 		Colunas: []string{"id", "nome", "cargo_id", "ativo", "criado_em", "atualizado_em"},
 		Omitir: []string{"senha_hash", "senha_algoritmo", "senha_salt_legado", "sessao_versao", "notif_lido_ate",
-			"presenca_status", "ultimo_ativo_em"}},
+			"presenca_status", "ultimo_ativo_em", "trocar_senha"}},
 	t("cargos", []string{"id"}, "id", "nome", "peso", "sistema", "administrativo", "codigo_os", "criado_por", "criado_em", "atualizado_em"),
 	t("notificacoes", []string{"id"}, "id", "tipo", "titulo", "corpo", "autor", "destinos", "criado_em"),
 	{Nome: "auditoria", Planilha: PlanilhaAuditoria, PK: []string{"id"},

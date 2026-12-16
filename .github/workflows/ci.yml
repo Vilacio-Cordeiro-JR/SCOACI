@@ -1,0 +1,55 @@
+# Integração contínua (auditoria T1): roda TODOS os testes, inclusive os de banco e ponta a ponta,
+# contra um PostgreSQL 16 real, em todo push e pull request. O build da Vercel não tem banco de testes;
+# sem este workflow, os testes de integração seriam pulados em silêncio.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust   # só no container efêmero do CI
+          TZ: UTC
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 3s
+          --health-retries 20
+    env:
+      SCOACI_TEST_PG: "host=localhost port=5432 user=postgres"
+      SCOACI_TEST_EXIGIR_PG: "1"   # sem banco o teste FALHA (não pula)
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Front (buildweb)
+        run: go run ./cmd/buildweb
+      - name: Dependências (versões fixas + checksums)
+        run: bash scripts/dependencias.sh
+      - name: Formatação
+        run: |
+          fora=$(gofmt -l cmd internal migrations web testes)
+          if [ -n "$fora" ]; then echo "Arquivos fora do gofmt:"; echo "$fora"; exit 1; fi
+      - name: go vet
+        run: go vet ./...
+      - name: Testes (com PostgreSQL)
+        run: go test -count=1 ./...
+      - name: Testes sem o driver de produção
+        run: go test -count=1 -tags semdriver ./...

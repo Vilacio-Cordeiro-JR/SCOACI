@@ -1,7 +1,6 @@
 .git
 web/dist
 infra
-deploy/data
 *.md
 .env
 .env.*

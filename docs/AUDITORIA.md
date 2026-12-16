@@ -39,6 +39,48 @@ Os pontos de atenção estão em quatro frentes:
 | INFO | 11 | registro / decisão consciente |
 | POSITIVO | 1 | boa prática a manter |
 
+## Situação das correções (16/12/2026)
+
+| Item | Situação | O que foi feito |
+|---|---|---|
+| A1 | ✅ Corrigido | `scripts/dependencias.sh` fixa pgx e goose em versões exatas, confere checksums (`sum.golang.org`) e roda `go mod verify`; usado pela Vercel, Docker, Makefile e CI |
+| A2 | ✅ Sem alteração necessária | A documentação atual da Vercel permite 100 crons por projeto no Hobby, cada um uma vez por dia (o caso daqui), com precisão de ±59 min; a janela de 3 h das recorrentes absorve o atraso |
+| A3 | ✅ Corrigido | `.dockerignore`, `Makefile` e `Dockerfile` ajustados |
+| A4 | 🟡 Parcial | Comentários que citavam Cloud Run/Cloud SQL/Firestore atualizados; os arquivos do caminho Google Cloud continuam como alternativa documentada |
+| A5 | ✅ Corrigido | Ver S2 |
+| B1 | ⚪ Mantido | Remover a extensão exige migração com risco e não traz ganho; fica para quando houver outra mudança de esquema |
+| B2, B3 | ⚪ Decisão da equipe | O que a planilha deve receber e por quanto tempo guardar a auditoria são decisões de gestão documental |
+| S1 | ✅ Corrigido | Senha mínima de 8, lista de senhas comuns, diferente do nome |
+| S2 | ✅ Corrigido | Senha inicial ou definida pelo ADM é provisória; a sessão só libera `conta.trocarSenha` até a troca (servidor e tela); menu "Trocar minha senha" |
+| S3 | ✅ Corrigido | Bloqueio por nome + IP |
+| S4 | ⚪ Decisão da equipe | A lista de nomes no login é escolha de usabilidade herdada; trocar por campo livre muda o dia a dia de todos |
+| S5 | ✅ Corrigido | Anti-replay do captcha na tabela `captcha_usados`, comum a todas as instâncias |
+| S6 | ✅ Corrigido | Caixa com número quebrado é recusada; comentário atualizado |
+| S7 | 🔴 Pendente | Exige compilar o Tailwind no build e tirar os scripts inline; é a próxima etapa (ver "Próximos passos") |
+| S8 | ✅ Corrigido | `Strict-Transport-Security` em HTTPS, sem `includeSubDomains` |
+| S9 | ✅ Corrigido | O token fica só no cookie HttpOnly; o front guarda o marcador `"cookie"` e o RPC se autentica pelo cookie |
+| S10 | ✅ Corrigido | `sessaoAtual` não regrava o cookie de quem já o usa |
+| S11 | 🟡 Parcial | Cabeçalho `X-Webhook-Segredo` é o caminho preferido; a URL continua aceita por compatibilidade com instâncias já configuradas, com aviso no log |
+| P1 | 🟡 Parcial | Gráfico diário limitado ao último ano (totais continuam completos); `perdidos.Listar` mantido (volume pequeno) |
+| P2 | ✅ Corrigido | Caixas lidas em faixas contínuas (gaps-and-islands) com busca binária |
+| O1 | ✅ Corrigido | Trava por ocorrência + erro sentinela fora da transação; teste com 4 execuções simultâneas |
+| O3 | 🔴 Pendente | Paginação das OS fechadas exige mudança na tela de OS |
+| N1 | ✅ Corrigido | Canais externos em paralelo com prazo único de 5 s |
+| N5 | ✅ Corrigido | Código morto removido |
+| F1 | 🟡 Parcial | Chart.js com versão fixa (4.4.1); o SRI depende de baixar os arquivos, o que não foi possível daqui |
+| F3 | ✅ Corrigido | Comentários do front atualizados |
+| T1 | ✅ Corrigido | CI no GitHub Actions com PostgreSQL 16 e modo estrito `SCOACI_TEST_EXIGIR_PG=1` |
+| T2 | ✅ Corrigido | Lista de telas do teste visual completa e passo da troca obrigatória |
+| T4 | ✅ Corrigido | `rotasPerfis` declara o perfil de todas as rotas; rota sem perfil reprova o teste |
+| P3, O2, N2, N3, N4, N6, I1, B4, T3 | ⚪ Aceitos | Riscos registrados e aceitos no porte atual (ver cada item) |
+
+### Próximos passos
+
+1. **S7 + F1 (SRI):** gerar o CSS do Tailwind no build (CLI standalone, versão e checksum fixos), servir Font
+   Awesome e Chart.js pelo próprio binário e remover `'unsafe-eval'` e os domínios de CDN do CSP.
+2. **O3:** paginar as OS concluídas na tela de OS.
+3. **B2/B3/S4:** decisão da equipe e da gestão documental.
+
 ## Prioridade sugerida (ordem de ataque)
 
 1. **A1 + T1**: versionar `go.sum` e criar CI com PostgreSQL. Dá segurança para todas as outras mudanças.

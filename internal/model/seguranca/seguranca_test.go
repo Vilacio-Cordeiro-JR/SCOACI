@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"scoaci/internal/testsupport"
 )
 
 func assinador(t *testing.T) *Assinador {
@@ -82,5 +84,28 @@ func TestReCaptcha(t *testing.T) {
 	}
 	if rc.Verificar(context.Background(), "", "ruim", "") == nil || rc.Verificar(context.Background(), "", "", "") == nil {
 		t.Fatal("reCAPTCHA inválido aceito")
+	}
+}
+
+// Auditoria S5: com banco, o anti-replay vale entre instâncias (duas "instâncias" = dois Local).
+func TestCaptchaAntiReplayNoBanco(t *testing.T) {
+	db := testsupport.Banco(t)
+	ctx := context.Background()
+	agora := time.Now()
+	a := assinador(t)
+	inst1, inst2 := NovoLocal(a, func() time.Time { return agora }), NovoLocal(a, func() time.Time { return agora })
+	inst1.Banco, inst2.Banco = db, db
+	id, texto := inst1.NovoDesafio()
+	if err := inst1.Verificar(ctx, id, texto, ""); err != nil {
+		t.Fatalf("primeiro uso: %v", err)
+	}
+	if inst2.Verificar(ctx, id, texto, "") == nil {
+		t.Fatal("REPLAY em outra instância aceito")
+	}
+	if _, err := db.Exec(`UPDATE captcha_usados SET expira_em = now() - interval '1 minute'`); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := LimparCaptchasUsados(ctx, db); err != nil || n != 1 {
+		t.Fatalf("limpeza: %d %v", n, err)
 	}
 }

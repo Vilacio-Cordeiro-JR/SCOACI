@@ -1,4 +1,4 @@
-// Package database isola o acesso ao PostgreSQL (Cloud SQL) via database/sql.
+// Package database isola o acesso ao PostgreSQL (Neon em produção; Cloud SQL no caminho alternativo) via database/sql.
 // O driver é registrado à parte: pgx em produção (driver_pgx.go), pgmini nos testes.
 package database
 
@@ -18,7 +18,8 @@ type Executor interface {
 	QueryRowContext(ctx context.Context, q string, args ...any) *sql.Row
 }
 
-// Abrir cria o pool. Limite baixo de propósito: DB_MAX_CONEXOES (5) × max-instances (3) = 15 < 25 do db-f1-micro.
+// Abrir cria o pool. Limite baixo de propósito (DB_MAX_CONEXOES, padrão 5 por instância): o Neon Free e o
+// db-f1-micro do Cloud SQL aceitam poucas conexões, e o serverless pode abrir várias instâncias.
 func Abrir(ctx context.Context, nomeDriver, url string, maxConexoes int) (*sql.DB, error) {
 	db, err := sql.Open(nomeDriver, url)
 	if err != nil {

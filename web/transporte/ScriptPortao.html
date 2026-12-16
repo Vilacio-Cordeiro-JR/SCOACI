@@ -126,7 +126,6 @@
 
   // Na página pública, "entrar no sistema" = ir para a área protegida /app (servida só com sessão válida).
   Auth.aplicar = function (d) {
-    try { if (d && d.avisoSenhaPadrao) sessionStorage.setItem('scoaci_aviso_senha', '1'); } catch (e) {}
     location.replace('/app' + location.hash);
   };
   var mostrarLoginOriginal = Auth.mostrarLogin.bind(Auth);

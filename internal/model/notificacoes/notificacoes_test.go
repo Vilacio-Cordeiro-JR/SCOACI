@@ -32,8 +32,8 @@ func TestVisibilidade(t *testing.T) {
 
 func TestSinoENtfySemDadosSensiveis(t *testing.T) {
 	db := testsupport.Banco(t)
-	ana := testsupport.CriarUsuario(t, db, "Ana", "Operador", "abcd")
-	testsupport.CriarUsuario(t, db, "Bia", "Operador", "abcd")
+	ana := testsupport.CriarUsuario(t, db, "Ana", "Operador", "Senha-Teste-1")
+	testsupport.CriarUsuario(t, db, "Bia", "Operador", "Senha-Teste-1")
 	var mu sync.Mutex
 	var recebidos []map[string]any
 	ntfySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

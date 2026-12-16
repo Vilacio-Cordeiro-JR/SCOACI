@@ -42,6 +42,9 @@ func Construir(cfg config.Config, db *sql.DB) (*controller.App, error) {
 		app.Captcha = &seguranca.ReCaptcha{SiteKey: cfg.RecaptchaSite, Segredo: cfg.RecaptchaSegredo}
 	} else {
 		app.Local = seguranca.NovoLocal(assinador, time.Now)
+		if db != nil {
+			app.Local.Banco = db // anti-replay compartilhado entre instâncias (auditoria S5)
+		}
 		if cfg.CaptchaRespostaTeste != "" {
 			app.Local.FixarResposta(cfg.CaptchaRespostaTeste)
 			slog.Warn("captcha com resposta fixa (modo de teste) — nunca usar em produção")

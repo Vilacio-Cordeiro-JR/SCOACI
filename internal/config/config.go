@@ -1,5 +1,6 @@
 // Package config lê a configuração do processo a partir de variáveis de ambiente.
-// Em produção (Cloud Run) os valores vêm do serviço e do Secret Manager; localmente, de um .env.
+// Em produção (Vercel) os valores vêm das variáveis de ambiente do projeto e, sem elas, de segredos guardados no
+// banco; no caminho alternativo (Cloud Run), do Secret Manager; localmente, de um .env.
 package config
 
 import (

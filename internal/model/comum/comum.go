@@ -3,6 +3,7 @@
 package comum
 
 import (
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -62,12 +63,13 @@ func Processo(numero any, ano any) (int64, int, error) {
 	return num, a, nil
 }
 
-// Caixa valida 0..12500 (0 = caixa sequencial).
+// Caixa valida 0..MaxCaixa (0 = caixa sequencial). Aceita "12" e 12.0 (JSON), recusa número quebrado
+// como "12.7" em vez de truncar em silêncio (auditoria S6).
 func Caixa(v any) (int, error) {
 	s := strings.TrimSpace(Texto(v))
 	n, err := strconv.Atoi(s)
 	if err != nil {
-		if f, e2 := strconv.ParseFloat(s, 64); e2 == nil {
+		if f, e2 := strconv.ParseFloat(s, 64); e2 == nil && f == math.Trunc(f) && math.Abs(f) <= MaxCaixa {
 			n, err = int(f), nil
 		}
 	}

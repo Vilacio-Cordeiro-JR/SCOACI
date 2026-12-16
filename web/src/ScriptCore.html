@@ -226,9 +226,9 @@ const Modal = (() => {
   };
 })();
 
-/* ------------------- COTA DO BANCO (Firestore plano gratuito) ------------------
+/* ------------------- COTA DO BANCO (Neon, plano gratuito) ------------------
    Universal: qualquer resposta do servidor com code 'COTA_ESGOTADA' passa por aqui (via Api.rpc).
-   - Modal com contagem regressiva até o reset (meia-noite do Pacífico = 04:00/05:00 de Brasília).
+   - Modal com contagem regressiva até a renovação informada pelo servidor (resetIso: início do ciclo mensal).
    - Faixa fixa no topo enquanto durar o bloqueio; ao zerar, oferece recarregar.
    - Chamadas silenciosas (polling de notificações/presença) só abrem o modal uma vez.
    ------------------------------------------------------------------------- */
@@ -352,7 +352,9 @@ const Api = {
     if (res && res._tratado) return;   // já exibido por um tratador universal (ex.: cota do banco)
     const code = res && res.code;
     const msg = (res && res.message) || 'Erro desconhecido.';
-    if (code === 'SESSAO_EXPIRADA') {
+    if (code === 'TROCA_SENHA' && window.Conta) {
+      window.Conta.exigir();
+    } else if (code === 'SESSAO_EXPIRADA') {
       Modal.aviso(msg, { titulo: 'Sessão expirada' }).then(() => Auth.encerrarLocal());
     } else if (code === 'SEM_PERMISSAO') {
       Modal.permissao(msg);
@@ -391,7 +393,11 @@ const Auth = {
 
     const res = await Api.rpc('sessaoAtual', [t]);
     if (res && res.ok) {
-      Sessao.token = t;
+      // O servidor devolve o marcador "cookie": o token de verdade fica só no cookie HttpOnly (auditoria S9).
+      // Navegadores que ainda guardam um token antigo passam a guardar o marcador.
+      const marca = (res.data && res.data.token) || t;
+      if (marca !== t) this.guardarToken(marca, null);
+      Sessao.token = marca;
       return this.aplicar(res.data);
     }
     if (res && res.code === 'ERRO_REDE') {
@@ -524,24 +530,26 @@ const Auth = {
 
     const d = res.data;
     Sessao.token = d.token;
-
-    try { sessionStorage.setItem('sca_token', d.token); } catch (err) {}
-    if (typeof Armazenamento !== 'undefined') {
-      if (d.lembrado) Armazenamento.gravar('sca_rt', d.token, d.lembrarDias);
-      else Armazenamento.apagar('sca_rt');
-    }
+    this.guardarToken(d.token, d.lembrado ? d.lembrarDias : 0);
     if (typeof Prefs !== 'undefined') Prefs.set('u', d.nome);
 
     this.aplicar(d);
+  },
 
-    if (d.avisoSenhaPadrao) {
-      Modal.aviso('Você está usando a senha padrão (1234). Troque-a em Gestão de Usuários.', { titulo: 'Senha insegura' });
-    }
+  // Guarda o marcador de sessão (não é o token: esse só existe no cookie HttpOnly). dias: >0 lembrar,
+  // 0 não lembrar, null manter a escolha atual.
+  guardarToken(marca, dias) {
+    try { sessionStorage.setItem('sca_token', marca); } catch (err) {}
+    if (typeof Armazenamento === 'undefined') return;
+    if (dias === null) { if (Armazenamento.ler('sca_rt')) Armazenamento.gravar('sca_rt', marca, 30); }
+    else if (dias > 0) Armazenamento.gravar('sca_rt', marca, dias);
+    else Armazenamento.apagar('sca_rt');
   },
 
   aplicar(d) {
     Sessao.nome = d.nome;
     Sessao.cargo = d.cargo;
+    const trocaPendente = !!d.trocarSenha;   // sessão restrita: só a troca de senha (auditoria S2)
 
     const login = $('telaLogin');
     if (login) {
@@ -567,6 +575,10 @@ const Auth = {
       tela = 'dashboard';
     }
 
+    if (trocaPendente) {
+      if (window.Conta) window.Conta.exigir();
+      return;
+    }
     if (window.Presenca) window.Presenca.iniciar();
     if (window.TTCasos) window.TTCasos.verificarAcesso();
     if (window.Notif) window.Notif.iniciar();

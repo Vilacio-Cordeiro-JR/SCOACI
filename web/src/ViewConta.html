@@ -1,0 +1,34 @@
+<!-- ======================= TROCA DA PRÓPRIA SENHA (auditoria S2) =======================
+     Aberto pelo menu (Usuário > Trocar minha senha) ou de forma OBRIGATÓRIA quando a senha é a inicial,
+     foi definida pelo ADM ou está fora da política: nesse caso não há "Cancelar", só "Sair". -->
+<div id="modalConta" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="contaTitulo">
+  <form id="formConta" class="bg-white rounded-xl shadow-2xl border border-gray-200 w-full max-w-sm p-6 space-y-4" autocomplete="on" onsubmit="event.preventDefault(); Conta.salvar();">
+    <div class="flex justify-between items-center border-b pb-3">
+      <h3 id="contaTitulo" class="text-base font-bold text-gray-800 flex items-center gap-2"><i class="fa-solid fa-key text-blue-600"></i> Trocar minha senha</h3>
+      <button type="button" id="contaFechar" onclick="Conta.fechar()" class="text-gray-400 hover:text-gray-600" title="Fechar"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <p id="contaAviso" class="hidden text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+      Por segurança, crie uma senha só sua antes de continuar. Ela substitui a senha inicial ou a que foi definida para você.
+    </p>
+    <input type="text" id="contaUsuario" autocomplete="username" class="hidden" tabindex="-1" aria-hidden="true">
+    <div>
+      <label for="contaAtual" class="block text-xs font-semibold text-gray-600 mb-1">Senha atual</label>
+      <input type="password" id="contaAtual" autocomplete="current-password" required class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+    </div>
+    <div>
+      <label for="contaNova" class="block text-xs font-semibold text-gray-600 mb-1">Nova senha</label>
+      <input type="password" id="contaNova" autocomplete="new-password" required minlength="8" class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+      <p class="text-[11px] text-gray-500 mt-1">Pelo menos 8 caracteres. Evite senhas comuns (12345678, senha123) e o seu nome. Uma frase curta é fácil de lembrar e difícil de adivinhar.</p>
+    </div>
+    <div>
+      <label for="contaConfirma" class="block text-xs font-semibold text-gray-600 mb-1">Repita a nova senha</label>
+      <input type="password" id="contaConfirma" autocomplete="new-password" required minlength="8" class="w-full p-2 border rounded-lg text-sm outline-none focus:ring-2 focus:ring-blue-500">
+    </div>
+    <p id="contaErro" class="hidden text-xs text-red-600" role="alert"></p>
+    <div class="flex gap-2 pt-3 border-t">
+      <button type="button" id="contaCancelar" onclick="Conta.fechar()" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Cancelar</button>
+      <button type="button" id="contaSair" onclick="Auth.sair()" class="hidden flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-semibold py-2 rounded-lg text-xs transition">Sair</button>
+      <button type="submit" id="contaSalvar" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 rounded-lg text-xs transition">Salvar nova senha</button>
+    </div>
+  </form>
+</div>

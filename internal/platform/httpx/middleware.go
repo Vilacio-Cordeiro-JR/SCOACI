@@ -106,6 +106,11 @@ func CabecalhosSeguranca(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
 		h.Set("X-Frame-Options", "SAMEORIGIN")
 		h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		// HSTS (auditoria S8): só em HTTPS (atrás do proxy da Vercel, X-Forwarded-Proto). Sem includeSubDomains,
+		// para não afetar outros subdomínios da Prefeitura que ainda usem HTTP.
+		if r.TLS != nil || r.Header.Get("X-Forwarded-Proto") == "https" {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		next.ServeHTTP(w, r)
 	})
 }

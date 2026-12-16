@@ -9,12 +9,12 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"scoaci/internal/model/acesso"
@@ -87,15 +87,33 @@ func (s *Servico) Notificar(ctx context.Context, e Evento) {
 		slog.WarnContext(ctx, "notificação não gravada", "erro", err.Error())
 		return
 	}
+	// Canais externos EM PARALELO e com prazo único (auditoria N1): antes eram em sequência (ntfy até 8 s,
+	// WhatsApp até 10 s, Web Push até 8 s), e um provedor lento deixava a ação do usuário lenta. O aviso no
+	// sino já está gravado; o que não sair dentro do prazo é perdido só naquele canal.
+	ctxCanais, cancel := context.WithTimeout(ctx, PrazoCanais)
+	defer cancel()
+	var wg sync.WaitGroup
 	for _, env := range s.Enviadores {
-		destinos, err := s.destinatarios(ctx, env.Canal(), e)
-		if err != nil || len(destinos) == 0 {
-			continue
-		}
-		env.Enviar(ctx, destinos, e)
+		wg.Add(1)
+		go func(env Enviador) {
+			defer wg.Done()
+			destinos, err := s.destinatarios(ctxCanais, env.Canal(), e)
+			if err != nil || len(destinos) == 0 {
+				return
+			}
+			env.Enviar(ctxCanais, destinos, e)
+		}(env)
 	}
-	s.enviarWebPush(ctx, e, 0)
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		s.enviarWebPush(ctxCanais, e, 0)
+	}()
+	wg.Wait()
 }
+
+// PrazoCanais é o tempo máximo que uma ação do usuário espera pelos avisos externos.
+var PrazoCanais = 5 * time.Second
 
 // destinatarios: usuários com o canal ativo que enxergariam o evento (exceto o autor).
 func (s *Servico) destinatarios(ctx context.Context, canal string, e Evento) ([]string, error) {
@@ -317,5 +335,3 @@ func TestarPush(ctx context.Context, ex database.Executor, n *Ntfy, usuarioID in
 
 // PrioridadePush: OS 1-5 -> ntfy 2-5.
 func PrioridadePush(p int) int { return max(2, min(5, p)) }
-
-var _ = fmt.Sprintf

@@ -28,7 +28,7 @@ func TestWebhookConsultaSoParaNumeroCadastrado(t *testing.T) {
 	if r, _ := whatsapp.Responder(ctx, db, m); r != "" {
 		t.Fatal("número desconhecido NÃO recebe resposta (LGPD)")
 	}
-	u := testsupport.CriarUsuario(t, db, "Ana", "Operador", "abcd")
+	u := testsupport.CriarUsuario(t, db, "Ana", "Operador", "Senha-Teste-1")
 	if err := whatsapp.CadastrarNumero(ctx, db, u.ID, "+55 (13) 99999-0000"); err != nil {
 		t.Fatal(err)
 	}

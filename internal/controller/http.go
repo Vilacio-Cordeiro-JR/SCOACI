@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 
 	"scoaci/internal/model/acesso"
 	"scoaci/internal/model/notificacoes"
@@ -96,7 +97,14 @@ func (a *App) registrarWebhooks(mux *http.ServeMux) {
 func (a *App) webhookEvolution(w http.ResponseWriter, r *http.Request) {
 	segredo := r.Header.Get("X-Webhook-Segredo")
 	if segredo == "" {
+		// Compatibilidade: instâncias da Evolution configuradas com ?segredo= na URL continuam funcionando,
+		// mas a URL pode ir para logs de proxies (auditoria S11). Prefira o cabeçalho X-Webhook-Segredo.
 		segredo = r.URL.Query().Get("segredo")
+		if segredo != "" {
+			avisoSegredoNaURL.Do(func() {
+				slog.Warn("webhook do WhatsApp com o segredo na URL; configure o cabeçalho X-Webhook-Segredo na Evolution")
+			})
+		}
 	}
 	if !iguais(segredo, a.WebhookSegredo) {
 		http.Error(w, "não autorizado", http.StatusUnauthorized)
@@ -183,5 +191,11 @@ func (a *App) cronLimpeza(r *http.Request) (any, error) {
 		return nil, err
 	}
 	n2, err := acesso.LimparSessoesExpiradas(r.Context(), a.DB)
-	return view.M{"notificacoes": n1, "sessoes": n2}, err
+	if err != nil {
+		return nil, err
+	}
+	n3, err := seguranca.LimparCaptchasUsados(r.Context(), a.DB)
+	return view.M{"notificacoes": n1, "sessoes": n2, "captchas": n3}, err
 }
+
+var avisoSegredoNaURL sync.Once

@@ -1,8 +1,8 @@
 # SCOACI — atalhos de desenvolvimento.  PG de testes: SCOACI_TEST_PG="host=/tmp port=5432 user=postgres"
 .PHONY: deps web test arquitetura seguranca integracao visual run migrar local fmt vet etl-ensaio
 
-deps:          ## baixa dependências (pgx, goose) e gera go.sum — primeira vez
-	go mod tidy
+deps:          ## baixa pgx e goose nas versões fixadas em scripts/dependencias.sh (precisa de internet)
+	bash scripts/dependencias.sh
 
 web:           ## monta web/dist (pública) e a página protegida embutida, a partir de web/src (GAS)
 	go run ./cmd/buildweb

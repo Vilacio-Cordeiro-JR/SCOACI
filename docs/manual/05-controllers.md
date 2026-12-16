@@ -64,10 +64,18 @@ confere a parte do SQL.
 - **`login`**:
   - autentica e cria a sessão;
   - audita sucesso e falha (com IP);
-  - devolve o token, os dados da tela inicial e o aviso de senha padrão.
+  - bloqueio por nome + IP (`acesso.Autenticar`);
+  - decide se a sessão nasce restrita à troca de senha: `u.TrocarSenha` (senha inicial ou definida pelo ADM) ou
+    `SenhaPrecisaTroca` (padrão ou fora da política). Nesse caso não monta o dashboard;
+  - devolve o **marcador** `"cookie"` no lugar do token (o token fica só no cookie HttpOnly), `trocarSenha` e os
+    dados da tela inicial.
 
   Falha no dashboard **não** impede o login.
-- **`sessaoAtual`**: revalida o token salvo e renova o cookie. **`logout`** apaga a sessão e o cookie.
+- **`sessaoAtual`**: revalida a sessão (pelo cookie, ou por um token antigo guardado no navegador) e devolve
+  `trocarSenha`. Só regrava o cookie quando recebe um token antigo, migrando-o para o cookie; quem já usa o cookie
+  não tem a validade do "lembrar de mim" apagada (auditoria S10). **`logout`** apaga a sessão e o cookie.
+- **`conta.trocarSenha`**: única rota liberada para a sessão restrita (`NaTrocaDeSenha`). Chama
+  `acesso.TrocarPropriaSenha` e audita `SENHA_TROCA`.
 - **Usuários e cargos**: rotas `SoAdmin` que chamam `acesso.SalvarUsuario`/`ExcluirUsuario`/`SalvarCargo`/...
   `cargos.listar` é aberta a todos os logados (a tela de OS precisa da lista de cargos).
 - **`presenca`**: online/offline do usuário.

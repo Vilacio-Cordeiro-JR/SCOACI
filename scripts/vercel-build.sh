@@ -4,7 +4,7 @@
 set -euo pipefail
 
 echo "▶ front (buildweb)";  go run ./cmd/buildweb   # antes do tidy: gera web/dist e app.html (go:embed)
-echo "▶ dependências";      go mod tidy
+echo "▶ dependências";      bash scripts/dependencias.sh   # versões fixas + conferência de checksums
 echo "▶ vet + testes";      go vet ./... && go test ./...
 
 # Migração só no deploy de produção (prévias não mexem no banco).

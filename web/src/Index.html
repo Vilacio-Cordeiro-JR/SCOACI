@@ -16,7 +16,8 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <script defer src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Chart.js com versão FIXA (auditoria F1): antes vinha "a mais nova do dia". Atualizar = trocar o número e testar. -->
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   
   <?!= include('Style'); ?>
 </head>
@@ -211,6 +212,10 @@
                 <i class="fa-solid fa-clipboard-check text-base shrink-0 w-5 text-center"></i>
                 <span class="sidebar-text truncate">Ordens de Serviço</span>
               </button>
+              <button id="btn-conta" onclick="Conta.abrir()" title="Trocar minha senha" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-key text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate">Trocar minha senha</span>
+              </button>
               </div></div>
             </div>
           </nav>
@@ -266,6 +271,7 @@
   </div>
 
   <?!= include('ViewNotificacoes'); ?>
+  <?!= include('ViewConta'); ?>
 
   <!-- SCRIPTS DA APLICAÇÃO -->
   <?!= include('ScriptStorage'); ?>
@@ -283,6 +289,7 @@
   <?!= include('ScriptOS'); ?>
   <?!= include('ScriptNotificacoes'); ?>
   <?!= include('ScriptManual'); ?>
+  <?!= include('ScriptConta'); ?>
 
 </body>
 </html>

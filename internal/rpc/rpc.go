@@ -23,12 +23,32 @@ import (
 
 // Sessao é o usuário autenticado (resolvido no servidor, nunca vindo do cliente).
 type Sessao struct {
-	UsuarioID int64
-	Nome      string
-	Cargo     string
-	Admin     bool
-	Peso      int
-	Token     string
+	UsuarioID  int64
+	Nome       string
+	Cargo      string
+	Admin      bool
+	Peso       int
+	Token      string // token real da sessão (do cookie HttpOnly); nunca vai para o front
+	TrocaSenha bool   // sessão restrita: só a troca de senha é liberada (auditoria S2)
+}
+
+// MarcadorCookie é o que o front guarda e envia no lugar do token (auditoria S9): o token de verdade só
+// existe no cookie HttpOnly, fora do alcance do JavaScript. Token vazio também significa "use o cookie".
+const MarcadorCookie = "cookie"
+
+// TrocaSenhaPendente é o código devolvido a uma sessão restrita que tenta outra rota.
+const TrocaSenhaPendente = "TROCA_SENHA"
+
+// TokenDa resolve o token de uma chamada: o argumento, se for um token de verdade (clientes antigos),
+// ou o cookie de sessão, se o argumento for vazio ou o marcador.
+func TokenDa(r *http.Request, arg, nomeCookie string) string {
+	if arg = strings.TrimSpace(arg); arg != "" && arg != MarcadorCookie {
+		return arg
+	}
+	if ck, err := r.Cookie(nomeCookie); err == nil {
+		return ck.Value
+	}
+	return ""
 }
 
 // Chamada carrega tudo que um controller precisa de uma requisição.
@@ -64,6 +84,8 @@ type Handler func(c *Chamada) (Resultado, error)
 type Rota struct {
 	Fn      Handler
 	SoAdmin bool
+	// NaTrocaDeSenha: rota liberada mesmo para a sessão restrita à troca de senha.
+	NaTrocaDeSenha bool
 }
 
 // ValidadorSessao resolve o token em sessão. (nil, nil) = token inválido/expirado.
@@ -74,6 +96,8 @@ type Servidor struct {
 	publicas  map[string]Handler
 	rotas     map[string]Rota
 	validador ValidadorSessao
+	// NomeCookie: cookie de onde vem o token quando o front manda o marcador (definido pelo controller).
+	NomeCookie string
 }
 
 func NovoServidor() *Servidor {
@@ -187,7 +211,8 @@ func (s *Servidor) despachar(c *Chamada) (Resultado, error) {
 	if !ok {
 		return Resultado{}, erros.Novo(erros.RotaInvalida, "Operação desconhecida: "+nomeRota)
 	}
-	if validador != nil && strings.TrimSpace(token) != "" {
+	token = TokenDa(c.R, token, s.NomeCookie)
+	if validador != nil && token != "" {
 		sessao, err := validador(c.Ctx(), token)
 		if err != nil {
 			return Resultado{}, err
@@ -198,6 +223,9 @@ func (s *Servidor) despachar(c *Chamada) (Resultado, error) {
 		return Resultado{}, erros.Novo(erros.SessaoExpirada, "Sua sessão expirou.")
 	}
 	c.Sessao.Token = token
+	if c.Sessao.TrocaSenha && !rota.NaTrocaDeSenha {
+		return Resultado{}, erros.Novo(TrocaSenhaPendente, "Troque a sua senha para continuar.")
+	}
 	if rota.SoAdmin && !c.Sessao.Admin {
 		return Resultado{}, erros.Novo(erros.SemPermissao, "Acesso restrito a administradores.")
 	}

@@ -20,7 +20,7 @@ RESP = os.environ.get('SCOACI_CAPTCHA', 'TESTE')
 ATUALIZAR, OFFLINE = '--atualizar' in sys.argv, '--offline' in sys.argv
 REF = Path(__file__).parent / 'referencia'; REF.mkdir(exist_ok=True)
 SAIDA = Path(__file__).parent / 'saida'; SAIDA.mkdir(exist_ok=True)
-TELAS = ['dashboard', 'rearquivo', 'desarquivo', 'perdidos', 'usuarios', 'os']
+TELAS = ['dashboard', 'rearquivo', 'desarquivo', 'perdidos', 'caixas', 'mapa', 'temporalidade', 'ttcasos', 'usuarios', 'os', 'manual']
 falhas = []
 
 def checar(cond, msg):
@@ -76,6 +76,17 @@ with sync_playwright() as p:
     pg.evaluate("document.getElementById('formLogin').requestSubmit()")
     pg.wait_for_url('**/app**', timeout=15000); pg.wait_for_timeout(2000)
     checar('/app' in pg.url, 'login leva para /app')
+    # Senha inicial: o sistema exige a troca antes de liberar qualquer tela (auditoria S2).
+    if pg.is_visible('#modalConta'):
+        checar(not pg.is_visible('#contaCancelar'), 'troca obrigatória não pode ser cancelada')
+        comparar('troca-senha', pg)
+        pg.fill('#contaAtual', os.environ.get('SCOACI_SENHA', '1234'))
+        nova = os.environ.get('SCOACI_SENHA_NOVA', 'Arquivo-Visual-2026')
+        pg.fill('#contaNova', nova); pg.fill('#contaConfirma', nova)
+        pg.click('#contaSalvar'); pg.wait_for_timeout(1500)
+        if pg.is_visible('#modalPadrao'): pg.evaluate('Modal.fechar(true)')
+        pg.wait_for_timeout(2500)
+        checar(not pg.is_visible('#modalConta'), 'troca de senha libera o sistema')
     if pg.is_visible('#modalPadrao'): pg.evaluate('Modal.fechar(true)')
     for tela in TELAS:
         pg.evaluate(f"navegarPara('{tela}')"); pg.wait_for_timeout(1200)

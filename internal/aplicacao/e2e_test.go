@@ -15,6 +15,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"scoaci/internal/aplicacao"
 	"scoaci/internal/config"
@@ -29,6 +30,9 @@ type ambiente struct {
 	t   *testing.T
 	srv *httptest.Server
 	app *controller.App
+	// trocadas: senha nova de quem passou pela troca obrigatória nos testes (nome -> senha atual).
+	trocadas   map[string]string
+	trocadasDe map[string]string // nome -> senha original usada pelo teste
 }
 
 type envelope struct {
@@ -53,7 +57,7 @@ func novoAmbiente(t *testing.T) *ambiente {
 	app.PaginaApp = func() ([]byte, error) { return []byte("<html><body>APP PROTEGIDO</body></html>"), nil }
 	srv := httptest.NewServer(aplicacao.Handler(cfg, app))
 	t.Cleanup(srv.Close)
-	return &ambiente{t: t, srv: srv, app: app}
+	return &ambiente{t: t, srv: srv, app: app, trocadas: map[string]string{}, trocadasDe: map[string]string{}}
 }
 
 // cliente simula um navegador (cookies) que já passou ou não pelo captcha.
@@ -135,13 +139,31 @@ func (c *cliente) entrar(nome, senha string) {
 	if c.portao == "" {
 		c.passarCaptcha()
 	}
+	if nova, ok := c.a.trocadas[nome]; ok && senha == c.a.trocadasDe[nome] {
+		senha = nova
+	}
 	e := c.rpc("login", nome, senha, false)
 	if !e.OK {
 		c.a.t.Fatalf("login %s: %+v", nome, e)
 	}
-	var d struct{ Token string }
+	var d struct {
+		Token       string
+		TrocarSenha bool
+	}
 	_ = json.Unmarshal(e.Data, &d)
 	c.token = d.Token
+	// Senha inicial ou definida pelo ADM: a sessão só libera a troca (auditoria S2). Os testes trocam e
+	// seguem; um novo "entrar" com a senha antiga usa a nova, de forma transparente.
+	if d.TrocarSenha {
+		nova := "Nova-" + senha + "-2026"
+		if r := c.api("conta.trocarSenha", map[string]any{"atual": senha, "nova": nova}); !r.OK {
+			c.a.t.Fatalf("troca obrigatória de %s: %+v", nome, r)
+		}
+		if _, ja := c.a.trocadasDe[nome]; !ja {
+			c.a.trocadasDe[nome] = senha
+		}
+		c.a.trocadas[nome] = nova
+	}
 }
 
 func dados[T any](t *testing.T, e envelope) T {
@@ -199,12 +221,12 @@ func TestJornadaCompleta(t *testing.T) {
 
 	// F1: usuários e cargos
 	dados[[]map[string]any](t, adm.api("cargos.salvar", map[string]any{"nome": "Digitalizador", "peso": 2}))
-	us := dados[[]map[string]any](t, adm.api("usuarios.salvar", map[string]any{"nome": "Ana", "cargo": "Operador", "senha": "ana123"}))
+	us := dados[[]map[string]any](t, adm.api("usuarios.salvar", map[string]any{"nome": "Ana", "cargo": "Operador", "senha": "Ana-Senha-123"}))
 	if len(us) != 2 {
 		t.Fatalf("usuários: %v", us)
 	}
 	ana := a.cliente()
-	ana.entrar("Ana", "ana123")
+	ana.entrar("Ana", "Ana-Senha-123")
 
 	// F2: pendências + dashboard (formato idêntico ao GAS)
 	e := ana.api("pendencias.cadastrar", map[string]any{"tipo": "desarquivo", "processos": []map[string]any{{"numeroProcesso": "0777", "anoProcesso": 2025}, {"numeroProcesso": "777", "anoProcesso": "2025"}}})
@@ -384,22 +406,198 @@ func TestSegurancaCSRF(t *testing.T) {
 	}
 }
 
+// Auditoria S2: a senha inicial só libera a troca de senha; nada mais funciona até trocar.
+func TestSegurancaTrocaDeSenhaObrigatoria(t *testing.T) {
+	a := novoAmbiente(t)
+	c := a.cliente()
+	c.passarCaptcha()
+	e := c.rpc("login", "Administrador", "1234", false)
+	var d struct {
+		Token       string
+		TrocarSenha bool
+		Dashboard   any
+	}
+	_ = json.Unmarshal(e.Data, &d)
+	if !e.OK || !d.TrocarSenha || d.Dashboard != nil {
+		t.Fatalf("login com a senha padrão deve exigir a troca (sem dados do sistema): %+v %+v", e, d)
+	}
+	c.token = d.Token
+	if r := c.api("dashboard.carregar", map[string]any{}); r.Code != "TROCA_SENHA" {
+		t.Fatalf("rota comum antes da troca: %s", r.Code)
+	}
+	if r := c.rpc("sessaoAtual", c.token); !r.OK || !strings.Contains(string(r.Data), `"trocarSenha":true`) {
+		t.Fatalf("sessaoAtual deve avisar a troca pendente: %+v", r)
+	}
+	if resp, _ := c.req("GET", "/app/temporalidade/", nil, nil); resp.StatusCode == http.StatusOK {
+		t.Fatal("módulo de temporalidade liberado antes da troca")
+	}
+	if r := c.api("conta.trocarSenha", map[string]any{"atual": "1234", "nova": "12345678"}); r.Code != "DADOS_INVALIDOS" {
+		t.Fatalf("senha fraca aceita: %+v", r)
+	}
+	if r := c.api("conta.trocarSenha", map[string]any{"atual": "1234", "nova": "Arquivo-Corrente-9"}); !r.OK {
+		t.Fatalf("troca: %+v", r)
+	}
+	if r := c.api("dashboard.carregar", map[string]any{}); !r.OK {
+		t.Fatalf("depois da troca a sessão é liberada: %+v", r)
+	}
+	// ADM define a senha de outra pessoa: ela troca no primeiro login; o ADM não fica sabendo a senha final.
+	if r := c.api("usuarios.salvar", map[string]any{"nome": "Bia", "cargo": "Operador", "senha": "Senha-Provisoria-1"}); !r.OK {
+		t.Fatal(r)
+	}
+	b := a.cliente()
+	b.passarCaptcha()
+	if r := b.rpc("login", "Bia", "Senha-Provisoria-1", false); !r.OK || !strings.Contains(string(r.Data), `"trocarSenha":true`) {
+		t.Fatalf("senha definida pelo ADM deve ser trocada: %+v", r)
+	}
+}
+
+// Auditoria S9/S10: o token da sessão nunca chega ao JavaScript; o RPC se autentica pelo cookie HttpOnly.
+func TestSegurancaTokenSoNoCookie(t *testing.T) {
+	a := novoAmbiente(t)
+	c := a.cliente()
+	c.entrar("Administrador", "1234")
+	if c.token != "cookie" {
+		t.Fatalf("o login devolveu o token ao front: %q", c.token)
+	}
+	if r := c.rpc("api", "", "dashboard.carregar", map[string]any{}); !r.OK {
+		t.Fatalf("RPC pelo cookie: %+v", r)
+	}
+	resp, _ := c.req("POST", "/api/rpc/sessaoAtual", map[string]any{"args": []any{"cookie"}}, nil)
+	if len(resp.Cookies()) != 0 {
+		t.Fatal("sessaoAtual não deve regravar o cookie (perderia a validade do lembrar-me)")
+	}
+	anon := a.cliente()
+	if r := anon.rpc("api", "cookie", "dashboard.carregar", map[string]any{}); r.Code != "SESSAO_EXPIRADA" {
+		t.Fatalf("marcador sem cookie: %s", r.Code)
+	}
+	if r := c.rpc("logout", "cookie"); !r.OK {
+		t.Fatal(r)
+	}
+	if r := c.rpc("api", "cookie", "dashboard.carregar", map[string]any{}); r.Code != "SESSAO_EXPIRADA" {
+		t.Fatalf("depois do logout: %s", r.Code)
+	}
+}
+
+// Perfil esperado de TODAS as rotas registradas (true = só ADM). Rota nova sem entrada aqui reprova o teste:
+// quem cria a rota precisa decidir, por escrito, quem pode chamá-la (auditoria T4).
+var rotasPerfis = map[string]bool{
+	"conta.trocarSenha":               false,
+	"caixas.achar":                    true,
+	"caixas.adicionarProcesso":        false,
+	"caixas.detalhe":                  false,
+	"caixas.excluir":                  true,
+	"caixas.faixa":                    true,
+	"caixas.listar":                   false,
+	"caixas.pastaExcluir":             true,
+	"caixas.pastaSalvar":              true,
+	"caixas.perder":                   true,
+	"caixas.salvar":                   true,
+	"caixas.setorExcluir":             true,
+	"caixas.setorSalvar":              true,
+	"caixas.setores":                  false,
+	"cargos.excluir":                  true,
+	"cargos.listar":                   false,
+	"cargos.salvar":                   true,
+	"dashboard.carregar":              false,
+	"desarquivo.excluir":              true,
+	"desarquivo.listar":               false,
+	"desarquivo.salvar":               false,
+	"mapa.carregar":                   false,
+	"mapa.salvar":                     true,
+	"notificacoes.aparelhoChave":      false,
+	"notificacoes.aparelhoInscrever":  false,
+	"notificacoes.aparelhoRemover":    false,
+	"notificacoes.aparelhoTeste":      false,
+	"notificacoes.marcarLidas":        false,
+	"notificacoes.pushConfigurar":     false,
+	"notificacoes.pushInfo":           false,
+	"notificacoes.pushTeste":          false,
+	"notificacoes.sincronizar":        false,
+	"notificacoes.whatsappConfigurar": false,
+	"os.agendar":                      false,
+	"os.atender":                      false,
+	"os.comentar":                     false,
+	"os.comentarios":                  false,
+	"os.concluir":                     false,
+	"os.criar":                        false,
+	"os.editar":                       false,
+	"os.excluir":                      true,
+	"os.listar":                       false,
+	"os.recusar":                      false,
+	"pendencias.cadastrar":            false,
+	"pendencias.confirmar":            false,
+	"pendencias.confirmarTodos":       false,
+	"pendencias.editar":               false,
+	"pendencias.importarTxt":          false,
+	"perdidos.addCaixa":               false,
+	"perdidos.criar":                  false,
+	"perdidos.detalhe":                false,
+	"perdidos.editar":                 false,
+	"perdidos.excluir":                true,
+	"perdidos.listar":                 false,
+	"perdidos.registrar":              false,
+	"perdidos.removerCaixa":           false,
+	"perdidos.reprocurar":             false,
+	"perdidos.verificar":              false,
+	"presenca.atualizar":              false,
+	"rearquivo.excluir":               true,
+	"rearquivo.listar":                false,
+	"rearquivo.salvar":                false,
+	"recorrentes.abrirAgora":          true,
+	"recorrentes.alternar":            true,
+	"recorrentes.excluir":             true,
+	"recorrentes.instalarGatilho":     true,
+	"recorrentes.listar":              true,
+	"recorrentes.salvar":              true,
+	"recorrentes.statusGatilho":       true,
+	"tt.casoAprovar":                  false,
+	"tt.casoRejeitar":                 false,
+	"tt.casosListar":                  false,
+	"usuarios.excluir":                true,
+	"usuarios.listar":                 true,
+	"usuarios.salvar":                 true,
+}
+
 func TestSegurancaPerfisEmTodasAsRotas(t *testing.T) {
 	a := novoAmbiente(t)
+	api := aplicacao.Rotas(a.app)
+	for _, rota := range api.Rotas() {
+		soAdm, declarada := rotasPerfis[rota]
+		if !declarada {
+			t.Errorf("rota %s sem perfil declarado em rotasPerfis", rota)
+		} else if api.SoAdmin(rota) != soAdm {
+			t.Errorf("rota %s: SoAdmin=%v, esperado %v", rota, api.SoAdmin(rota), soAdm)
+		}
+	}
+	for rota := range rotasPerfis {
+		if !slices.Contains(api.Rotas(), rota) {
+			t.Errorf("rotasPerfis cita %s, que não está registrada", rota)
+		}
+	}
 	adm := a.cliente()
 	adm.entrar("Administrador", "1234")
-	adm.api("usuarios.salvar", map[string]any{"nome": "Op", "cargo": "Operador", "senha": "op1234"})
+	adm.api("usuarios.salvar", map[string]any{"nome": "Op", "cargo": "Operador", "senha": "Op-Senha-1234"})
 	op := a.cliente()
-	op.entrar("Op", "op1234")
+	op.entrar("Op", "Op-Senha-1234")
 	anon := a.cliente()
-	for rota, soAdm := range rotasGAS {
+	// São ~200 chamadas do mesmo IP: passada a rajada do limitador (120), segue no ritmo dele (10/s).
+	n := 0
+	ritmo := func() {
+		if n++; n > 100 {
+			time.Sleep(105 * time.Millisecond)
+		}
+	}
+	for rota, soAdm := range rotasPerfis {
+		ritmo()
 		if e := anon.rpc("api", "", rota, map[string]any{}); e.Code != "SESSAO_EXPIRADA" {
 			t.Errorf("%s sem sessão: %s", rota, e.Code)
 		}
+		ritmo()
 		if e := anon.rpc("api", strings.Repeat("f", 64), rota, map[string]any{}); e.Code != "SESSAO_EXPIRADA" {
 			t.Errorf("%s com token falso: %s", rota, e.Code)
 		}
 		if soAdm {
+			ritmo()
 			if e := op.api(rota, map[string]any{"id": 1}); e.Code != "SEM_PERMISSAO" {
 				t.Errorf("%s: Operador deveria receber SEM_PERMISSAO, veio %s", rota, e.Code)
 			}

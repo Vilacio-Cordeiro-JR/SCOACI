@@ -1,5 +1,6 @@
 // Package testsupport oferece um PostgreSQL real e isolado para os testes de integração.
-// Usa SCOACI_TEST_PG (padrão: socket /tmp, porta 5499, usuário postgres). Sem banco disponível, o teste é pulado.
+// Usa SCOACI_TEST_PG (padrão: socket /tmp, porta 5499, usuário postgres). Sem banco disponível, o teste é pulado,
+// a não ser com SCOACI_TEST_EXIGIR_PG=1 (CI): aí a falta do banco reprova o teste, em vez de passar em silêncio.
 package testsupport
 
 import (
@@ -26,10 +27,13 @@ func Banco(t testing.TB) *sql.DB {
 	t.Helper()
 	ctx := context.Background()
 	adm, err := sql.Open("pgmini", dsnBase()+" dbname=postgres")
-	if err != nil {
-		t.Skip("PostgreSQL de teste indisponível: ", err)
+	if err == nil {
+		err = adm.PingContext(ctx)
 	}
-	if err := adm.PingContext(ctx); err != nil {
+	if err != nil {
+		if os.Getenv("SCOACI_TEST_EXIGIR_PG") == "1" {
+			t.Fatal("PostgreSQL de teste indisponível (SCOACI_TEST_EXIGIR_PG=1): ", err)
+		}
 		t.Skip("PostgreSQL de teste indisponível: ", err)
 	}
 	b := make([]byte, 6)

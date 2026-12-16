@@ -159,6 +159,16 @@ Memória do assistente da Tabela de Temporalidade (capítulo 10).
 
 `reprocuras`, `reprocurado_em`, `reprocurado_por` em `perdido_buscas` (botão Reprocurar dos extraviados).
 
+### 00015 `seguranca_acesso`
+
+- `usuarios.trocar_senha`: senha inicial ou definida pelo ADM; o próximo login só libera a troca (auditoria S2).
+- `sessoes.troca_senha`: a sessão nasceu restrita e só libera `conta.trocarSenha` até a troca.
+- `captcha_usados (id, expira_em)`: desafios de captcha já aceitos, compartilhados entre as instâncias
+  (anti-replay, auditoria S5); o cron de limpeza apaga os vencidos.
+
+Bancos já em uso não precisam de marcação: quem entra com `1234` ou com senha fora da política é pego no login,
+que é o único momento em que a senha existe em texto.
+
 ## 4.4 Como criar uma migração nova
 
 1. Crie `migrations/000NN_descricao.sql` com o próximo número.

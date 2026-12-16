@@ -73,8 +73,9 @@ docker compose up banco -d    # PostgreSQL local
 make migrar && make run       # http://localhost:8080
 ```
 
-No primeiro acesso a um banco vazio é criado o usuário **Administrador** com a senha padrão **1234** —
-o sistema avisa enquanto ela estiver em uso; troque-a antes de qualquer uso real.
+No primeiro acesso a um banco vazio é criado o usuário **Administrador** com a senha inicial **1234**. No primeiro
+login o sistema exige a troca por uma senha própria (8+ caracteres, fora da lista de senhas comuns) antes de liberar
+qualquer tela.
 
 O passo a passo para instalar, testar e publicar está no **[guia de desenvolvimento](docs/DESENVOLVIMENTO.md)**.
 A explicação arquivo por arquivo está no **[manual do desenvolvedor](docs/manual/README.md)**.
@@ -95,7 +96,9 @@ A explicação arquivo por arquivo está no **[manual do desenvolvedor](docs/man
 ## Segurança e privacidade
 
 - Verificação contra robôs antes do login; telas internas só com sessão válida.
-- Senhas com PBKDF2-SHA256; sessões com token aleatório (só o hash fica no banco); bloqueio após tentativas erradas.
+- Senhas com PBKDF2-SHA256, mínimo de 8 caracteres e troca obrigatória da senha inicial ou definida pelo ADM.
+- Sessões com token aleatório guardado só em cookie HttpOnly (o JavaScript não tem acesso; no banco, só o hash);
+  bloqueio após tentativas erradas por usuário e aparelho (IP).
 - Proteção contra CSRF, política de conteúdo (CSP) e permissões conferidas no servidor em toda rota.
 - Avisos fora do site **nunca** levam número de processo nem a descrição de OS.
 - Nenhum segredo fica no repositório: tudo vem de variáveis de ambiente ou é gerado e guardado no banco.

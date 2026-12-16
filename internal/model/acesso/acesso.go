@@ -24,7 +24,7 @@ import (
 
 const (
 	CargoADM        = "ADM"
-	SenhaMin        = 4
+	SenhaMin        = 8 // auditoria S1 (era 4). Senhas antigas mais curtas forçam a troca no próximo login.
 	SenhaPadrao     = "1234"
 	MaxTentativas   = 5
 	BloqueioDuracao = 15 * time.Minute
@@ -81,11 +81,37 @@ func ConferirSenha(senha, hashGravado, algoritmo, saltLegado string) bool {
 	return false
 }
 
-func ValidarSenha(senha string) error {
+// senhasComuns: as mais usadas em vazamentos públicos (e variações locais). Recusadas mesmo com 8+ caracteres.
+var senhasComuns = map[string]bool{
+	"12345678": true, "123456789": true, "1234567890": true, "87654321": true, "11111111": true, "00000000": true,
+	"12341234": true, "12121212": true, "11223344": true, "123123123": true, "password": true, "password1": true,
+	"senha123": true, "senha1234": true, "senha12345": true, "mudar123": true, "mudar1234": true, "trocar123": true,
+	"qwerty123": true, "qwertyui": true, "abc12345": true, "abcd1234": true, "a1b2c3d4": true, "iloveyou": true,
+	"admin123": true, "admin1234": true, "administrador": true, "bertioga": true, "bertioga123": true,
+	"prefeitura": true, "prefeitura123": true, "scoaci123": true, "arquivo123": true,
+}
+
+// ValidarSenha aplica a política de senha (auditoria S1): 8+ caracteres, fora da lista de senhas comuns,
+// sem repetir um único caractere e diferente do nome do usuário.
+func ValidarSenha(senha string) error { return ValidarSenhaDe("", senha) }
+
+func ValidarSenhaDe(nome, senha string) error {
 	if len([]rune(senha)) < SenhaMin {
 		return erros.Novof(erros.DadosInvalidos, "A senha deve ter ao menos %d caracteres.", SenhaMin)
 	}
+	baixa := strings.ToLower(senha)
+	if senhasComuns[baixa] || strings.Count(baixa, baixa[:1]) == len(baixa) {
+		return erros.Novo(erros.DadosInvalidos, "Essa senha é muito comum. Escolha outra, de preferência uma frase curta.")
+	}
+	if n := strings.ToLower(strings.TrimSpace(nome)); n != "" && (baixa == n || strings.ReplaceAll(baixa, " ", "") == strings.ReplaceAll(n, " ", "")) {
+		return erros.Novo(erros.DadosInvalidos, "A senha não pode ser igual ao nome do usuário.")
+	}
 	return nil
+}
+
+// SenhaPrecisaTroca: senha aceita no login, mas fora da política atual (padrão, curta ou comum).
+func SenhaPrecisaTroca(nome, senha string) bool {
+	return senha == SenhaPadrao || ValidarSenhaDe(nome, senha) != nil
 }
 
 // ----------------------------------------------------------------- Cargos
@@ -214,14 +240,15 @@ type Usuario struct {
 	Algoritmo    string
 	SaltLegado   string
 	SessaoVersao int
+	TrocarSenha  bool // senha definida por outra pessoa ou inicial: troca obrigatória no login
 }
 
 const selUsuario = `SELECT u.id, u.nome::text, c.nome::text, c.administrativo, c.peso, u.senha_hash, u.senha_algoritmo,
-	COALESCE(u.senha_salt_legado, ''), u.sessao_versao FROM usuarios u JOIN cargos c ON c.id = u.cargo_id`
+	COALESCE(u.senha_salt_legado, ''), u.sessao_versao, u.trocar_senha FROM usuarios u JOIN cargos c ON c.id = u.cargo_id`
 
 func scanUsuario(s interface{ Scan(...any) error }) (Usuario, error) {
 	var u Usuario
-	err := s.Scan(&u.ID, &u.Nome, &u.Cargo, &u.Admin, &u.Peso, &u.Hash, &u.Algoritmo, &u.SaltLegado, &u.SessaoVersao)
+	err := s.Scan(&u.ID, &u.Nome, &u.Cargo, &u.Admin, &u.Peso, &u.Hash, &u.Algoritmo, &u.SaltLegado, &u.SessaoVersao, &u.TrocarSenha)
 	return u, err
 }
 
@@ -276,7 +303,8 @@ func UsuarioPorID(ctx context.Context, ex database.Executor, id int64) (*Usuario
 	return &u, err
 }
 
-// GarantirAdminPadrao: sem nenhum usuário, cria Administrador/1234 (comportamento do GAS na 1ª execução).
+// GarantirAdminPadrao: sem nenhum usuário, cria Administrador/1234 (comportamento do GAS na 1ª execução),
+// marcado para trocar a senha no primeiro login (auditoria S2).
 func GarantirAdminPadrao(ctx context.Context, ex database.Executor) error {
 	var n int
 	if err := ex.QueryRowContext(ctx, `SELECT count(*) FROM usuarios`).Scan(&n); err != nil || n > 0 {
@@ -286,7 +314,7 @@ func GarantirAdminPadrao(ctx context.Context, ex database.Executor) error {
 	if err != nil {
 		return err
 	}
-	_, err = ex.ExecContext(ctx, `INSERT INTO usuarios (nome, cargo_id, senha_hash) SELECT 'Administrador', id, $1 FROM cargos WHERE nome = 'ADM'
+	_, err = ex.ExecContext(ctx, `INSERT INTO usuarios (nome, cargo_id, senha_hash, trocar_senha) SELECT 'Administrador', id, $1, true FROM cargos WHERE nome = 'ADM'
 		ON CONFLICT DO NOTHING`, h)
 	return err
 }
@@ -296,6 +324,9 @@ type DadosUsuario struct {
 	Nome  string
 	Cargo string
 	Senha string
+	// PeloProprio: o ADM está alterando o próprio cadastro. Senha definida por OUTRA pessoa obriga o dono da
+	// conta a trocá-la no próximo login (auditoria S2).
+	PeloProprio bool
 }
 
 // SalvarUsuario cria ou altera (regras do salvarUsuario_ do GAS). Trocar senha ou cargo derruba as sessões.
@@ -328,14 +359,14 @@ func SalvarUsuario(ctx context.Context, db *sql.DB, d DadosUsuario) (string, err
 			if d.Senha == "" {
 				return erros.Novo(erros.DadosInvalidos, "Senha obrigatória para novo usuário.")
 			}
-			if err := ValidarSenha(d.Senha); err != nil {
+			if err := ValidarSenhaDe(nome, d.Senha); err != nil {
 				return err
 			}
 			h, err := HashSenha(d.Senha)
 			if err != nil {
 				return err
 			}
-			_, err = tx.ExecContext(ctx, `INSERT INTO usuarios (nome, cargo_id, senha_hash) VALUES ($1, $2, $3)`, nome, cargoID, h)
+			_, err = tx.ExecContext(ctx, `INSERT INTO usuarios (nome, cargo_id, senha_hash, trocar_senha) VALUES ($1, $2, $3, true)`, nome, cargoID, h)
 			msg = "Usuário cadastrado com sucesso!"
 			return err
 		}
@@ -355,14 +386,15 @@ func SalvarUsuario(ctx context.Context, db *sql.DB, d DadosUsuario) (string, err
 		}
 		derrubar := alvo.Cargo != d.Cargo
 		if d.Senha != "" {
-			if err := ValidarSenha(d.Senha); err != nil {
+			if err := ValidarSenhaDe(nome, d.Senha); err != nil {
 				return err
 			}
 			h, err := HashSenha(d.Senha)
 			if err != nil {
 				return err
 			}
-			if _, err := tx.ExecContext(ctx, `UPDATE usuarios SET senha_hash=$2, senha_algoritmo='pbkdf2_sha256', senha_salt_legado=NULL WHERE id=$1`, d.ID, h); err != nil {
+			if _, err := tx.ExecContext(ctx, `UPDATE usuarios SET senha_hash=$2, senha_algoritmo='pbkdf2_sha256', senha_salt_legado=NULL,
+				trocar_senha=$3 WHERE id=$1`, d.ID, h, !d.PeloProprio); err != nil {
 				return err
 			}
 			derrubar = true
@@ -421,8 +453,12 @@ func AtualizarPresenca(ctx context.Context, ex database.Executor, usuarioID int6
 // ----------------------------------------------------------------- Login e bloqueio
 
 // Autenticar aplica o bloqueio (5 erros => 15 min) e converte hashes legados para PBKDF2 no sucesso.
-func Autenticar(ctx context.Context, db *sql.DB, nome, senha string) (*Usuario, error) {
-	nome, chave := strings.TrimSpace(nome), strings.ToLower(strings.TrimSpace(nome))
+// O bloqueio é por NOME + IP (auditoria S3): erros vindos de outro aparelho não trancam a conta de quem está
+// no próprio computador. Contra tentativas espalhadas por muitos IPs valem o captcha, o limite por IP e o
+// custo do PBKDF2.
+func Autenticar(ctx context.Context, db *sql.DB, nome, senha, ip string) (*Usuario, error) {
+	nome = strings.TrimSpace(nome)
+	chave := strings.ToLower(nome) + "|" + ip
 	if nome == "" || senha == "" {
 		return nil, erros.Novo(erros.DadosInvalidos, "Informe usuário e senha.")
 	}
@@ -468,11 +504,12 @@ func Autenticar(ctx context.Context, db *sql.DB, nome, senha string) (*Usuario, 
 // ----------------------------------------------------------------- Sessões
 
 type Sessao struct {
-	UsuarioID int64
-	Nome      string
-	Cargo     string
-	Admin     bool
-	Peso      int
+	UsuarioID  int64
+	Nome       string
+	Cargo      string
+	Admin      bool
+	Peso       int
+	TrocaSenha bool // só libera a troca de senha (auditoria S2)
 }
 
 func idToken(token string) []byte { s := sha256.Sum256([]byte(token)); return s[:] }
@@ -486,7 +523,8 @@ func NovoToken() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-func CriarSessao(ctx context.Context, ex database.Executor, u *Usuario, persistente bool, ip, ua string) (string, time.Time, error) {
+// CriarSessao abre a sessão. trocaSenha = a sessão só libera a troca de senha até ela acontecer.
+func CriarSessao(ctx context.Context, ex database.Executor, u *Usuario, persistente, trocaSenha bool, ip, ua string) (string, time.Time, error) {
 	token, err := NovoToken()
 	if err != nil {
 		return "", time.Time{}, err
@@ -503,8 +541,8 @@ func CriarSessao(ctx context.Context, ex database.Executor, u *Usuario, persiste
 	if ip != "" {
 		ipArg = ip
 	}
-	_, err = ex.ExecContext(ctx, `INSERT INTO sessoes (id, usuario_id, versao, persistente, expira_em, ip, user_agent)
-		VALUES (decode($1,'hex'), $2, $3, $4, $5, $6::inet, $7)`, hex.EncodeToString(idToken(token)), u.ID, u.SessaoVersao, persistente, expira, ipArg, ua)
+	_, err = ex.ExecContext(ctx, `INSERT INTO sessoes (id, usuario_id, versao, persistente, expira_em, ip, user_agent, troca_senha)
+		VALUES (decode($1,'hex'), $2, $3, $4, $5, $6::inet, $7, $8)`, hex.EncodeToString(idToken(token)), u.ID, u.SessaoVersao, persistente, expira, ipArg, ua, trocaSenha)
 	return token, expira, err
 }
 
@@ -515,10 +553,10 @@ func ValidarSessao(ctx context.Context, ex database.Executor, token string) (*Se
 	}
 	var s Sessao
 	var ultimoUso time.Time
-	err := ex.QueryRowContext(ctx, `SELECT u.id, u.nome::text, c.nome::text, c.administrativo, c.peso, s.ultimo_uso_em
+	err := ex.QueryRowContext(ctx, `SELECT u.id, u.nome::text, c.nome::text, c.administrativo, c.peso, s.troca_senha, s.ultimo_uso_em
 		FROM sessoes s JOIN usuarios u ON u.id = s.usuario_id JOIN cargos c ON c.id = u.cargo_id
 		WHERE s.id = decode($1,'hex') AND s.expira_em > now() AND s.versao = u.sessao_versao AND u.ativo`,
-		hex.EncodeToString(idToken(token))).Scan(&s.UsuarioID, &s.Nome, &s.Cargo, &s.Admin, &s.Peso, &ultimoUso)
+		hex.EncodeToString(idToken(token))).Scan(&s.UsuarioID, &s.Nome, &s.Cargo, &s.Admin, &s.Peso, &s.TrocaSenha, &ultimoUso)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -529,6 +567,41 @@ func ValidarSessao(ctx context.Context, ex database.Executor, token string) (*Se
 		_, _ = ex.ExecContext(ctx, `UPDATE sessoes SET ultimo_uso_em = now() WHERE id = decode($1,'hex')`, hex.EncodeToString(idToken(token)))
 	}
 	return &s, nil
+}
+
+// TrocarPropriaSenha: o próprio usuário troca a senha (confere a atual). Encerra as OUTRAS sessões dele
+// (sessao_versao + 1) e mantém a atual, já liberada.
+func TrocarPropriaSenha(ctx context.Context, db *sql.DB, usuarioID int64, token, atual, nova string) error {
+	return database.Transacao(ctx, db, func(tx *sql.Tx) error {
+		u, err := UsuarioPorID(ctx, tx, usuarioID)
+		if err != nil {
+			return err
+		}
+		if u == nil {
+			return erros.Novo(erros.SessaoExpirada, "Sua sessão expirou. Faça login novamente.")
+		}
+		if !ConferirSenha(atual, u.Hash, u.Algoritmo, u.SaltLegado) {
+			return erros.Novo(erros.Credenciais, "A senha atual não confere.")
+		}
+		if nova == atual {
+			return erros.Novo(erros.DadosInvalidos, "A nova senha precisa ser diferente da atual.")
+		}
+		if err := ValidarSenhaDe(u.Nome, nova); err != nil {
+			return err
+		}
+		h, err := HashSenha(nova)
+		if err != nil {
+			return err
+		}
+		var versao int
+		if err := tx.QueryRowContext(ctx, `UPDATE usuarios SET senha_hash=$2, senha_algoritmo='pbkdf2_sha256', senha_salt_legado=NULL,
+			trocar_senha=false, sessao_versao = sessao_versao + 1 WHERE id=$1 RETURNING sessao_versao`, usuarioID, h).Scan(&versao); err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE sessoes SET versao=$2, troca_senha=false WHERE id = decode($1,'hex')`,
+			hex.EncodeToString(idToken(token)), versao)
+		return err
+	})
 }
 
 func RemoverSessao(ctx context.Context, ex database.Executor, token string) error {

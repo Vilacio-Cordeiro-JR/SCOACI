@@ -1,14 +1,14 @@
 <script>
 /* =========================================================================
    COOKIES, CONSENTIMENTO E PREFERÊNCIAS
-   - Armazenamento: cookie (SameSite=None; Secure, necessário dentro do iframe do Apps Script)
-     com espelho em localStorage. Tudo em try/catch: se o navegador bloquear, o sistema
+   - Armazenamento: cookie (SameSite=Lax; Secure) com espelho em localStorage. Guarda só preferências e o
+     MARCADOR de sessão; o token de verdade fica no cookie HttpOnly do servidor, fora do alcance do JS. Tudo em try/catch: se o navegador bloquear, o sistema
      simplesmente funciona sem persistência.
    - Sem consentimento: nada além do registro da própria escolha é gravado, e o token da
      sessão fica só na aba (sessionStorage).
    ========================================================================= */
 const Armazenamento = (() => {
-  const SUFIXO = '; path=/; SameSite=None; Secure';
+  const SUFIXO = '; path=/; SameSite=Lax; Secure';
   let _ok = null;
   const lerCookie = n => {
     const p = document.cookie.split('; ').find(c => c.startsWith(n + '='));

@@ -225,14 +225,21 @@ O front foi escrito para `google.script.run`. O `ScriptTransporte` do front conv
 `POST /api/rpc/{funcao}` com `{"args":[...]}`. Este pacote recebe e despacha:
 
 - **Funções públicas** (`RegistrarPublica`): `login`, `sessaoAtual`, `logout`, `listarNomesLogin`; não exigem sessão.
-- **`api`** (`despachar`, L175-205): `args = [token, rota, dados]`, igual ao `api()` do `Code.js` original. Valida
-  o token pelo `ValidadorSessao`, **resolve a sessão no servidor** (nunca confia em nome/cargo vindos do
-  cliente), confere `SoAdmin` e chama a rota.
+- **`api`** (`despachar`): `args = [token, rota, dados]`, igual ao `api()` do `Code.js` original.
+  - **De onde vem o token** (`TokenDa`): o front manda o **marcador** `"cookie"` (ou vazio) e o token de verdade é
+    lido do cookie HttpOnly `__session` (`Servidor.NomeCookie`). Um token de verdade no argumento ainda é aceito,
+    para navegadores com dados antigos. Assim o JavaScript nunca vê o token (auditoria S9): um XSS não consegue
+    roubar a sessão.
+  - Valida o token pelo `ValidadorSessao` e **resolve a sessão no servidor** (nunca confia em nome/cargo vindos do
+    cliente).
+  - **Sessão restrita** (`TrocaSenha`): só rotas com `NaTrocaDeSenha` passam; as demais respondem `TROCA_SENHA`.
+  - Confere `SoAdmin` e chama a rota.
 - `Chamada.Decodificar` transforma JSON inválido em `DADOS_INVALIDOS` (sem detalhes técnicos).
 - `RegistrarRota`/`RegistrarPublica` dão `panic` em nome duplicado: o erro aparece **na inicialização**, não
   em produção às 15h.
 - `Rotas()`/`Publicas()`/`SoAdmin()` existem para os testes de **paridade** (nenhuma rota do sistema antigo
-  sumiu) e de **segurança** (toda rota exige sessão; as de ADM exigem ADM).
+  sumiu) e de **segurança** (toda rota registrada tem perfil declarado no teste, exige sessão e, se for de ADM,
+  exige ADM).
 - `Arg[T]` (genérico) decodifica um argumento posicional tipado.
 
 ## 3.14 Entrega de arquivos: `webapp`, `paginas`, `web/embed.go`, `migrations/embed.go`

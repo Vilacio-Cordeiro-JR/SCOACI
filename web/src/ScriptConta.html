@@ -1,0 +1,60 @@
+<script>
+/* ================= CONTA: troca da própria senha (auditoria S2) =================
+   - Voluntária: menu Usuário > Trocar minha senha.
+   - Obrigatória: o servidor marca a sessão (senha inicial, definida pelo ADM ou fora da política) e só libera
+     a rota conta.trocarSenha. O modal abre sem "Cancelar"; depois da troca a página recarrega já liberada. */
+window.Conta = {
+  obrigatoria: false,
+
+  abrir(obrigatoria = false) {
+    this.obrigatoria = !!obrigatoria;
+    ['contaAtual', 'contaNova', 'contaConfirma'].forEach(id => { if ($(id)) $(id).value = ''; });
+    if ($('contaUsuario')) $('contaUsuario').value = Sessao.nome || '';
+    this.erro('');
+    $('contaAviso').classList.toggle('hidden', !this.obrigatoria);
+    $('contaFechar').classList.toggle('hidden', this.obrigatoria);
+    $('contaCancelar').classList.toggle('hidden', this.obrigatoria);
+    $('contaSair').classList.toggle('hidden', !this.obrigatoria);
+    $('modalConta').classList.remove('hidden');
+    setTimeout(() => { try { $('contaAtual').focus(); } catch (e) {} }, 50);
+  },
+
+  // Chamada pelo Auth (login/sessão com troca pendente) e pelo tratador de erro TROCA_SENHA.
+  exigir() {
+    if (this.obrigatoria && !$('modalConta').classList.contains('hidden')) return;
+    this.abrir(true);
+  },
+
+  fechar() {
+    if (this.obrigatoria) return;
+    $('modalConta').classList.add('hidden');
+  },
+
+  erro(msg) {
+    const el = $('contaErro'); if (!el) return;
+    el.textContent = msg || '';
+    el.classList.toggle('hidden', !msg);
+  },
+
+  async salvar() {
+    const atual = $('contaAtual').value, nova = $('contaNova').value, conf = $('contaConfirma').value;
+    if (!atual || !nova) return this.erro('Preencha a senha atual e a nova.');
+    if (nova.length < 8) return this.erro('A nova senha precisa ter pelo menos 8 caracteres.');
+    if (nova !== conf) return this.erro('A confirmação não confere com a nova senha.');
+    this.erro('');
+    const btn = $('contaSalvar'); btn.disabled = true;
+    // Api.rpc (e não Api.chamar): o erro aparece dentro do próprio modal, sem abrir outro por cima.
+    const res = await Api.rpc('api', [Sessao.token, 'conta.trocarSenha', { atual, nova }]);
+    btn.disabled = false;
+    if (!res || !res.ok) {
+      if (res && res.code === 'SESSAO_EXPIRADA') return Api.tratarErro(res);
+      return this.erro((res && res.message) || 'Não foi possível trocar a senha.');
+    }
+    const eraObrigatoria = this.obrigatoria;
+    this.obrigatoria = false;
+    $('modalConta').classList.add('hidden');
+    await Modal.sucesso(res.message || 'Senha alterada.');
+    if (eraObrigatoria) location.reload();   // recarrega com a sessão liberada
+  }
+};
+</script>

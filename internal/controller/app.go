@@ -58,6 +58,7 @@ func (a *App) Registrar(api *rpc.Servidor, mux *http.ServeMux) {
 		a.Agora = time.Now
 	}
 	api.DefinirValidador(a.validarSessao)
+	api.NomeCookie = NomeCookie
 	a.registrarAcesso(api)
 	a.registrarPendencias(api)
 	a.registrarPerdidos(api)
@@ -79,7 +80,7 @@ func (a *App) validarSessao(ctx context.Context, token string) (*rpc.Sessao, err
 	if err != nil || s == nil {
 		return nil, err
 	}
-	return &rpc.Sessao{UsuarioID: s.UsuarioID, Nome: s.Nome, Cargo: s.Cargo, Admin: s.Admin, Peso: s.Peso}, nil
+	return &rpc.Sessao{UsuarioID: s.UsuarioID, Nome: s.Nome, Cargo: s.Cargo, Admin: s.Admin, Peso: s.Peso, TrocaSenha: s.TrocaSenha}, nil
 }
 
 func modelSessao(s *rpc.Sessao) *acesso.Sessao {

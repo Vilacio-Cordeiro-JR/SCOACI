@@ -69,7 +69,7 @@ func TestCargaCompletaDoGAS(t *testing.T) {
 		t.Fatal("a pendência inválida deveria gerar aviso")
 	}
 	// senha legada continua funcionando e é convertida
-	if u, err := acesso.Autenticar(ctx, db, "Ana", "senha9"); err != nil || u.Cargo != "Digitalizador" {
+	if u, err := acesso.Autenticar(ctx, db, "Ana", "senha9", "10.0.0.1"); err != nil || u.Cargo != "Digitalizador" {
 		t.Fatalf("login migrado: %+v %v", u, err)
 	}
 	if u, _ := acesso.UsuarioPorNome(ctx, db, "Chefe"); u == nil || !u.Admin {

@@ -15,8 +15,9 @@
 - **`Banco(t)`**: cria um banco **novo e exclusivo** para o teste (`scoaci_t_<aleatório>`), aplica todas as
   migrações e o apaga no fim (`t.Cleanup`, `DROP DATABASE ... WITH (FORCE)`). Testes não interferem uns nos outros
   e podem rodar em paralelo.
-- **Sem PostgreSQL disponível, o teste é pulado** (`t.Skip`). Veja na auditoria por que isso merece atenção: rode
-  com `go test -v` e procure `SKIP`.
+- **Sem PostgreSQL disponível, o teste é pulado** (`t.Skip`), a não ser com `SCOACI_TEST_EXIGIR_PG=1`: aí ele
+  **falha**. O CI (`.github/workflows/ci.yml`) usa esse modo com um PostgreSQL de verdade. Localmente, use a mesma
+  variável para não confundir "pulou" com "passou".
 - **`pgmini/`**: um driver `database/sql` mínimo escrito para os testes. Fala o protocolo do PostgreSQL por socket
   Unix com autenticação *trust*. Permite testar sem baixar o pgx (`-tags semdriver`).
 - `fixtures.go`: dados de apoio.
@@ -41,6 +42,13 @@ Sobem o `Handler` **completo** (`httptest.NewServer`) com banco real e falam HTT
 cabeçalhos, envelope. Destaques:
 
 - **`TestParidadeDeRotasComOGAS`**: nenhuma rota do sistema antigo ficou de fora.
+- **`TestSegurancaPerfisEmTodasAsRotas`**: o mapa `rotasPerfis` declara o perfil de **toda** rota registrada.
+  Rota nova sem entrada reprova o teste; para cada uma, sem sessão vem `SESSAO_EXPIRADA` e, nas de ADM, um
+  Operador recebe `SEM_PERMISSAO`.
+- **`TestSegurancaTrocaDeSenhaObrigatoria`** e **`TestSegurancaTokenSoNoCookie`**: senha inicial só libera a troca;
+  o token nunca volta ao front e o RPC funciona pelo cookie.
+- O ajudante `entrar` faz a troca obrigatória sozinho quando o login pede (e lembra a senha nova), para os outros
+  testes seguirem normalmente.
 - **`TestJornadaCompleta`**: captcha → login → filas → perdidos → OS → logout.
 - **`TestSeguranca*`**: captcha antes do login, telas só com sessão, cookie `HttpOnly`/`Secure`/`SameSite`,
   CSRF, as rotas herdadas do Apps Script (mapa `rotasGAS`) exigem sessão e as de ADM exigem ADM, força bruta,

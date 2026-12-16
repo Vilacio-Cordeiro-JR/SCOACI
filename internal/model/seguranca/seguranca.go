@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"scoaci/internal/model/erros"
+	"scoaci/internal/platform/database"
 )
 
 const (
@@ -99,6 +100,9 @@ type Local struct {
 	gerador func() string // substituível em testes
 	mu      sync.Mutex
 	usados  map[string]time.Time
+	// Banco: quando definido, o anti-replay é guardado no banco e vale para todas as instâncias (auditoria S5).
+	// Sem banco (testes de unidade), fica em memória.
+	Banco database.Executor
 }
 
 func NovoLocal(a *Assinador, agora func() time.Time) *Local {
@@ -126,7 +130,7 @@ func (l *Local) NovoDesafio() (string, string) {
 
 func (l *Local) Provedor() string { return "local" }
 
-func (l *Local) Verificar(_ context.Context, id, resposta, _ string) error {
+func (l *Local) Verificar(ctx context.Context, id, resposta, _ string) error {
 	p1, p2, ok := strings.Cut(id, ".")
 	c, err1 := b64.DecodeString(p1)
 	m, err2 := b64.DecodeString(p2)
@@ -140,6 +144,17 @@ func (l *Local) Verificar(_ context.Context, id, resposta, _ string) error {
 	normal := strings.ToUpper(strings.Join(strings.Fields(resposta), ""))
 	if !hmac.Equal(m, l.a.mac([]byte("captcha"), c, []byte(normal))) {
 		return ErrCaptcha
+	}
+	if l.Banco != nil {
+		r, err := l.Banco.ExecContext(ctx, `INSERT INTO captcha_usados (id, expira_em) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING`,
+			p1, agora.Add(ValidadeDesafio))
+		if err != nil {
+			return err
+		}
+		if n, _ := r.RowsAffected(); n == 0 { // anti-replay: cada desafio vale uma vez
+			return ErrCaptcha
+		}
+		return nil
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -198,4 +213,13 @@ func (r *ReCaptcha) Verificar(ctx context.Context, _, resposta, ip string) error
 		return ErrCaptcha
 	}
 	return nil
+}
+
+// LimparCaptchasUsados apaga os desafios de captcha vencidos (cron de limpeza).
+func LimparCaptchasUsados(ctx context.Context, ex database.Executor) (int64, error) {
+	r, err := ex.ExecContext(ctx, `DELETE FROM captcha_usados WHERE expira_em <= now()`)
+	if err != nil {
+		return 0, err
+	}
+	return r.RowsAffected()
 }

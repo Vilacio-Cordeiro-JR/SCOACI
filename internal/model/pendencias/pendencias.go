@@ -380,10 +380,15 @@ type ContagemDia struct {
 	Desarquivo int
 }
 
+// DiasGraficoConcluidos: o gráfico diário do dashboard mostra o último ano (os totais continuam sendo de toda
+// a história). Sem esse corte, o recálculo agregaria todos os anos a cada 15 s de cache (auditoria P1).
+const DiasGraficoConcluidos = 365
+
 func ConcluidosPorDia(ctx context.Context, ex database.Executor) ([]ContagemDia, error) {
 	rows, err := ex.QueryContext(ctx, `SELECT (COALESCE(atendido_em, criado_em) AT TIME ZONE 'America/Sao_Paulo')::date AS dia,
 		count(*) FILTER (WHERE tipo='rearquivo'), count(*) FILTER (WHERE tipo='desarquivo')
-		FROM pendencias WHERE status='concluido' GROUP BY 1 ORDER BY 1`)
+		FROM pendencias WHERE status='concluido' AND COALESCE(atendido_em, criado_em) >= now() - make_interval(days => $1)
+		GROUP BY 1 ORDER BY 1`, DiasGraficoConcluidos)
 	if err != nil {
 		return nil, err
 	}

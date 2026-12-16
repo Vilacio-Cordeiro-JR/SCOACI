@@ -59,9 +59,9 @@ func TestFilaPesoPrioridadeAntiguidade(t *testing.T) {
 
 func TestCicloDeVidaEVisibilidade(t *testing.T) {
 	db := testsupport.Banco(t)
-	ana := testsupport.Sessao(testsupport.CriarUsuario(t, db, "Ana", "Operador", "abcd"))
-	sup := testsupport.Sessao(testsupport.CriarUsuario(t, db, "Sid", "Supervisor", "abcd"))
-	adm := testsupport.Sessao(testsupport.CriarUsuario(t, db, "Chefe", "ADM", "abcd"))
+	ana := testsupport.Sessao(testsupport.CriarUsuario(t, db, "Ana", "Operador", "Senha-Teste-1"))
+	sup := testsupport.Sessao(testsupport.CriarUsuario(t, db, "Sid", "Supervisor", "Senha-Teste-1"))
+	adm := testsupport.Sessao(testsupport.CriarUsuario(t, db, "Chefe", "ADM", "Senha-Teste-1"))
 
 	cod, criada, err := ordens.Abrir(ctx, db, ordens.Autor{Nome: "Ana", Cargo: "Operador"}, ordens.Dados{Classe: "Higienização", Descricao: "Caixas 10-20", Prioridade: 3, Destinos: []string{"Supervisor"}}, nil)
 	if err != nil || !criada || !strings.HasPrefix(cod, "001-") || !strings.HasSuffix(cod, "-305") {
@@ -70,7 +70,7 @@ func TestCicloDeVidaEVisibilidade(t *testing.T) {
 	if _, _, err := ordens.Abrir(ctx, db, ordens.Autor{Nome: "Ana", Cargo: "Operador"}, ordens.Dados{Classe: "", Descricao: "x"}, nil); erros.Como(err).Codigo != erros.DadosInvalidos {
 		t.Fatal("classe obrigatória")
 	}
-	outro := testsupport.Sessao(testsupport.CriarUsuario(t, db, "Bia", "Operador", "abcd"))
+	outro := testsupport.Sessao(testsupport.CriarUsuario(t, db, "Bia", "Operador", "Senha-Teste-1"))
 	if l, _ := ordens.Listar(ctx, db, outro); len(l) != 0 {
 		t.Fatal("OS direcionada ao Supervisor não aparece para outro Operador")
 	}
@@ -117,7 +117,7 @@ func TestCicloDeVidaEVisibilidade(t *testing.T) {
 
 func TestRecorrentesSlotsEIdempotencia(t *testing.T) {
 	db := testsupport.Banco(t)
-	testsupport.CriarUsuario(t, db, "Chefe", "ADM", "abcd")
+	testsupport.CriarUsuario(t, db, "Chefe", "ADM", "Senha-Teste-1")
 	agora := time.Date(2026, 12, 3, 9, 10, 0, 0, comum.Fuso) // quinta (4)
 	comum.Agora = func() time.Time { return agora }
 	defer func() { comum.Agora = time.Now }()
@@ -146,5 +146,43 @@ func TestRecorrentesSlotsEIdempotencia(t *testing.T) {
 	}
 	if _, err := ordens.ValidarDias([]float64{7}); err == nil {
 		t.Fatal("dia inválido")
+	}
+}
+
+// Auditoria O1: duas execuções simultâneas da mesma ocorrência recorrente criam UMA OS e nenhuma dá erro.
+func TestOcorrenciaRecorrenteConcorrente(t *testing.T) {
+	db := testsupport.Banco(t)
+	if _, _, err := ordens.SalvarRecorrente(ctx, db, ordens.DadosRec{Nome: "Limpeza", Classe: "Higienização", Descricao: "Rotina", Prioridade: 3,
+		Horarios: []string{"07:30"}, Dias: []float64{1}, Ativo: true}, ordens.Autor{Nome: "Sistema", Cargo: "ADM"}); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := ordens.ListarRecorrentes(ctx, db, false)
+	rec := &ordens.Recorrencia{ID: m[0].ID, Nome: "Limpeza", Rotulo: "07:30", Chave: "teste-concorrencia-1", Quando: time.Now()}
+	d := ordens.Dados{Classe: "Higienização", Descricao: "Rotina", Prioridade: 3, Destinos: []string{"Supervisor"}}
+	type res struct {
+		criada bool
+		err    error
+	}
+	saida := make(chan res, 4)
+	for i := 0; i < 4; i++ {
+		go func() {
+			_, criada, err := ordens.Abrir(ctx, db, ordens.Autor{Nome: "Sistema", Cargo: "ADM"}, d, rec)
+			saida <- res{criada, err}
+		}()
+	}
+	criadas := 0
+	for i := 0; i < 4; i++ {
+		r := <-saida
+		if r.err != nil {
+			t.Fatalf("execução concorrente com erro: %v", r.err)
+		}
+		if r.criada {
+			criadas++
+		}
+	}
+	var n int
+	_ = db.QueryRow(`SELECT count(*) FROM ordens_servico WHERE ocorrencia_chave = $1`, rec.Chave).Scan(&n)
+	if criadas != 1 || n != 1 {
+		t.Fatalf("esperava 1 OS, criadas=%d no banco=%d", criadas, n)
 	}
 }

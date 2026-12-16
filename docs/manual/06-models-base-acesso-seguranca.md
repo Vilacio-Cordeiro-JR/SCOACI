@@ -75,8 +75,10 @@ Regras **puras** (sem banco) compartilhadas, portadas do `Utils.js`:
   `crypto/rand`.
   - O **id do desafio carrega o HMAC da resposta**, então o servidor não precisa lembrar a resposta: só confere.
   - A resposta é normalizada (maiúsculas, sem espaços).
-  - `usados` guarda os ids já aceitos (**anti-replay**: cada desafio vale uma vez), com limpeza preguiçosa dos
-    vencidos.
+  - **Anti-replay** (cada desafio vale uma vez): com `Banco` definido (produção), o id aceito vai para a tabela
+    `captcha_usados` com `INSERT ... ON CONFLICT DO NOTHING`; zero linhas inseridas = desafio já usado. Assim a regra
+    vale para **todas** as instâncias serverless (auditoria S5). Sem banco (testes de unidade), o mapa `usados` em
+    memória faz o mesmo papel. `LimparCaptchasUsados` apaga os vencidos no cron de limpeza.
   - `FixarResposta` existe **só para testes** e o `config` recusa em produção.
 - **`ReCaptcha`**: alternativa com o Google reCAPTCHA v2. Envia `secret`, `response` e o IP ao `siteverify`, com
   timeout de 8 s. Falha de rede vira `OCUPADO` (tente de novo), não "captcha errado".
@@ -99,7 +101,16 @@ Se várias instâncias sobem juntas, **uma** insere e **todas** leem o mesmo val
   **legados** do Apps Script (`sha256(sal:senha)` e `sha256(senha)`), só para a migração.
 - **`Autenticar`**: quando o login de uma senha legada dá certo, ela é **regravada** em PBKDF2 (*rehash* no login).
   Com o tempo, os hashes fracos somem sem pedir troca de senha a ninguém.
-- **`ValidarSenha`**: mínimo de 4 caracteres (regra herdada; ver auditoria).
+- **`ValidarSenha` / `ValidarSenhaDe(nome, senha)`**: política de senha (auditoria S1): **8+ caracteres**, fora
+  da lista `senhasComuns` (as mais vazadas e variações locais como "bertioga123"), sem ser um único caractere
+  repetido e diferente do nome do usuário.
+- **`SenhaPrecisaTroca`**: a senha conferiu no login, mas é a padrão ou não passa na política atual. Serve para
+  forçar a troca de quem tem senha antiga fraca, sem precisar saber a senha (o banco só tem o hash).
+- **`TrocarPropriaSenha`**: o próprio usuário troca a senha, numa transação:
+  - confere a senha atual e recusa nova igual à atual ou fora da política;
+  - grava o hash novo, tira a marca `trocar_senha` e soma 1 em `sessao_versao`, o que **derruba as outras
+    sessões** da conta;
+  - atualiza a sessão atual para a versão nova e tira a restrição `troca_senha`: quem trocou continua logado.
 
 ### Cargos (RBAC)
 
@@ -118,10 +129,12 @@ Se várias instâncias sobem juntas, **uma** insere e **todas** leem o mesmo val
   as mesmas colunas.
 - **`NomesLogin`** ordena com `COLLATE "C"` (ordem estável, independente do idioma do servidor).
 - **`GarantirAdminPadrao`**: banco sem usuário nenhum ganha `Administrador`/`1234`, como no primeiro uso do sistema
-  antigo (ver auditoria: troca obrigatória).
+  antigo, já com `trocar_senha = true` (troca obrigatória no primeiro login).
 - **`SalvarUsuario`**, numa transação:
   - valida o nome e o cargo e confere se o nome está duplicado;
-  - usuário novo precisa de senha;
+  - usuário novo precisa de senha, que nasce **provisória** (`trocar_senha = true`);
+  - senha definida pelo ADM para **outra** pessoa também é provisória; o ADM alterando o próprio cadastro
+    (`PeloProprio`) não;
   - na alteração, impede tirar o último ADM;
   - trocar a senha ou o cargo soma 1 em `sessao_versao`, o que **derruba todas as sessões** daquele usuário
     (permissão nova vale na hora).
@@ -135,7 +148,9 @@ Se várias instâncias sobem juntas, **uma** insere e **todas** leem o mesmo val
 
 `Autenticar`:
 
-- consulta `login_bloqueios`; se a chave (nome em minúsculas) está bloqueada, responde `BLOQUEADO`;
+- consulta `login_bloqueios`; se a chave **nome em minúsculas + IP** está bloqueada, responde `BLOQUEADO`. A chave
+  inclui o IP (auditoria S3): erros vindos de outro aparelho não trancam o dono da conta. Contra tentativas
+  espalhadas por muitos IPs valem o captcha, o limite por IP e o custo do PBKDF2;
 - a cada erro, um único `INSERT ... ON CONFLICT DO UPDATE` soma a tentativa e, ao chegar a 5, bloqueia por
   15 min. Se o bloqueio anterior já venceu, recomeça do 1. Fazer tudo num comando só evita corrida entre duas
   tentativas simultâneas;
@@ -146,10 +161,12 @@ Se várias instâncias sobem juntas, **uma** insere e **todas** leem o mesmo val
 
 - **`NovoToken`**: 256 bits aleatórios em hexadecimal.
 - **`CriarSessao`**: grava **só o SHA-256 do token** (`idToken`), a versão de sessão do usuário, a expiração (6 h,
-  ou 30 dias com "lembrar de mim"), o IP e o *user agent* (cortado em 300 caracteres).
+  ou 30 dias com "lembrar de mim"), o IP, o *user agent* (cortado em 300 caracteres) e `troca_senha`: a sessão
+  nasce **restrita** quando a senha precisa ser trocada, e o despachante do RPC só libera a rota de troca.
 - **`ValidarSessao`**:
   - rejeita token de tamanho absurdo antes de ir ao banco;
   - exige que a sessão não tenha expirado, que a versão da sessão bata com a do usuário e que ele esteja ativo;
+  - devolve também `TrocaSenha` (sessão restrita);
   - atualiza `ultimo_uso_em` **no máximo a cada 5 min**, porque o front consulta o servidor periodicamente
     (*polling*) e uma escrita a cada consulta manteria o Neon acordado.
 - **`RemoverSessao`** (sair) e **`LimparSessoesExpiradas`** (rodada pelo cron de limpeza).

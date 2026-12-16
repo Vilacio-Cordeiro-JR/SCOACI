@@ -47,7 +47,7 @@ Pré-requisitos: **Go 1.24+**, **PostgreSQL 16** (ou Docker) e, para os testes v
 
 ```bash
 cp .env.example .env          # valores só de desenvolvimento
-make deps                     # go mod tidy (baixa pgx e goose, gera go.sum)
+make deps                     # baixa pgx e goose nas versões fixas (scripts/dependencias.sh)
 docker compose up banco -d    # PostgreSQL local na porta 5432
 make migrar                   # aplica as migrações
 make run                      # http://localhost:8080
@@ -62,8 +62,8 @@ Atalhos úteis do `Makefile`:
 | `make arquitetura` / `make seguranca` / `make integracao` / `make visual` | Suítes isoladas (seção 8) |
 | `make local` | Banco + migração + servidor em containers |
 
-**Primeiro acesso:** com a tabela de usuários vazia, o servidor cria `Administrador` com senha `1234`.
-Troque a senha imediatamente — o sistema avisa enquanto a senha padrão estiver em uso.
+**Primeiro acesso:** com a tabela de usuários vazia, o servidor cria `Administrador` com senha `1234`, marcado
+para troca obrigatória: no primeiro login só a troca de senha é liberada (rota `conta.trocarSenha`).
 
 **Sem internet para baixar dependências?** Compile e teste com `-tags semdriver`: usa o driver mínimo de testes
 (`internal/testsupport/pgmini`) no lugar do `pgx` — `go build -tags semdriver ./...` e `go test -tags semdriver ./...`.

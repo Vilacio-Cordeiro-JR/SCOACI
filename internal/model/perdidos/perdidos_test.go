@@ -222,3 +222,23 @@ func TestReprocurar(t *testing.T) {
 		t.Fatalf("busca ativa duplicada: %v", err)
 	}
 }
+
+// Auditoria P2: o conjunto de caixas vem em faixas; a consulta de existência precisa bater caixa a caixa.
+func TestCaixasExistentesPorFaixas(t *testing.T) {
+	db := testsupport.Banco(t)
+	if _, err := db.Exec(`TRUNCATE caixas CASCADE`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`INSERT INTO caixas (numero) SELECT g FROM generate_series(1, 50) g UNION ALL SELECT g FROM generate_series(60, 61) g UNION ALL SELECT 100`); err != nil {
+		t.Fatal(err)
+	}
+	existe, err := perdidos.CaixasExistentes(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for c, esperado := range map[int]bool{0: false, 1: true, 25: true, 50: true, 51: false, 59: false, 60: true, 61: true, 62: false, 99: false, 100: true, 101: false} {
+		if existe(c) != esperado {
+			t.Errorf("caixa %d: %v", c, !esperado)
+		}
+	}
+}
