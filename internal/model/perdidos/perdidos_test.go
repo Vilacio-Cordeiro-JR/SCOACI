@@ -2,6 +2,7 @@ package perdidos_test
 
 import (
 	"context"
+	"database/sql"
 	"strings"
 	"testing"
 
@@ -152,5 +153,72 @@ func TestOrdenacaoDaListaIgualAoGAS(t *testing.T) {
 	perdidos.Ordenar(l)
 	if l[0].ID != 4 || l[1].ID != 3 || l[2].ID != 2 || l[3].ID != 1 {
 		t.Fatalf("iniciada > mais requisitada > não iniciada > encerrada: %v %v %v %v", l[0].ID, l[1].ID, l[2].ID, l[3].ID)
+	}
+}
+
+func esgotar(t *testing.T, db *sql.DB, id int64) {
+	t.Helper()
+	d, err := perdidos.CarregarDetalhe(ctx, db, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for c := range d.Plano.CaixasUnicas() {
+		if _, err := perdidos.Verificar(ctx, db, id, c, false, "Bia"); err != nil {
+			if e := erros.Como(err); e == nil || (e.Codigo != erros.Duplicado && e.Codigo != erros.RegraNegocio) {
+				t.Fatal(err)
+			}
+		}
+	}
+	if b, _ := perdidos.BuscarBusca(ctx, db, id); b.Status != perdidos.Esgotado {
+		t.Fatalf("esperava extraviado: %+v", b)
+	}
+}
+
+func TestReprocurar(t *testing.T) {
+	db := testsupport.Banco(t)
+	n, err := perdidos.Criar(ctx, db, 55501, 2020, 1234, 1, "Ana")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := perdidos.Reprocurar(ctx, db, n.ID, "", "Caio"); erros.Como(err).Codigo != erros.RegraNegocio {
+		t.Fatalf("em pesquisa não reprocura: %v", err)
+	}
+	esgotar(t, db, n.ID)
+	antes, _ := perdidos.BuscarBusca(ctx, db, n.ID)
+
+	// mesmo raio: volta à pesquisa com tudo marcado
+	b, err := perdidos.Reprocurar(ctx, db, n.ID, "", "Caio")
+	if err != nil || b.Status != perdidos.EmPesquisa || b.EncerradoEm != nil || b.Reprocuras != 1 || b.ReprocuradoPor != "Caio" ||
+		b.ReprocuradoEm == nil || b.Verificadas != antes.Verificadas || b.TotalPlano != antes.TotalPlano {
+		t.Fatalf("reprocurar: %+v %v", b, err)
+	}
+	if hs, _ := perdidos.Verificacoes(ctx, db, n.ID); len(hs) != antes.Verificadas {
+		t.Fatalf("histórico mantido: %d", len(hs))
+	}
+	// nova caixa personalizada, verificada sem achar: extraviado de novo
+	if err := perdidos.AdicionarCaixa(ctx, db, n.ID, 1240, "Caio"); err != nil {
+		t.Fatal(err)
+	}
+	esgotar(t, db, n.ID)
+	// raio maior: plano cresce, verificadas continuam
+	b, err = perdidos.Reprocurar(ctx, db, n.ID, "3", "Dani")
+	if err != nil || b.Reprocuras != 2 || b.Raio != 3 || b.TotalPlano <= antes.TotalPlano || b.Verificadas != antes.Verificadas+1 {
+		t.Fatalf("reprocurar com raio: %+v %v", b, err)
+	}
+	// achou: não reprocura mais
+	if _, err := perdidos.Verificar(ctx, db, n.ID, 1231, true, "Bia"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := perdidos.Reprocurar(ctx, db, n.ID, "", "Caio"); erros.Como(err).Codigo != erros.RegraNegocio {
+		t.Fatalf("encontrado não reprocura: %v", err)
+	}
+	// extraviado com outra busca ativa do mesmo processo: recusa
+	m, _ := perdidos.Criar(ctx, db, 55502, 2020, 1234, 1, "Ana")
+	esgotar(t, db, m.ID)
+	if _, err := perdidos.Criar(ctx, db, 55502, 2020, 1234, 1, "Ana"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := perdidos.Reprocurar(ctx, db, m.ID, "", "Caio"); erros.Como(err).Codigo != erros.Duplicado {
+		t.Fatalf("busca ativa duplicada: %v", err)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"scoaci/internal/model/comum"
@@ -46,6 +47,9 @@ type Busca struct {
 	TotalPlano       int
 	Verificadas      int
 	Anterior         *BuscaAnterior
+	Reprocuras       int
+	ReprocuradoEm    *time.Time
+	ReprocuradoPor   string
 }
 
 type BuscaAnterior struct {
@@ -58,7 +62,8 @@ const selBusca = `SELECT b.id, pr.numero, pr.ano, b.caixa_origem, b.raio, b.stat
 	b.criado_em, b.atualizado_em, b.encerrado_em, b.caixa_encontrada,
 	(SELECT count(*) FROM perdido_plano_caixas pc WHERE pc.busca_id = b.id),
 	(SELECT count(*) FROM perdido_verificacoes v JOIN perdido_plano_caixas pc ON pc.busca_id = v.busca_id AND pc.caixa = v.caixa WHERE v.busca_id = b.id),
-	a.status, COALESCE(a.encerrado_em, a.atualizado_em, a.criado_em), a.caixa_encontrada
+	a.status, COALESCE(a.encerrado_em, a.atualizado_em, a.criado_em), a.caixa_encontrada,
+	b.reprocuras, b.reprocurado_em, COALESCE(b.reprocurado_por, '')
 	FROM perdido_buscas b JOIN processos pr ON pr.id = b.processo_id
 	LEFT JOIN perdido_buscas a ON a.id = b.busca_anterior_id`
 
@@ -67,9 +72,13 @@ func scanBusca(s interface{ Scan(...any) error }) (Busca, error) {
 	var enc sql.NullTime
 	var cxEnc, aCx sql.NullInt64
 	var aSt sql.NullString
-	var aFim sql.NullTime
+	var aFim, rep sql.NullTime
 	err := s.Scan(&b.ID, &b.Numero, &b.Ano, &b.CaixaOrigem, &b.Raio, &b.Status, &b.PlanoVersao, &b.RequisitadoVezes, &b.RegistradoPor,
-		&b.CriadoEm, &b.AtualizadoEm, &enc, &cxEnc, &b.TotalPlano, &b.Verificadas, &aSt, &aFim, &aCx)
+		&b.CriadoEm, &b.AtualizadoEm, &enc, &cxEnc, &b.TotalPlano, &b.Verificadas, &aSt, &aFim, &aCx,
+		&b.Reprocuras, &rep, &b.ReprocuradoPor)
+	if rep.Valid {
+		b.ReprocuradoEm = &rep.Time
+	}
 	if enc.Valid {
 		b.EncerradoEm = &enc.Time
 	}
@@ -513,48 +522,94 @@ func Editar(ctx context.Context, db *sql.DB, id int64, numero int64, ano int, ca
 		if err != nil {
 			return err
 		}
-		raio := b.Raio
-		if n, err := strconv.Atoi(raioTxt); err == nil && n != 0 {
-			raio = RaioValido(raioTxt)
+		return editarTx(ctx, tx, b, id, numero, ano, caixa, raioTxt, usuario)
+	})
+}
+
+// Reprocurar: processo extraviado volta para a pesquisa. As caixas já verificadas continuam marcadas;
+// com raioTxt maior que o atual, o plano é recalculado (entram caixas novas). Sem caixa pendente, o operador
+// pode acrescentar caixas personalizadas no POP 4.
+func Reprocurar(ctx context.Context, db *sql.DB, id int64, raioTxt, usuario string) (*Busca, error) {
+	var out *Busca
+	err := database.Transacao(ctx, db, func(tx *sql.Tx) error {
+		var st string
+		err := tx.QueryRowContext(ctx, `SELECT status FROM perdido_buscas WHERE id = $1 FOR UPDATE`, id).Scan(&st)
+		if errors.Is(err, sql.ErrNoRows) {
+			return erros.Novo(erros.NaoEncontrado, "Processo perdido não encontrado.")
+		} else if err != nil {
+			return err
 		}
-		antigo, err := LerPlano(ctx, tx, id)
+		switch st {
+		case EmPesquisa:
+			return erros.Novo(erros.RegraNegocio, "Este processo já está em pesquisa.")
+		case Encontrado:
+			return erros.Novo(erros.RegraNegocio, "Este processo já foi encontrado: não precisa reprocurar.")
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE perdido_buscas SET status = 'em_pesquisa', encerrado_em = NULL, reprocuras = reprocuras + 1,
+			reprocurado_em = now(), reprocurado_por = $2, atualizado_em = now() WHERE id = $1`, id, usuario)
+		if erros.ViolouUnicidade(err, "busca_ativa_uq") {
+			return erros.Novo(erros.Duplicado, "Este processo já está em pesquisa em outro registro.")
+		}
 		if err != nil {
 			return err
 		}
-		var manuais []ItemPlano
-		if b.PlanoVersao >= 2 {
-			for _, it := range antigo[4] {
-				if it.Manual {
-					manuais = append(manuais, it)
-				}
+		b, err := BuscarBusca(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if n, e := strconv.Atoi(strings.TrimSpace(raioTxt)); e == nil && RaioValido(raioTxt) > b.Raio && n > 0 {
+			if err := editarTx(ctx, tx, b, id, b.Numero, b.Ano, b.CaixaOrigem, raioTxt, usuario); err != nil {
+				return err
 			}
 		}
-		existe, err := CaixasExistentes(ctx, tx)
-		if err != nil {
-			return err
-		}
-		plano := existe.Plano(caixa, raio, strconv.FormatInt(numero, 10), manuais)
-		feitas, err := verificadasSet(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		if contarVerificadas(plano, feitas) >= plano.Total() {
-			return erros.Novo(erros.RegraNegocio, "Aumente o raio.")
-		}
-		procID, err := pendencias.GarantirProcesso(ctx, tx, numero, ano, nil)
-		if err != nil {
-			return err
-		}
-		_, err = tx.ExecContext(ctx, `UPDATE perdido_buscas SET processo_id=$2, caixa_origem=$3, raio=$4, plano_versao=$5, editado_por=$6, atualizado_em=now() WHERE id=$1`,
-			id, procID, caixa, raio, VersaoPlano, usuario)
-		if erros.ViolouUnicidade(err, "busca_ativa_uq") {
-			return erros.Novof(erros.Duplicado, "O processo %d/%d já está em pesquisa em outro registro.", numero, ano)
-		}
-		if err != nil {
-			return err
-		}
-		return gravarPlano(ctx, tx, id, plano)
+		out, err = BuscarBusca(ctx, tx, id)
+		return err
 	})
+	return out, err
+}
+
+func editarTx(ctx context.Context, tx *sql.Tx, b *Busca, id int64, numero int64, ano int, caixa int, raioTxt, usuario string) error {
+	raio := b.Raio
+	if n, err := strconv.Atoi(raioTxt); err == nil && n != 0 {
+		raio = RaioValido(raioTxt)
+	}
+	antigo, err := LerPlano(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	var manuais []ItemPlano
+	if b.PlanoVersao >= 2 {
+		for _, it := range antigo[4] {
+			if it.Manual {
+				manuais = append(manuais, it)
+			}
+		}
+	}
+	existe, err := CaixasExistentes(ctx, tx)
+	if err != nil {
+		return err
+	}
+	plano := existe.Plano(caixa, raio, strconv.FormatInt(numero, 10), manuais)
+	feitas, err := verificadasSet(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	if contarVerificadas(plano, feitas) >= plano.Total() {
+		return erros.Novo(erros.RegraNegocio, "Aumente o raio.")
+	}
+	procID, err := pendencias.GarantirProcesso(ctx, tx, numero, ano, nil)
+	if err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx, `UPDATE perdido_buscas SET processo_id=$2, caixa_origem=$3, raio=$4, plano_versao=$5, editado_por=$6, atualizado_em=now() WHERE id=$1`,
+		id, procID, caixa, raio, VersaoPlano, usuario)
+	if erros.ViolouUnicidade(err, "busca_ativa_uq") {
+		return erros.Novof(erros.Duplicado, "O processo %d/%d já está em pesquisa em outro registro.", numero, ano)
+	}
+	if err != nil {
+		return err
+	}
+	return gravarPlano(ctx, tx, id, plano)
 }
 
 // AdicionarCaixa: POP 4 personalizada.

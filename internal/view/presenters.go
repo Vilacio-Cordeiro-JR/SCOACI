@@ -85,7 +85,15 @@ func ResumoPerdido(b perdidos.Busca) M {
 	return M{"id": b.ID, "numeroProcesso": numero(b.Numero), "anoProcesso": b.Ano, "caixaOrigem": b.CaixaOrigem,
 		"status": perdidos.Rotulo[b.Status], "totalPlano": b.TotalPlano, "verificadas": b.Verificadas, "registradoPor": b.RegistradoPor,
 		"registradoEm": comum.FmtTs(b.CriadoEm), "ts": comum.ISO(b.CriadoEm), "caixaEncontrada": caixa(b.CaixaEncontrada),
-		"requisitadoVezes": b.RequisitadoVezes, "buscaAnterior": anterior}
+		"requisitadoVezes": b.RequisitadoVezes, "buscaAnterior": anterior,
+		"reprocuras": b.Reprocuras, "reprocuradoEm": fmtTsPtr(b.ReprocuradoEm), "reprocuradoPor": b.ReprocuradoPor}
+}
+
+func fmtTsPtr(t *time.Time) string {
+	if t == nil {
+		return ""
+	}
+	return comum.FmtTs(*t)
 }
 
 func ResumosPerdidos(l []perdidos.Busca) []M {

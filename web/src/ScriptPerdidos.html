@@ -54,7 +54,8 @@ function aplicarDetalhe(det) {
   perdidosDetalhe[det.id] = det;
   const i = perdidosLista.findIndex(p => p.id === det.id);
   const resumo = { numeroProcesso: det.numeroProcesso, anoProcesso: det.anoProcesso, caixaOrigem: det.caixaOrigem, totalPlano: det.totalPlano, status: det.status,
-    verificadas: det.verificadas, caixaEncontrada: det.caixaEncontrada, requisitadoVezes: det.requisitadoVezes, buscaAnterior: det.buscaAnterior, ts: det.ts };
+    verificadas: det.verificadas, caixaEncontrada: det.caixaEncontrada, requisitadoVezes: det.requisitadoVezes, buscaAnterior: det.buscaAnterior, ts: det.ts,
+    reprocuras: det.reprocuras, reprocuradoEm: det.reprocuradoEm, reprocuradoPor: det.reprocuradoPor };
   if (i >= 0) Object.assign(perdidosLista[i], resumo);
   else perdidosLista.push(Object.assign({ id: det.id }, resumo));
   renderizarPerdidos();
@@ -74,6 +75,7 @@ function badgesPerdido(p) {
     b.push(`<span class="sca-badge sca-badge-cyan"><i class="fa-solid fa-clock-rotate-left"></i> Processo já ${achou ? 'encontrado' : (p.buscaAnterior.status === 'Extraviado' ? 'dado como extraviado' : 'procurado')} em: ${esc(p.buscaAnterior.data)}${achou && p.buscaAnterior.caixa !== null && p.buscaAnterior.caixa !== undefined ? ' (cx ' + esc(p.buscaAnterior.caixa) + ')' : ''}</span>`);
   }
   if (Number(p.caixaOrigem) === 0) b.push('<span class="sca-badge sca-badge-gold">Caixa sequencial</span>');
+  if (p.reprocuras > 0) b.push(`<span class="sca-badge sca-badge-gold" title="Estava extraviado e voltou para a pesquisa${p.reprocuradoPor ? ' (' + esc(p.reprocuradoPor) + ')' : ''}"><i class="fa-solid fa-arrow-rotate-left"></i> Reprocurado${p.reprocuras > 1 ? ' ' + esc(p.reprocuras) + '×' : ''} em ${esc(p.reprocuradoEm)}</span>`);
   return b.join('');
 }
 
@@ -166,6 +168,9 @@ function renderizarCorpo(el, det) {
     </div>`;
   const be = el.querySelector('.btn-editar'), bx = el.querySelector('.btn-excluir');
   if (be) be.onclick = () => abrirEdicao(det);
+  const br = el.querySelector('.btn-reprocurar'), bp = el.querySelector('.btn-pdf');
+  if (br) br.onclick = () => abrirReprocurar(det);
+  if (bp) bp.onclick = () => baixarRelatorioPerdidos([det.id]);
   if (bx) bx.onclick = () => excluirPerdido(det);
   el.querySelectorAll('.chip-cx:not([disabled])').forEach(b => { b.onclick = () => abrirVerificacao(det, Number(b.dataset.cx)); });
   el.querySelectorAll('.chip-rm').forEach(b => { b.onclick = () => removerCaixaPersonalizada(det, Number(b.dataset.rm)); });
@@ -215,9 +220,12 @@ async function enviarVerificacao(achou) {
 function barraAcoes(det) {
   const editar = det.status === 'Em Pesquisa'
     ? '<button class="btn-editar text-xs bg-blue-100 text-blue-700 hover:bg-blue-600 font-bold px-3 py-1.5 rounded transition"><i class="fa-solid fa-pen mr-1"></i>Editar</button>' : '';
+  const reprocurar = det.status === 'Extraviado'
+    ? '<button class="btn-reprocurar text-xs bg-amber-100 text-amber-800 hover:bg-amber-500 hover:text-slate-900 font-bold px-3 py-1.5 rounded transition" title="Coloca o processo em pesquisa de novo, mantendo as caixas já verificadas"><i class="fa-solid fa-arrow-rotate-left mr-1"></i>Reprocurar</button>' : '';
+  const pdf = '<button class="btn-pdf text-xs bg-gray-100 text-gray-700 hover:bg-gray-300 font-bold px-3 py-1.5 rounded transition" title="Baixa o PDF só deste processo"><i class="fa-solid fa-file-pdf mr-1"></i>PDF</button>';
   const excluir = Sessao.ehAdm()
     ? '<button class="btn-excluir text-xs bg-red-100 text-red-700 hover:bg-red-600 hover:text-white font-bold px-3 py-1.5 rounded transition"><i class="fa-solid fa-trash mr-1"></i>Excluir</button>' : '';
-  return (editar || excluir) ? `<div class="flex justify-end gap-2">${editar}${excluir}</div>` : '';
+  return `<div class="flex flex-wrap justify-end gap-2">${reprocurar}${editar}${pdf}${excluir}</div>`;
 }
 
 let editandoId = null;
@@ -274,6 +282,27 @@ async function salvarNovoPerdido() {
   perdidosAbertos.add(res.data.id);
   $('filtroPerdidos').value = 'Em Pesquisa';
   aplicarDetalhe(res.data);               // atualiza (reincidência) ou insere o registro e reordena
+}
+
+/* ------------------------- REPROCURAR (extraviado → em pesquisa) ------------------------- */
+let reprocurandoId = null;
+function abrirReprocurar(det) {
+  reprocurandoId = det.id;
+  $('repProcesso').textContent = `${det.numeroProcesso}/${det.anoProcesso}`;
+  $('repRaioAtual').textContent = det.raio;
+  $('repRaio').value = Math.min(50, Number(det.raio || 5) + 5);
+  $('modalReprocurar').classList.remove('hidden');
+}
+function fecharReprocurar() { $('modalReprocurar').classList.add('hidden'); reprocurandoId = null; }
+async function confirmarReprocurar() {
+  if (!reprocurandoId) return;
+  const id = reprocurandoId;
+  const res = await Api.chamar('perdidos.reprocurar', { id, raio: $('repRaio').value }, { sucesso: true });
+  if (!res) return;
+  fecharReprocurar();
+  $('filtroPerdidos').value = 'Em Pesquisa';
+  perdidosAbertos.add(id);
+  aplicarDetalhe(res.data);
 }
 
 /* ------------------------- RELATÓRIO EM PDF (botão BAIXAR PDF) -------------------------
@@ -386,6 +415,7 @@ function prTextoBadges(p) {
     b.push(`Já ${achou ? 'encontrado' : (ba.status === 'Extraviado' ? 'dado como extraviado' : 'procurado')} em ${ba.data}${achou && ba.caixa != null ? ' (cx ' + ba.caixa + ')' : ''}`);
   }
   if (Number(p.caixaOrigem) === 0) b.push('Caixa sequencial');
+  if (p.reprocuras > 0) b.push(`Reprocurado${p.reprocuras > 1 ? ' ' + p.reprocuras + 'x' : ''} em ${p.reprocuradoEm}${p.reprocuradoPor ? ' por ' + p.reprocuradoPor : ''}`);
   return b.join(' · ');
 }
 
@@ -426,11 +456,13 @@ function prCard(doc, p, det) {
   doc.espaco(14);
 }
 
-async function baixarRelatorioPerdidos() {
-  const filtro = $('filtroPerdidos').value;
-  const lista = perdidosLista.filter(p => !filtro || p.status === filtro).sort(compararPerdidos);
+// ids: só esses processos (botão PDF do card); sem ids: todos os da situação filtrada (botão PDF do topo).
+async function baixarRelatorioPerdidos(ids) {
+  const unico = Array.isArray(ids) && ids.length > 0;
+  const filtro = unico ? '' : $('filtroPerdidos').value;
+  const lista = unico ? perdidosLista.filter(p => ids.includes(p.id)) : perdidosLista.filter(p => !filtro || p.status === filtro).sort(compararPerdidos);
   if (!lista.length) { Modal.aviso('Nenhum processo nesta situação para o relatório.'); return; }
-  const btn = $('btnPdfPerdidos'); if (btn) btn.disabled = true;
+  const btn = unico ? null : $('btnPdfPerdidos'); if (btn) btn.disabled = true;
   try {
     // detalhe de cada processo (POPs e histórico), 4 por vez
     const fila = lista.map(p => p.id).filter(id => !perdidosDetalhe[id]);
@@ -446,23 +478,26 @@ async function baixarRelatorioPerdidos() {
     const doc = new PrDoc(), M = doc.M;
     const nomeFiltro = { 'Em Pesquisa': 'Em pesquisa', 'Encontrado': 'Encontrados', 'Extraviado': 'Extraviados', '': 'Todos' }[filtro] || filtro;
     const agora = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-    doc.texto('SCOACI · Relatório de processos perdidos', M, doc.y - 16, 16, { negrito: true });
+    const procUnico = unico && lista.length === 1 ? `${lista[0].numeroProcesso}/${lista[0].anoProcesso}` : '';
+    doc.texto(procUnico ? `SCOACI · Processo perdido ${procUnico}` : 'SCOACI · Relatório de processos perdidos', M, doc.y - 16, 16, { negrito: true });
     doc.y -= 24;
     doc.paragrafo('Sistema de Controle Operacional de Arquivo Corrente e Intermediário · Prefeitura de Bertioga', M, doc.W - 2 * M, 8.5, { cor: PR_COR.cinza });
     const cont = s => lista.filter(p => p.status === s).length;
     doc.espaco(4);
-    doc.paragrafo(`Situação: ${nomeFiltro}   ·   ${lista.length} processo(s)` + (filtro ? '' : `   (em pesquisa: ${cont('Em Pesquisa')} · encontrados: ${cont('Encontrado')} · extraviados: ${cont('Extraviado')})`), M, doc.W - 2 * M, 9.5, { negrito: true });
+    if (!procUnico) doc.paragrafo(`Situação: ${nomeFiltro}   ·   ${lista.length} processo(s)` + (filtro ? '' : `   (em pesquisa: ${cont('Em Pesquisa')} · encontrados: ${cont('Encontrado')} · extraviados: ${cont('Extraviado')})`), M, doc.W - 2 * M, 9.5, { negrito: true });
     doc.paragrafo(`Gerado em ${agora} por ${Sessao.nome}. Caixas com * são caixas personalizadas de pesquisa.`, M, doc.W - 2 * M, 8, { cor: PR_COR.cinza });
     doc.espaco(4);
     doc.cor(PR_COR.ouro, true); doc.ops.push(`1.2 w ${M} ${doc.y.toFixed(2)} m ${doc.W - M} ${doc.y.toFixed(2)} l S`);
     doc.espaco(14);
     lista.forEach(p => prCard(doc, p, perdidosDetalhe[p.id]));
 
-    const blob = doc.montar('SCOACI - Processos perdidos', `SCOACI · Processos perdidos (${nomeFiltro}) · ${agora}`);
+    const blob = doc.montar(procUnico ? `SCOACI - Processo perdido ${procUnico}` : 'SCOACI - Processos perdidos',
+      procUnico ? `SCOACI · Processo perdido ${procUnico} · ${agora}` : `SCOACI · Processos perdidos (${nomeFiltro}) · ${agora}`);
     const dia = new Date().toISOString().slice(0, 10);
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url; a.download = `SCOACI-processos-perdidos-${nomeFiltro.toLowerCase().replace(/\s+/g, '-')}-${dia}.pdf`;
+    a.href = url; a.download = procUnico ? `SCOACI-processo-perdido-${procUnico.replace('/', '-')}-${dia}.pdf`
+      : `SCOACI-processos-perdidos-${nomeFiltro.toLowerCase().replace(/\s+/g, '-')}-${dia}.pdf`;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   } finally {

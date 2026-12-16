@@ -22,6 +22,7 @@ func (a *App) registrarPerdidos(api *rpc.Servidor) {
 	api.RegistrarRota("perdidos.addCaixa", rpc.Rota{Fn: a.perdidoAddCaixa})
 	api.RegistrarRota("perdidos.removerCaixa", rpc.Rota{Fn: a.perdidoRemoverCaixa})
 	api.RegistrarRota("perdidos.excluir", rpc.Rota{Fn: a.perdidoExcluir, SoAdmin: true})
+	api.RegistrarRota("perdidos.reprocurar", rpc.Rota{Fn: a.perdidoReprocurar})
 }
 
 func (a *App) detalhe(c *rpc.Chamada, id int64, msg string) (rpc.Resultado, error) {
@@ -171,4 +172,30 @@ func (a *App) perdidoExcluir(c *rpc.Chamada) (rpc.Resultado, error) {
 	a.mudou()
 	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "PERDIDO_EXCLUSAO", "Excluiu a busca do processo "+proc+".", proc)
 	return rpc.Resultado{Dados: view.M{"id": id}, Mensagem: "Processo excluído."}, nil
+}
+
+// perdidoReprocurar: processo extraviado volta para a pesquisa, com as caixas já verificadas mantidas.
+// raio (opcional) maior que o atual amplia o plano com caixas novas.
+func (a *App) perdidoReprocurar(c *rpc.Chamada) (rpc.Resultado, error) {
+	var d struct {
+		ID   any `json:"id"`
+		Raio any `json:"raio"`
+	}
+	if err := c.Decodificar(&d); err != nil {
+		return rpc.Resultado{}, err
+	}
+	id := idDe(d.ID)
+	b, err := perdidos.Reprocurar(c.Ctx(), a.DB, id, comum.Texto(d.Raio), c.Sessao.Nome)
+	if err != nil {
+		return rpc.Resultado{}, err
+	}
+	a.mudou()
+	proc := fmt.Sprintf("%d/%d", b.Numero, b.Ano)
+	a.auditarProcessos(c.Ctx(), c.Sessao.Nome, "PERDIDO_REPROCURAR",
+		fmt.Sprintf("Reabriu a busca do processo %s (reprocura nº %d, raio %d).", proc, b.Reprocuras, b.Raio), proc+fmt.Sprintf(" · cx %d", b.CaixaOrigem))
+	msg := "Processo de volta à pesquisa. As caixas já verificadas continuam marcadas."
+	if b.Verificadas >= b.TotalPlano {
+		msg += " Todas as caixas do plano já foram verificadas: aumente o raio (editar) ou acrescente caixas personalizadas no POP 4."
+	}
+	return a.detalhe(c, id, msg)
 }
