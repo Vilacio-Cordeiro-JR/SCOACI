@@ -14,12 +14,30 @@ function ttQuadro() { return document.getElementById('ttQuadro'); }
 
 function ttAbrirSozinha() { window.open(TT_URL, '_blank', 'noopener'); }
 
+/* O quadro ocupa exatamente a altura que sobra na tela abaixo do título: a página não rola,
+   só a tabela (que tem rolagem própria). Recalcula ao girar o celular, redimensionar e abrir a tela. */
+function ttAjustarAltura() {
+  const q = ttQuadro(), v = document.getElementById('view-temporalidade');
+  if (!q || !v || v.classList.contains('hidden')) return;
+  const main = v.closest('main');
+  if (main) main.scrollTop = 0;
+  window.scrollTo(0, 0);
+  const pad = main ? parseFloat(getComputedStyle(main).paddingBottom) || 0 : 16;
+  const alto = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
+  const h = Math.floor(alto - q.getBoundingClientRect().top - pad - 2); // 2 = bordas do cartão
+  q.style.height = Math.max(320, h) + 'px';
+}
+
 Views.temporalidade = {
   aoAbrir() {
     const q = ttQuadro();
     if (q && !q.getAttribute('src')) q.setAttribute('src', TT_URL);
+    ttAjustarAltura();
+    requestAnimationFrame(ttAjustarAltura);
   }
 };
+window.addEventListener('resize', ttAjustarAltura);
+window.addEventListener('orientationchange', () => setTimeout(ttAjustarAltura, 250));
 
 function ttParaQuadros(msg) {
   document.querySelectorAll('iframe[data-tt]').forEach(q => {

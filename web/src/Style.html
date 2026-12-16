@@ -186,4 +186,8 @@ html[data-tema=escuro] #agenteJanela{background:#112240;border:1px solid #27396a
 @media (max-width:767px){#agenteJanela{left:8px;right:8px;width:auto;top:8px;bottom:calc(80px + env(safe-area-inset-bottom,0px));height:auto;}#agenteFab.teclado{display:none;}html.ag-trava,html.ag-trava body{overflow:hidden;overscroll-behavior:none;}}
 @media (prefers-reduced-motion:reduce){#agenteJanela{animation:none;}#agenteFab{transition:none;}}
 @media print{#agenteFab,#agenteJanela{display:none!important;}}
+
+/* Casca do app com a altura VISÍVEL da tela (100dvh). No celular, 100vh inclui a área atrás das barras do
+   navegador e fazia a página inteira rolar alguns pixels além do conteúdo. */
+@supports (height:100dvh){#appShell>.h-screen{height:100dvh;}}
 </style>
