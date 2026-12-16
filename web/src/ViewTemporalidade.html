@@ -7,12 +7,15 @@
   <style>
     #view-temporalidade .tt-quadro{width:100%;height:calc(100dvh - 9rem);border:0;display:block;background:transparent}
     #view-temporalidade .tt-redir{display:inline-flex;align-items:center;justify-content:center;width:1.35rem;height:1.35rem;margin-left:.15rem;transform:translateY(-.45em);border-radius:.375rem;font-size:.7rem;line-height:1;color:inherit;opacity:.55;transition:opacity .15s,background-color .15s}
-    #view-temporalidade .tt-redir:hover,#view-temporalidade .tt-redir:focus-visible{opacity:1;background:rgba(148,163,184,.18);outline:none}
+    #view-temporalidade .tt-titulo{all:unset;cursor:pointer;color:inherit;font:inherit;border-radius:.375rem;text-underline-offset:4px;text-decoration-thickness:2px}
+    #view-temporalidade .tt-titulo:hover,#view-temporalidade .tt-titulo:focus-visible{text-decoration:underline;text-decoration-color:rgba(201,162,39,.7)}
+    #view-temporalidade .tt-titulo:focus-visible{outline:2px solid #C9A227;outline-offset:3px}
+    #view-temporalidade .tt-titulo:hover .tt-redir,#view-temporalidade .tt-titulo:focus-visible .tt-redir{opacity:1;background:rgba(148,163,184,.18)}
   </style>
   <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
     <h1 class="text-lg md:text-xl font-bold text-gray-800 flex items-center gap-2 leading-tight">
       <i class="fa-solid fa-hourglass-half text-amber-500 text-base"></i>
-      <span>Tabela de Temporalidade<button type="button" onclick="ttAbrirSozinha()" class="tt-redir" title="Abrir a tabela numa aba própria (tela cheia, impressão do plano)" aria-label="Abrir a Tabela de Temporalidade numa nova aba"><i class="fa-solid fa-up-right-from-square"></i></button></span>
+      <button type="button" onclick="ttAbrirSozinha()" class="tt-titulo" title="Abrir a tabela numa aba própria (tela cheia, impressão do plano)" aria-label="Abrir a Tabela de Temporalidade numa nova aba">Tabela de Temporalidade<span class="tt-redir" aria-hidden="true"><i class="fa-solid fa-up-right-from-square"></i></span></button>
     </h1>
     <span class="text-[11px] text-gray-500 hidden sm:inline">Decreto n. 4.999/2025 · prazos em anos</span>
   </div>
