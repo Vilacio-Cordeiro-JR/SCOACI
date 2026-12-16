@@ -74,4 +74,4 @@ capturas de tela ou dados de teste.
 3. Avisos externos sem número de processo e sem descrição de OS.
 4. Toda tabela nova com dado pessoal: atualize o inventário acima e decida se ela vai (ou não) para a planilha espelho.
 
-Detalhes técnicos no [Manual do desenvolvedor](docs/DESENVOLVIMENTO.md#12-segurança-e-lgpd-no-dia-a-dia).
+Detalhes técnicos no [Guia de desenvolvimento](docs/DESENVOLVIMENTO.md#12-segurança-e-lgpd-no-dia-a-dia).

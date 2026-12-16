@@ -26,12 +26,14 @@ aparência e o funcionamento que a equipe já conhecia.
 
 | Módulo | O que faz |
 |---|---|
+| **Menu** | Dashboard primeiro e grupos recolhíveis: Arquivo, Caixas, Classificação e Usuário. |
 | **Dashboard** | Indicadores, gráficos e as filas de rearquivo/desarquivo. Cadastro unitário (Enter), em lote ou por arquivo TXT; pedidos repetidos não duplicam ("Pedido 2x"). |
 | **Rearquivo / Desarquivo** | Registro direto e histórico pesquisável dos movimentos. |
-| **Perdidos** | Plano de busca em etapas (POP 1 a 4: vizinhas, permutação, variação de dígitos, personalizadas), verificação caixa a caixa, reincidência e situação final (Encontrado / Extraviado). |
+| **Perdidos** | Plano de busca em etapas (POP 1 a 4: vizinhas, permutação, variação de dígitos, personalizadas), verificação caixa a caixa, reincidência e situação final (Encontrado / Extraviado). Reprocurar extraviados sem perder as caixas já vistas; busca por texto e filtro de situação; relatório em PDF de todos os cards ou de um processo. |
 | **Caixas** | Caixas por setor ou todas; existentes (amarelas) e perdidas (vermelhas); processos de cada caixa; sugestões de busca para caixa perdida. |
 | **Mapa do arquivo** | Planta dos dois andares com as estantes e os setores de cada uma; PDF A4 para imprimir. |
-| **Tabela de Temporalidade** | Plano de classificação e prazos do Decreto n. 4.999/2025: navegação, pesquisa com glossário, favoritos e assistente de classificação (só com login). |
+| **Tabela de Temporalidade** | Plano de classificação e prazos do Decreto n. 4.999/2025: navegação, pesquisa com glossário, favoritos e assistente de classificação (só com login), aberto num botão flutuante em qualquer tela, com conversa guardada no aparelho. |
+| **Memória do assistente** | Respostas marcadas como certas ou erradas viram casos que o arquivista revisa ("Casos do assistente"); os aprovados orientam as classificações seguintes. |
 | **Ordens de Serviço** | Fila por peso do cargo, prioridade e antiguidade; atender, agendar, recusar, concluir; comentários com aviso ao autor; OS recorrentes. |
 | **Notificações** | Sino no site e avisos no aparelho (Web Push, mesmo com o site fechado), com alternativa pelo app ntfy. |
 | **Usuários e cargos** | Perfis Operador, Supervisor e ADM, mais cargos próprios da equipe. |
@@ -54,6 +56,9 @@ Vercel (função Go, região São Paulo) ──► Neon PostgreSQL
    └─► avisos: Web Push · ntfy · WhatsApp (opcional)
 ```
 
+**Números:** cerca de 13 mil linhas de Go (fora os testes, mais 3 mil de testes), 6,6 mil de front e 14 migrações
+SQL.
+
 O código segue **MVC** com as regras conferidas por testes de arquitetura:
 `internal/model` (regras de negócio e SQL), `internal/view` (o que vai para o front),
 `internal/controller` (entrada, permissão e orquestração). O front fica em `web/`.
@@ -71,14 +76,17 @@ make migrar && make run       # http://localhost:8080
 No primeiro acesso a um banco vazio é criado o usuário **Administrador** com a senha padrão **1234** —
 o sistema avisa enquanto ela estiver em uso; troque-a antes de qualquer uso real.
 
-O passo a passo completo — estrutura, testes, migrações, deploy e convenções — está no
-**[Manual do desenvolvedor](docs/DESENVOLVIMENTO.md)**.
+O passo a passo para instalar, testar e publicar está no **[guia de desenvolvimento](docs/DESENVOLVIMENTO.md)**.
+A explicação arquivo por arquivo está no **[manual do desenvolvedor](docs/manual/README.md)**.
 
 ## Documentação
 
 | Documento | Para quem |
 |---|---|
-| [Manual do desenvolvedor](docs/DESENVOLVIMENTO.md) | Quem vai manter ou evoluir o código |
+| [Manual do desenvolvedor](docs/manual/README.md) | Quem vai manter ou evoluir o código: o que cada arquivo faz, bloco a bloco, e por que foi feito assim |
+| [Guia de desenvolvimento](docs/DESENVOLVIMENTO.md) | Instalar, rodar, testar, migrar e publicar; variáveis de ambiente |
+| [Apostila Go + front-end](docs/APOSTILA.md) | Curso do básico ao avançado com exemplos tirados do SCOACI e exercícios |
+| [Auditoria](docs/AUDITORIA.md) | Achados de segurança, qualidade e desempenho, com gravidade e correção sugerida |
 | [Segurança e LGPD](SECURITY.md) | Medidas de proteção, dados pessoais tratados e como relatar uma vulnerabilidade |
 | [Como contribuir](CONTRIBUTING.md) | Fluxo de alterações e checklist |
 | [Planilha espelho](integracoes/planilha/LEIAME.md) | Quem configura a integração com o Google Sheets |

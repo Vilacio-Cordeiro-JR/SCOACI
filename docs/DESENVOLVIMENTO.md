@@ -1,6 +1,14 @@
-# Manual do desenvolvedor — SCOACI
+# Guia de desenvolvimento — SCOACI
 
-Guia para quem vai manter ou evoluir o SCOACI. Leia as seções 1 a 4 antes da primeira alteração.
+Guia prático para quem vai manter ou evoluir o SCOACI: instalar, rodar, testar e publicar. Leia as seções 1 a 4
+antes da primeira alteração.
+
+Leituras complementares:
+
+- **[Manual do desenvolvedor](manual/README.md)**: o código explicado arquivo por arquivo, bloco a bloco, com o
+  porquê de cada decisão.
+- **[Apostila Go + front-end](APOSTILA.md)**: curso com exemplos deste código e exercícios.
+- **[Auditoria](AUDITORIA.md)**: pontos de atenção conhecidos e correções sugeridas.
 
 - [1. Visão geral](#1-visão-geral)
 - [2. Ambiente local](#2-ambiente-local)

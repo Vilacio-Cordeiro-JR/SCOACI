@@ -1,7 +1,8 @@
 # Como contribuir
 
-1. Leia o [Manual do desenvolvedor](docs/DESENVOLVIMENTO.md) — principalmente as regras de arquitetura (seção 4)
-   e de segurança e LGPD (seção 12).
+1. Leia o [Guia de desenvolvimento](docs/DESENVOLVIMENTO.md), principalmente as regras de arquitetura (seção 4) e de
+   segurança e LGPD (seção 12). Para entender um arquivo específico, use o
+   [Manual do desenvolvedor](docs/manual/README.md).
 2. Crie uma branch a partir de `main` (`main` é produção: cada push publica o sistema).
 3. Faça a alteração com testes. Antes de enviar:
 
