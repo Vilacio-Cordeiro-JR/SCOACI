@@ -146,4 +146,23 @@ html[data-tema=escuro] body input:disabled,html[data-tema=escuro] body button:di
 .sca-toast-t{font-weight:700;font-size:.8rem;line-height:1.2;}
 .sca-toast-c{font-size:.72rem;color:var(--toast-sub);margin-top:.15rem;word-break:break-word;}
 .sca-bell-badge{position:absolute;top:-.3rem;right:-.3rem;min-width:1.1rem;height:1.1rem;padding:0 .25rem;border-radius:9999px;background:var(--sino-bg);color:var(--sino-tx);font-size:.62rem;font-weight:800;display:flex;align-items:center;justify-content:center;}
+
+/* ===== Menu lateral em grupos (Arquivo, Caixas, Classificação, Usuário) =====
+   Abre/fecha com animação de altura (grid 0fr→1fr). Menu recolhido (desktop, 64px): os títulos
+   dos grupos somem e os itens aparecem só com ícone, separados por uma linha fina. */
+#sidebarApp .nav-sub{display:grid;grid-template-rows:0fr;transition:grid-template-rows .22s ease;}
+#sidebarApp .nav-sub-in{overflow:hidden;min-height:0;margin-left:1.05rem;padding-left:.45rem;border-left:1px solid rgba(148,163,184,.22);visibility:hidden;transition:visibility 0s linear .22s;}
+#sidebarApp .nav-grupo-bloco.aberto>.nav-sub{grid-template-rows:1fr;}
+#sidebarApp .nav-grupo-bloco.aberto>.nav-sub>.nav-sub-in{padding-top:.15rem;padding-bottom:.15rem;visibility:visible;transition-delay:0s;}
+#sidebarApp .nav-grupo-seta{transition:transform .22s ease;}
+#sidebarApp .nav-grupo-bloco.aberto .nav-grupo-seta{transform:rotate(180deg);}
+#sidebarApp .nav-grupo.tem-ativo{color:#fff;}
+html[data-tema=claro] #sidebarApp .nav-grupo.tem-ativo{box-shadow:inset 3px 0 0 var(--m-ouro);}
+html[data-tema=escuro] #sidebarApp .nav-grupo.tem-ativo{box-shadow:inset 3px 0 0 #d4af37;}
+@media (min-width:768px){
+  #sidebarApp.w-16 .nav-grupo{display:none;}
+  #sidebarApp.w-16 .nav-sub{grid-template-rows:1fr;}
+  #sidebarApp.w-16 .nav-sub-in{margin-left:0;padding-left:0;border-left:0;border-top:1px solid rgba(148,163,184,.18);padding-top:.25rem;margin-top:.25rem;visibility:visible;}
+}
+@media (prefers-reduced-motion:reduce){#sidebarApp .nav-sub,#sidebarApp .nav-grupo-seta{transition:none;}}
 </style>

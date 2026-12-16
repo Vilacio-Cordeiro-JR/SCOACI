@@ -631,6 +631,31 @@ window.Tema = {
 };
 window.addEventListener('DOMContentLoaded', () => Tema.botao());
 
+/* --------------------------- MENU EM GRUPOS -----------------------------
+   Grupos abrem/fecham pelo título; o que está aberto fica no localStorage (sca_menu_grupos).
+   Ao navegar, o grupo da tela atual abre sozinho e o título dele fica marcado. */
+window.MenuGrupos = {
+  CHAVE: 'sca_menu_grupos',
+  lidos() { try { return JSON.parse(localStorage.getItem(this.CHAVE) || '{}') || {}; } catch (e) { return {}; } },
+  gravar(m) { try { localStorage.setItem(this.CHAVE, JSON.stringify(m)); } catch (e) { /* sem storage: só nesta tela */ } },
+  bloco(g) { return document.querySelector(`.nav-grupo-bloco[data-grupo="${g}"]`); },
+  definir(g, aberto, guardar) {
+    const b = this.bloco(g); if (!b) return;
+    b.classList.toggle('aberto', !!aberto);
+    const t = b.querySelector('.nav-grupo'); if (t) t.setAttribute('aria-expanded', aberto ? 'true' : 'false');
+    if (guardar) { const m = this.lidos(); m[g] = !!aberto; this.gravar(m); }
+  },
+  alternar(g) { const b = this.bloco(g); if (b) this.definir(g, !b.classList.contains('aberto'), true); },
+  restaurar() { const m = this.lidos(); document.querySelectorAll('.nav-grupo-bloco').forEach(b => this.definir(b.dataset.grupo, !!m[b.dataset.grupo], false)); },
+  marcarAtivo(botao) {
+    document.querySelectorAll('.nav-grupo').forEach(t => t.classList.remove('tem-ativo'));
+    const b = botao && botao.closest('.nav-grupo-bloco'); if (!b) return;
+    b.querySelector('.nav-grupo').classList.add('tem-ativo');
+    if (!b.classList.contains('aberto')) this.definir(b.dataset.grupo, true, true);
+  }
+};
+document.addEventListener('DOMContentLoaded', () => MenuGrupos.restaurar());
+
 /* ------------------------------- NAVEGAÇÃO ------------------------------- */
 // (navegarPara está definida uma única vez, no fim deste arquivo)
 
@@ -755,6 +780,7 @@ function navegarPara(tela, preload) {
     ativo.classList.add('bg-blue-600', 'text-white');
     ativo.classList.remove('hover:bg-slate-800', 'text-gray-300');
   }
+  if (window.MenuGrupos) MenuGrupos.marcarAtivo(ativo);
 
   if (typeof Prefs !== 'undefined' && Prefs.set) Prefs.set('t', tela);
 

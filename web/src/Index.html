@@ -135,44 +135,79 @@
               <i class="fa-solid fa-chart-pie text-base shrink-0 w-5 text-center"></i>
               <span class="sidebar-text truncate">Dashboard / Telemetria</span>
             </button>
-
-            <button id="btn-rearquivo" onclick="navegarPara('rearquivo')" title="Rearquivo" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
-              <i class="fa-solid fa-folder-plus text-base shrink-0 w-5 text-center"></i>
-              <span class="sidebar-text truncate">Rearquivo</span>
-            </button>
-
-            <button id="btn-desarquivo" onclick="navegarPara('desarquivo')" title="Desarquivo" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
-              <i class="fa-solid fa-folder-minus text-base shrink-0 w-5 text-center"></i>
-              <span class="sidebar-text truncate">Desarquivo</span>
-            </button>
-
-            <button id="btn-perdidos" onclick="navegarPara('perdidos')" title="Processos Perdidos" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
-              <i class="fa-solid fa-magnifying-glass-location text-base shrink-0 w-5 text-center"></i>
-              <span class="sidebar-text truncate">Processos Perdidos</span>
-            </button>
-
-            <button id="btn-caixas" onclick="navegarPara('caixas')" title="Caixas" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
-              <i class="fa-solid fa-box-archive text-base shrink-0 w-5 text-center"></i>
-              <span class="sidebar-text truncate">Caixas</span>
-            </button>
-            <button id="btn-mapa" onclick="navegarPara('mapa')" title="Mapa do arquivo" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
-              <i class="fa-solid fa-map-location-dot text-base shrink-0 w-5 text-center"></i>
-              <span class="sidebar-text truncate">Mapa do arquivo</span>
-            </button>
-            <button id="btn-temporalidade" onclick="navegarPara('temporalidade')" title="Tabela de Temporalidade" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
-              <i class="fa-solid fa-hourglass-half text-base shrink-0 w-5 text-center"></i>
-              <span class="sidebar-text truncate">Temporalidade</span>
-            </button>
-
-            <button id="menu-btn-usuarios" onclick="navegarPara('usuarios')" title="Gestão de Usuários" class="nav-btn hidden w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
-              <i class="fa-solid fa-users text-base shrink-0 w-5 text-center"></i>
-              <span class="sidebar-text truncate">Gestão de Usuários</span>
-            </button>
-
-            <button id="btn-os" onclick="navegarPara('os')" title="Ordens de Serviço" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
-              <i class="fa-solid fa-clipboard-check text-base shrink-0 w-5 text-center"></i>
-              <span class="sidebar-text truncate">Ordens de Serviço</span>
-            </button>
+            <div class="nav-grupo-bloco" data-grupo="arquivo">
+              <button type="button" class="nav-grupo w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-semibold transition-all hover:bg-slate-800 text-gray-300" onclick="MenuGrupos.alternar('arquivo')" aria-expanded="false" title="Arquivo">
+                <i class="fa-solid fa-folder-open text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate flex-1 text-left">Arquivo</span>
+                <i class="sidebar-text nav-grupo-seta fa-solid fa-chevron-down text-[10px] opacity-70"></i>
+              </button>
+              <div class="nav-sub"><div class="nav-sub-in space-y-2 md:space-y-1">
+              <button id="btn-rearquivo" onclick="navegarPara('rearquivo')" title="Rearquivo" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-folder-plus text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate">Rearquivo</span>
+              </button>
+              <button id="btn-desarquivo" onclick="navegarPara('desarquivo')" title="Desarquivo" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-folder-minus text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate">Desarquivo</span>
+              </button>
+              <button id="btn-perdidos" onclick="navegarPara('perdidos')" title="Processos Perdidos" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-magnifying-glass-location text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate">Processos Perdidos</span>
+              </button>
+              </div></div>
+            </div>
+            <div class="nav-grupo-bloco" data-grupo="caixas">
+              <button type="button" class="nav-grupo w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-semibold transition-all hover:bg-slate-800 text-gray-300" onclick="MenuGrupos.alternar('caixas')" aria-expanded="false" title="Caixas">
+                <i class="fa-solid fa-boxes-stacked text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate flex-1 text-left">Caixas</span>
+                <i class="sidebar-text nav-grupo-seta fa-solid fa-chevron-down text-[10px] opacity-70"></i>
+              </button>
+              <div class="nav-sub"><div class="nav-sub-in space-y-2 md:space-y-1">
+              <button id="btn-caixas" onclick="navegarPara('caixas')" title="Caixas" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-box-archive text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate">Caixas</span>
+              </button>
+              <button id="btn-mapa" onclick="navegarPara('mapa')" title="Mapa do arquivo" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-map-location-dot text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate">Mapa do arquivo</span>
+              </button>
+              </div></div>
+            </div>
+            <div class="nav-grupo-bloco" data-grupo="classificacao">
+              <button type="button" class="nav-grupo w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-semibold transition-all hover:bg-slate-800 text-gray-300" onclick="MenuGrupos.alternar('classificacao')" aria-expanded="false" title="Classificação">
+                <i class="fa-solid fa-sitemap text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate flex-1 text-left">Classificação</span>
+                <i class="sidebar-text nav-grupo-seta fa-solid fa-chevron-down text-[10px] opacity-70"></i>
+              </button>
+              <div class="nav-sub"><div class="nav-sub-in space-y-2 md:space-y-1">
+              <button id="btn-temporalidade" onclick="navegarPara('temporalidade')" title="Tabela de Temporalidade" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-hourglass-half text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate">Tabela de Temporalidade</span>
+              </button>
+              <button id="btn-classificacao" type="button" onclick="Modal.aviso('A classificação de processos (código da tabela, prazos e datas de transferência e destinação) está em desenvolvimento.', { titulo: 'Em breve' })" title="Classificação de processos (em desenvolvimento)" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300 opacity-60">
+                <i class="fa-solid fa-tags text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate flex-1 text-left">Classificar processos</span>
+                <span class="sidebar-text text-[9px] font-bold uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">WIP</span>
+              </button>
+              </div></div>
+            </div>
+            <div class="nav-grupo-bloco" data-grupo="usuario">
+              <button type="button" class="nav-grupo w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-semibold transition-all hover:bg-slate-800 text-gray-300" onclick="MenuGrupos.alternar('usuario')" aria-expanded="false" title="Usuário">
+                <i class="fa-solid fa-user-gear text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate flex-1 text-left">Usuário</span>
+                <i class="sidebar-text nav-grupo-seta fa-solid fa-chevron-down text-[10px] opacity-70"></i>
+              </button>
+              <div class="nav-sub"><div class="nav-sub-in space-y-2 md:space-y-1">
+              <button id="menu-btn-usuarios" onclick="navegarPara('usuarios')" title="Gestão de Usuários" class="nav-btn hidden w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-users text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate">Gestão de Usuários</span>
+              </button>
+              <button id="btn-os" onclick="navegarPara('os')" title="Ordens de Serviço" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 md:py-2.5 rounded-lg text-sm font-medium transition-all group hover:bg-slate-800 text-gray-300">
+                <i class="fa-solid fa-clipboard-check text-base shrink-0 w-5 text-center"></i>
+                <span class="sidebar-text truncate">Ordens de Serviço</span>
+              </button>
+              </div></div>
+            </div>
           </nav>
         </div>
 
