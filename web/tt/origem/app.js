@@ -531,6 +531,7 @@ function renderCascade() {
         };
 
         wrap.innerHTML = buildMobileBranch(activeSelectionPath[0], 0);
+        wrap.scrollLeft = 0; // no celular a árvore nunca rola para o lado
         return;
     }
 
