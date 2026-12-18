@@ -51,7 +51,13 @@ func Construir(cfg config.Config, db *sql.DB) (*controller.App, error) {
 		}
 		app.Captcha = app.Local
 	}
-	app.LLM = &llm.Cliente{URL: cfg.LLMURL, Chave: cfg.LLMChave, Modelo: cfg.LLMModelo, Reserva: cfg.LLMReserva, Raciocinio: cfg.LLMRaciocinio}
+	// Assistente: Gemini primeiro (flash, depois flash-lite), Groq como reserva. Nenhum espera por cota.
+	app.LLM = &llm.Cadeia{Provedores: []*llm.Cliente{
+		{Nome: "gemini", URL: cfg.GeminiURL, Chave: cfg.GeminiChave, Modelo: cfg.GeminiModelo, Reserva: cfg.GeminiReserva,
+			Raciocinio: cfg.GeminiRaciocinio, RaciocinioMinimo: "low", MaxTokens: 4096, MaxTokensJSON: 2048,
+			Tempo: 20 * time.Second, Cota: llm.NovaCota(llm.LimitesGemini)},
+		{Nome: "groq", URL: cfg.LLMURL, Chave: cfg.LLMChave, Modelo: cfg.LLMModelo, Reserva: cfg.LLMReserva, Raciocinio: cfg.LLMRaciocinio},
+	}}
 	app.ConfigurarTemporalidade(cfg.LLMLimiteHora)
 	enviadores := []notificacoes.Enviador{app.Ntfy}
 	if cfg.EvolutionURL != "" {

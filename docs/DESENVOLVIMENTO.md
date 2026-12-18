@@ -275,8 +275,10 @@ Nunca coloque valores reais no repositório. Em produção, configure no painel 
 | `LINK_SITE` | — | Endereço público (links nos avisos) |
 | `NTFY_URL` | — | Servidor ntfy (padrão `https://ntfy.sh`) |
 | `EVOLUTION_URL`, `EVOLUTION_APIKEY`, `EVOLUTION_INSTANCIA`, `WEBHOOK_SEGREDO` | para WhatsApp | Integração opcional com a Evolution API |
-| `LLM_API_KEY` | para o assistente | Chave do provedor de IA do assistente da Tabela de Temporalidade (Groq por padrão). Sem ela o assistente fica desligado e a tabela funciona só com a pesquisa local |
-| `LLM_API_URL`, `LLM_MODELO`, `LLM_MODELO_RESERVA`, `LLM_RACIOCINIO`, `LLM_LIMITE_HORA` | — | Provedor (padrão `https://api.groq.com/openai/v1`), modelo (`openai/gpt-oss-20b`), modelo reserva, esforço de raciocínio (`low`) e perguntas por usuário por hora (30) |
+| `GEMINI_API_KEY` | para o assistente | Chave do **Google AI Studio** (plano grátis): o Gemini é o provedor **principal** do assistente da Tabela de Temporalidade |
+| `GEMINI_MODELO`, `GEMINI_MODELO_RESERVA`, `GEMINI_RACIOCINIO`, `GEMINI_API_URL` | — | Modelo principal (`gemini-3.8-flash`), segundo modelo do Gemini (`gemini-3.5-flash-lite`), raciocínio (`low`, o mínimo do Gemini 3) e endpoint compatível com a OpenAI |
+| `LLM_API_KEY` | para o assistente | Chave da **Groq**, a **reserva**: atende quando o Gemini está sem cota, pede espera ou falha. Com só uma das duas chaves o assistente funciona com ela; sem nenhuma, fica desligado e a tabela funciona só com a pesquisa local |
+| `LLM_API_URL`, `LLM_MODELO`, `LLM_MODELO_RESERVA`, `LLM_RACIOCINIO`, `LLM_LIMITE_HORA` | — | Reserva (padrão `https://api.groq.com/openai/v1`), modelo (`openai/gpt-oss-20b`), modelo reserva, esforço de raciocínio (`low`) e perguntas por usuário por hora (30, vale para o assistente todo) |
 | `PROXIES_CONFIAVEIS` | — | Quantos proxies confiáveis contar no `X-Forwarded-For` |
 | `DB_MAX_CONEXOES`, `HTTP_TIMEOUT_SEG`, `LOG_LEVEL`, `FUSO`, `PORT`, `WEB_DIR` | — | Ajustes finos |
 
@@ -332,7 +334,7 @@ conteúdo e da interface. No SCOACI ela vira a tela **Temporalidade**:
   tipologia só soma confirmação; correção que contradiz um aprovado o devolve para revisão; 20 marcações por
   usuário/hora. A cada pergunta, até 4 aprovados parecidos (correções primeiro) vão para o contexto da IA, junto
   com as linhas da tabela das tipologias deles; a resposta devolve `casos` e o painel mostra em qual se baseou.
-- O site público da tabela segue no ar só para consulta; o assistente dele fica desligado sem `LLM_API_KEY` naquele projeto da Vercel.
+- O site público da tabela segue no ar só para consulta; o assistente dele fica desligado sem `GEMINI_API_KEY`/`LLM_API_KEY` naquele projeto da Vercel.
 
 ## 12. Segurança e LGPD no dia a dia
 

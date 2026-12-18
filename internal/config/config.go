@@ -59,9 +59,11 @@ type Config struct {
 	EvolutionAPIKey    string
 	EvolutionInstancia string
 
-	// Assistente da Tabela de Temporalidade (API compatível com OpenAI; Groq por padrão). Sem chave = desligado.
-	LLMChave, LLMURL, LLMModelo, LLMReserva, LLMRaciocinio string
-	LLMLimiteHora                                          int // perguntas por usuário por hora
+	// Assistente da Tabela de Temporalidade: Gemini (principal) e Groq (reserva), ambos pela API compatível com a
+	// OpenAI. Sem nenhuma das chaves, o assistente fica desligado.
+	GeminiChave, GeminiURL, GeminiModelo, GeminiReserva, GeminiRaciocinio string
+	LLMChave, LLMURL, LLMModelo, LLMReserva, LLMRaciocinio                string
+	LLMLimiteHora                                                         int // perguntas por usuário por hora
 }
 
 // Carregar lê e valida o ambiente. Erros de configuração abortam a inicialização.
@@ -92,6 +94,11 @@ func Carregar() (Config, error) {
 	c.EspelhoURL, c.EspelhoSegredo = strings.TrimSpace(os.Getenv("ESPELHO_URL")), os.Getenv("ESPELHO_SEGREDO")
 	c.EvolutionURL, c.EvolutionAPIKey, c.EvolutionInstancia = os.Getenv("EVOLUTION_URL"), os.Getenv("EVOLUTION_APIKEY"), os.Getenv("EVOLUTION_INSTANCIA")
 
+	c.GeminiChave = strings.TrimSpace(os.Getenv("GEMINI_API_KEY"))
+	c.GeminiURL = valor("GEMINI_API_URL", "https://generativelanguage.googleapis.com/v1beta/openai")
+	c.GeminiModelo = valor("GEMINI_MODELO", "gemini-3.8-flash")
+	c.GeminiReserva = valor("GEMINI_MODELO_RESERVA", "gemini-3.5-flash-lite")
+	c.GeminiRaciocinio = valor("GEMINI_RACIOCINIO", "low")
 	c.LLMChave = strings.TrimSpace(valor("LLM_API_KEY", os.Getenv("GROQ_API_KEY")))
 	c.LLMURL = valor("LLM_API_URL", "https://api.groq.com/openai/v1")
 	c.LLMModelo, c.LLMReserva = valor("LLM_MODELO", "openai/gpt-oss-20b"), os.Getenv("LLM_MODELO_RESERVA")

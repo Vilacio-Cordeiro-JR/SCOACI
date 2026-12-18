@@ -251,7 +251,7 @@ func (a *App) ttAgenteEstado(w http.ResponseWriter, r *http.Request) {
 		httpx.EscreverJSON(w, http.StatusUnauthorized, map[string]any{"ativo": false, "erro": "Entre no SCOACI para usar o assistente."})
 		return
 	}
-	httpx.EscreverJSON(w, http.StatusOK, map[string]any{"ativo": a.LLM.Ativo() && a.tt.iniciar() == nil})
+	httpx.EscreverJSON(w, http.StatusOK, map[string]any{"ativo": a.llmAtivo() && a.tt.iniciar() == nil})
 }
 
 // mesmaOrigem: o assistente só aceita chamadas da própria página (Origin igual ao host) e com corpo JSON,
@@ -283,7 +283,7 @@ func (a *App) ttAgente(w http.ResponseWriter, r *http.Request) {
 		erro(http.StatusUnauthorized, "Sua sessão terminou. Entre de novo no SCOACI para usar o assistente.")
 		return
 	}
-	if !a.LLM.Ativo() {
+	if !a.llmAtivo() {
 		erro(http.StatusServiceUnavailable, "O assistente ainda não foi configurado (falta a chave da API).")
 		return
 	}
@@ -319,6 +319,7 @@ func (a *App) ttAgente(w http.ResponseWriter, r *http.Request) {
 	}
 	// Só metadados no log: a pergunta pode conter dados pessoais (LGPD).
 	slog.InfoContext(r.Context(), "temporalidade: assistente", "usuario", s.UsuarioID, "modo", map[bool]string{true: "pesquisa", false: "chat"}[comoJSON], "casos", len(usados))
+	// A cadeia (Gemini → Groq) já confere o JSON do modo pesquisa e passa ao próximo se vier quebrado.
 	txt, modelo, err := a.LLM.Completar(r.Context(), msgs, comoJSON)
 	if err == nil && comoJSON {
 		var obj map[string]any
@@ -341,6 +342,9 @@ func (a *App) ttAgente(w http.ResponseWriter, r *http.Request) {
 	slog.WarnContext(r.Context(), "temporalidade: falha no provedor", "erro", err.Error())
 	erro(http.StatusBadGateway, "O assistente não respondeu agora. Tente de novo em instantes.")
 }
+
+// llmAtivo: há assistente configurado com alguma chave (nil-safe: a interface pode estar vazia nos testes).
+func (a *App) llmAtivo() bool { return a.LLM != nil && a.LLM.Ativo() }
 
 // ConfigurarTemporalidade define o limite de perguntas ao assistente por usuário por hora (0 = padrão 30).
 func (a *App) ConfigurarTemporalidade(limiteHora int) {

@@ -46,6 +46,6 @@ Usado uma vez na virada do sistema antigo (Apps Script + Firestore) para o novo,
 | ntfy (avisos no celular) | `model/notificacoes` | `NTFY_URL` (padrão ntfy.sh) |
 | Web Push | `platform/webpush`, `model/notificacoes/webpush.go`, `web/public/sw.js` | sempre ligado; chave VAPID gerada no banco |
 | WhatsApp (Evolution API) | `model/whatsapp`, `controller/http.go` | `EVOLUTION_URL`, `EVOLUTION_APIKEY`, `EVOLUTION_INSTANCIA`, `WEBHOOK_SEGREDO` |
-| IA do assistente (Groq ou outra compatível) | `platform/llm` | `LLM_API_KEY` (+ `LLM_*`) |
+| IA do assistente: Gemini (principal) e Groq (reserva) | `platform/llm` | `GEMINI_API_KEY` (+ `GEMINI_*`), `LLM_API_KEY` (+ `LLM_*`) |
 | reCAPTCHA (opcional) | `model/seguranca` | `CAPTCHA_PROVEDOR=recaptcha` + chaves |
 | Cron | `vercel.json`, `controller/http.go` | `CRON_SECRET` |

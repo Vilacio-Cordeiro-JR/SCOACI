@@ -42,7 +42,7 @@ type App struct {
 	PaginaApp      func() ([]byte, error) // HTML das telas internas (só com sessão)
 	Espelho        *espelho.Cliente       // espelho no Google Sheets (nil/vazio = desligado)
 	Agora          func() time.Time
-	LLM            *llm.Cliente // assistente da Tabela de Temporalidade (sem chave = desligado)
+	LLM            llm.Assistente // assistente da Tabela de Temporalidade: Gemini → Groq (sem chave = desligado)
 
 	tt       moduloTT
 	ttLimite temporalidade.Limite

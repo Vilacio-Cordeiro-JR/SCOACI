@@ -13,7 +13,7 @@ web/tt/ponte/       adaptação ao SCOACI (tema, modo "só assistente", Certo/Er
 web/embed.go        embute as duas pastas no binário (variável TT)
 internal/controller/temporalidade.go   serve /app/temporalidade/* e o assistente
 internal/model/temporalidade/          tabela oficial, montagem do pedido à IA, memória (casos)
-internal/platform/llm/                 cliente da API de IA
+internal/platform/llm/                 cadeia de IA: Gemini (principal) → Groq (reserva), com cota local
 web/src/ViewTemporalidade + ScriptTemporalidade   a tela e o botão flutuante
 web/src/ViewTTCasos + ScriptTTCasos               a revisão do arquivista
 ```
@@ -54,7 +54,8 @@ web/src/ViewTTCasos + ScriptTTCasos               a revisão do arquivista
   1. checa origem, sessão, configuração e o **limite por usuário por hora** (`temporalidade.Limite`);
   2. decodifica com teto de 40 KB e monta as mensagens (`temporalidade.Montar`);
   3. no modo chat, **lembra casos aprovados** parecidos e os anexa (`Lembrar` + `AnexarMemoria`);
-  4. chama a IA (`llm.Completar`) e, no modo pesquisa, confere se a resposta é um objeto JSON;
+  4. chama a IA pela cadeia Gemini → Groq (`a.LLM.Completar`, ver 3.11) e, no modo pesquisa, confere se a
+     resposta é um objeto JSON;
   5. devolve `texto`/`json`, o `modelo` e os **`casos`** usados.
 
   O log guarda **só usuário, modo e quantos casos**, nunca a pergunta (LGPD).

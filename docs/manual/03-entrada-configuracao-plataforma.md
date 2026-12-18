@@ -87,7 +87,8 @@ e **valida tudo na largada**.
   - `DirWeb` vazio = serve o front **embutido** no binário.
   - `SegredoApp` assina o captcha, o portão e os cookies (HMAC).
   - `ProxiesConfiaveis`: quantos proxies confiáveis existem na frente (ver `httpx.IPCliente`).
-  - `LLM*`: assistente da Tabela de Temporalidade; sem chave, desligado.
+  - `GEMINI*` e `LLM*`: assistente da Tabela de Temporalidade (Gemini principal, Groq reserva); sem nenhuma
+    chave, desligado.
 - **L78-80**: na Vercel há 1 proxy confiável (a borda da Vercel) e o IP real do visitante é o **último** item do
   `X-Forwarded-For`.
 - **L84**: cookie `Secure` é o padrão fora do desenvolvimento.
@@ -195,13 +196,38 @@ filtrar por campo (`rota`, `request_id`) em vez de procurar texto.
   - `PoliticaCSP`: lista exata de origens permitidas (CDNs do Tailwind, Font Awesome, Chart.js, Google Fonts,
     reCAPTCHA), aplicada às páginas HTML por `CabecalhoHTML`.
 
-## 3.11 `internal/platform/llm/llm.go`
+## 3.11 `internal/platform/llm/` (`llm.go`, `cota.go`)
 
-Cliente mínimo de uma API compatível com a da OpenAI (`/chat/completions`), usado pelo assistente da Tabela de
-Temporalidade. A **chave fica só no servidor**. `Completar` tenta o modelo principal e, se ele falhar por limite
-(429) ou erro do provedor (5xx/rede), o **modelo reserva**; erros do próprio pedido (4xx) não tentam de novo,
-porque falhariam igual. Modo JSON (`response_format`) para a "pesquisa refinada". `reasoning_effort` vem de
-`LLM_RACIOCINIO`. Timeout de 25 s.
+Clientes de APIs compatíveis com a da OpenAI (`/chat/completions`), usados pelo assistente da Tabela de
+Temporalidade. As **chaves ficam só no servidor** e nunca vão para o log. O mesmo código fala com o Gemini e com a
+Groq, porque o Google oferece um endpoint compatível (`.../v1beta/openai`).
+
+- **`Cadeia`** (o que o controller usa, pela interface `Assistente`): tenta os provedores na ordem
+  **Gemini → Groq** e **nunca espera por cota**. Se um falha, está sem cota ou pede espera (429), o **mesmo pedido**
+  vai na hora para o próximo. Prazo total de 55 s. Se todos falharam por cota, devolve 429 e a tela avisa que o
+  limite gratuito acabou.
+- **`Cliente`** (um provedor): tenta o `Modelo` e o `Reserva` do provedor (no Gemini, `gemini-3.8-flash` e
+  depois `gemini-3.5-flash-lite`, cada um com a sua cota).
+  - Erros do pedido ou da chave (400/401/403) não tentam o outro modelo do mesmo provedor, porque falhariam igual;
+    a cadeia passa ao próximo provedor.
+  - Cada chamada tem prazo próprio (Gemini 20 s, Groq 25 s) e **nenhuma repetição automática**.
+  - **Modo JSON** (pesquisa refinada): `response_format` + conferência do objeto. JSON quebrado conta como falha e
+    vai para o próximo; cercas ```` ```json ```` são removidas.
+  - **Resposta quebrada** (vazia, reticências, "Oops") também conta como falha.
+  - **Gemini 3**: não aceita desligar o raciocínio (`RaciocinioMinimo: "low"`), e o raciocínio conta no teto de
+    tokens, por isso ele usa `MaxTokens` maiores (4096 no chat, 2048 no JSON).
+- **`Cota`** (`cota.go`): o Google não informa quanto sobrou, então o servidor conta.
+  - Por minuto: janela dos últimos 60 s.
+  - Por dia: pedidos e tokens, zerados na virada do dia do Pacífico, quando a cota do Google renova (4h ou 5h em
+    Brasília).
+  - Limites de referência do plano grátis (`LimitesGemini`): flash 5/min e 20/dia; flash-lite 15/min e 500/dia.
+    Confira os do seu projeto no AI Studio.
+  - **O 429 é quem manda**: se o texto fala em cota diária (`PerDay`), o modelo fica marcado como esgotado até a
+    virada; se é do minuto, só aquele pedido vai para a reserva.
+  - A conta é **por instância** do servidor (na Vercel podem existir várias), então é só um freio que evita gastar
+    uma chamada que já vai falhar.
+- Testes em `llm_test.go`: 429 diário e por minuto, chave recusada, JSON quebrado, todos sem cota e a garantia de
+  que nada espera.
 
 ## 3.12 `internal/platform/webpush/webpush.go`
 
