@@ -44,6 +44,39 @@ type Registro struct {
 	CriadoEm    time.Time
 	AtendidoPor string
 	AtendidoEm  *time.Time
+	// Só na fila de desarquivo: o último desarquivamento concluído do mesmo processo (antes deste pedido).
+	// Não impede o pedido (o processo pode ser pedido de novo); serve de aviso para conferir antes de procurar.
+	UltimoDesarq *UltimoDesarquivo
+}
+
+// UltimoDesarquivo: quando, há quantos dias (calendário de Brasília) e quem desarquivou da última vez.
+type UltimoDesarquivo struct {
+	Em   time.Time
+	Dias int
+	Por  string
+}
+
+// DiasDesarquivoRecente: até quantos dias um desarquivamento anterior conta como "recente" (aviso na importação).
+const DiasDesarquivoRecente = 30
+
+// sqlUltimoDesarq: último desarquivo concluído do processo $1 (dias contados no calendário de Brasília).
+const sqlUltimoDesarq = `SELECT COALESCE(q.atendido_em, q.criado_em),
+	((now() AT TIME ZONE 'America/Sao_Paulo')::date - (COALESCE(q.atendido_em, q.criado_em) AT TIME ZONE 'America/Sao_Paulo')::date),
+	COALESCE(NULLIF(q.atendido_por, ''), q.registrado_por, '')
+	FROM pendencias q WHERE q.processo_id = $1 AND q.tipo = 'desarquivo' AND q.status = 'concluido'
+	ORDER BY COALESCE(q.atendido_em, q.criado_em) DESC LIMIT 1`
+
+// UltimoDesarquivoDe devolve o último desarquivamento concluído do processo (nil = nunca foi desarquivado).
+func UltimoDesarquivoDe(ctx context.Context, ex database.Executor, processoID int64) (*UltimoDesarquivo, error) {
+	var u UltimoDesarquivo
+	err := ex.QueryRowContext(ctx, sqlUltimoDesarq, processoID).Scan(&u.Em, &u.Dias, &u.Por)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &u, nil
 }
 
 const selRegistro = `SELECT p.id, p.tipo, pr.numero, pr.ano, p.caixa, p.status, p.pedido_vezes, p.registrado_por, p.criado_em,
@@ -89,9 +122,37 @@ func Buscar(ctx context.Context, ex database.Executor, id int64) (*Registro, err
 	return &r, err
 }
 
-// Fila: pendentes do tipo em ordem FIFO real (criado_em).
+// Fila: pendentes do tipo em ordem FIFO real (criado_em). Na de desarquivo, cada item traz o último
+// desarquivamento concluído do mesmo processo (aviso "desarquivado há X dias").
 func Fila(ctx context.Context, ex database.Executor, tipo string) ([]Registro, error) {
-	return listar(ctx, ex, selRegistro+` WHERE p.status='pendente' AND p.tipo=$1 ORDER BY p.criado_em, p.id`, tipo)
+	l, err := listar(ctx, ex, selRegistro+` WHERE p.status='pendente' AND p.tipo=$1 ORDER BY p.criado_em, p.id`, tipo)
+	if err != nil || tipo != "desarquivo" || len(l) == 0 {
+		return l, err
+	}
+	// Uma consulta só para a fila toda (DISTINCT ON pega o mais recente de cada processo).
+	rows, err := ex.QueryContext(ctx, `SELECT DISTINCT ON (p.id) p.id, COALESCE(q.atendido_em, q.criado_em),
+		((now() AT TIME ZONE 'America/Sao_Paulo')::date - (COALESCE(q.atendido_em, q.criado_em) AT TIME ZONE 'America/Sao_Paulo')::date),
+		COALESCE(NULLIF(q.atendido_por, ''), q.registrado_por, '')
+		FROM pendencias p JOIN pendencias q ON q.processo_id = p.processo_id AND q.tipo = 'desarquivo' AND q.status = 'concluido'
+		WHERE p.status = 'pendente' AND p.tipo = 'desarquivo'
+		ORDER BY p.id, COALESCE(q.atendido_em, q.criado_em) DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ult := map[int64]*UltimoDesarquivo{}
+	for rows.Next() {
+		var id int64
+		var u UltimoDesarquivo
+		if err := rows.Scan(&id, &u.Em, &u.Dias, &u.Por); err != nil {
+			return nil, err
+		}
+		ult[id] = &u
+	}
+	for i := range l {
+		l[i].UltimoDesarq = ult[l[i].ID]
+	}
+	return l, rows.Err()
 }
 
 // Concluidos: mais recentes primeiro, até o limite; total = contagem completa.
@@ -136,7 +197,10 @@ type Item struct {
 
 type ResultadoPedidos struct {
 	Novos, Repetidos int
-	Processos        []string // "123/2020 · cx 5 · novo" — vai para a AUDIT
+	// Recentes: pedidos de desarquivo de processos desarquivados há DiasDesarquivoRecente dias ou menos.
+	// O pedido entra na fila mesmo assim (um processo pode ser pedido em dias diferentes).
+	Recentes  int
+	Processos []string // "123/2020 · cx 5 · novo" — vai para a AUDIT
 }
 
 // RegistrarPedidos: cada item vira pedido novo ou incrementa o existente (atômico, seguro sob concorrência).
@@ -178,6 +242,16 @@ func RegistrarPedidos(ctx context.Context, db *sql.DB, tipo, usuario, origem str
 			} else {
 				r.Repetidos++
 			}
+			if tipo == "desarquivo" {
+				u, err := UltimoDesarquivoDe(ctx, tx, procID)
+				if err != nil {
+					return err
+				}
+				if u != nil && u.Dias <= DiasDesarquivoRecente {
+					r.Recentes++
+					situacao += " · desarquivado " + QuandoDias(u.Dias)
+				}
+			}
 			r.Processos = append(r.Processos, DescreverItem(it, situacao))
 		}
 		return nil
@@ -205,7 +279,23 @@ func MensagemPedidos(tipo string, r ResultadoPedidos) string {
 	if r.Repetidos > 0 {
 		partes = append(partes, itoa(r.Repetidos)+" já constava(m) na fila e teve(tiveram) o contador de pedidos incrementado")
 	}
-	return strings.Join(partes, "; ") + "!"
+	msg := strings.Join(partes, "; ") + "!"
+	if r.Recentes > 0 {
+		msg += " Atenção: " + itoa(r.Recentes) + " já foi(ram) desarquivado(s) nos últimos " + itoa(DiasDesarquivoRecente) +
+			" dias e está(ão) marcado(s) na fila; confira com o setor antes de procurar."
+	}
+	return msg
+}
+
+// QuandoDias: "hoje", "ontem" ou "há N dias".
+func QuandoDias(d int) string {
+	switch {
+	case d <= 0:
+		return "hoje"
+	case d == 1:
+		return "ontem"
+	}
+	return "há " + itoa(d) + " dias"
 }
 
 var (

@@ -2,6 +2,7 @@ package pendencias_test
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 
@@ -126,5 +127,58 @@ func TestConfirmarTodos(t *testing.T) {
 	_ = db.QueryRowContext(ctx, `SELECT count(*) FROM pendencias WHERE status = 'pendente'`).Scan(&abertos)
 	if abertos != 1 {
 		t.Fatalf("o desarquivo deveria continuar aberto: %d", abertos)
+	}
+}
+
+// Desarquivo de processo desarquivado recentemente: entra na fila normalmente, mas vem marcado com o último
+// desarquivamento ("há X dias"), e a importação avisa quantos são recentes.
+func TestDesarquivoRecenteMarcadoSemImpedir(t *testing.T) {
+	db := testsupport.Banco(t)
+	itens := []pendencias.Item{{Numero: 10, Ano: 2025}, {Numero: 20, Ano: 2025}, {Numero: 30, Ano: 2025}}
+	if _, err := pendencias.RegistrarPedidos(ctx, db, pendencias.Desarquivo, "Ana", "txt", itens); err != nil {
+		t.Fatal(err)
+	}
+	fila, _ := pendencias.Fila(ctx, db, pendencias.Desarquivo)
+	for _, r := range fila {
+		if r.UltimoDesarq != nil {
+			t.Fatal("processo nunca desarquivado não tem marca")
+		}
+		if _, err := pendencias.Confirmar(ctx, db, r.ID, "Beto"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// 10 foi desarquivado hoje, 20 há 12 dias, 30 há 45 dias (fora da janela de recentes).
+	if _, err := db.Exec(`UPDATE pendencias p SET atendido_em = now() - make_interval(days => d.dias)
+		FROM processos pr, (VALUES (20::bigint, 12), (30::bigint, 45)) d(num, dias)
+		WHERE pr.id = p.processo_id AND pr.numero = d.num`); err != nil {
+		t.Fatal(err)
+	}
+	r, err := pendencias.RegistrarPedidos(ctx, db, pendencias.Desarquivo, "Ana", "txt", append(itens, pendencias.Item{Numero: 40, Ano: 2025}))
+	if err != nil || r.Novos != 4 || r.Recentes != 2 {
+		t.Fatalf("pedidos de novo entram (não impede) e 2 são recentes: %+v %v", r, err)
+	}
+	if !strings.Contains(pendencias.MensagemPedidos(pendencias.Desarquivo, r), "2 já foi(ram) desarquivado(s) nos últimos 30 dias") {
+		t.Fatalf("mensagem: %s", pendencias.MensagemPedidos(pendencias.Desarquivo, r))
+	}
+	if !strings.Contains(strings.Join(r.Processos, "|"), "10/2025 · novo · desarquivado hoje") {
+		t.Fatalf("auditoria: %v", r.Processos)
+	}
+	fila, _ = pendencias.Fila(ctx, db, pendencias.Desarquivo)
+	dias := map[int64]int{}
+	for _, f := range fila {
+		if f.UltimoDesarq == nil {
+			dias[f.Numero] = -1
+			continue
+		}
+		dias[f.Numero] = f.UltimoDesarq.Dias
+		if f.UltimoDesarq.Por != "Beto" {
+			t.Fatalf("quem desarquivou: %q", f.UltimoDesarq.Por)
+		}
+	}
+	if dias[10] != 0 || dias[20] != 12 || dias[30] != 45 || dias[40] != -1 {
+		t.Fatalf("dias desde o último desarquivo: %v", dias)
+	}
+	if pendencias.QuandoDias(0) != "hoje" || pendencias.QuandoDias(1) != "ontem" || pendencias.QuandoDias(12) != "há 12 dias" {
+		t.Fatal("QuandoDias")
 	}
 }

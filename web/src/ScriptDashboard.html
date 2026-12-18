@@ -26,6 +26,15 @@ window.addEventListener('sca-tema', () => {
 });
 const cxTxt = c => (c === null || c === undefined) ? 'N/A' : (Number(c) === 0 ? '0 (sequencial)' : c);
 const badgePedido = n => (n || 1) > 1 ? `<span class="sca-badge sca-badge-gold" title="Este processo já constava na fila e foi pedido novamente">Pedido ${n}x</span>` : '';
+// Último desarquivamento do mesmo processo: não impede o pedido (pode ser pedido em dias diferentes), mas avisa
+// para conferir com o setor antes de procurar. Recente (até 30 dias) em destaque; mais antigo, discreto.
+const badgeUltimoDesarq = u => {
+  if (!u) return '';
+  const dica = `Último desarquivamento: ${u.data}${u.por ? ' por ' + u.por : ''}. Confira com o setor antes de procurar.`;
+  return u.recente
+    ? `<span class="sca-badge sca-badge-red" title="${esc(dica)}"><i class="fa-solid fa-clock-rotate-left"></i> Desarquivado ${esc(u.quando)}</span>`
+    : `<span class="sca-badge sca-badge-cyan" title="${esc(dica)}">Últ. desarq. ${esc(u.quando)}</span>`;
+};
 
 async function carregarTelemetria() {
   const res = await Api.chamar('dashboard.carregar');
@@ -235,7 +244,7 @@ function renderizarPeticoes(lista) {
   lista.forEach(item => {
     const div = document.createElement('div'); 
     div.className = 'p-2.5 flex justify-between items-center bg-gray-50 rounded border-b';
-    div.innerHTML = `<div><p class="font-bold text-xs">${esc(item.numeroProcesso)}/${esc(item.anoProcesso)}</p><p class="text-[10px] text-gray-400">cx ${cxTxt(item.caixa)}</p></div>
+    div.innerHTML = `<div><p class="font-bold text-xs">${esc(item.numeroProcesso)}/${esc(item.anoProcesso)}</p><p class="text-[10px] text-gray-400">cx ${cxTxt(item.caixa)}</p>${item.ultimoDesarquivo ? `<p class="mt-0.5">${badgeUltimoDesarq(item.ultimoDesarquivo)}</p>` : ''}</div>
                      <div class="flex items-center gap-1">${badgePedido(item.pedidoVezes)}<button class="btn-edit text-blue-500 hover:text-blue-700 p-1"><i class="fa-solid fa-pen"></i></button><button class="btn-perd bg-red-100 text-red-700 px-2 py-1 rounded text-[10px] font-bold">Perdido</button><button class="btn-ok bg-green-100 text-green-700 px-2 py-1 rounded text-[10px] font-bold">Peguei</button></div>`;
     div.querySelector('.btn-edit').onclick = () => abrirEdicaoPendente(item, 'desarquivo');
     div.querySelector('.btn-perd').onclick = () => abrirModalPerdido(item);

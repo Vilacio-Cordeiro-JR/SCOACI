@@ -52,6 +52,10 @@ func ItemFila(r pendencias.Registro, comSolicitante bool) M {
 	if comSolicitante {
 		m["solicitante"] = r.Registrado
 	}
+	if u := r.UltimoDesarq; u != nil {
+		m["ultimoDesarquivo"] = M{"dias": u.Dias, "quando": pendencias.QuandoDias(u.Dias), "data": comum.FmtTs(u.Em),
+			"por": u.Por, "recente": u.Dias <= pendencias.DiasDesarquivoRecente}
+	}
 	return m
 }
 
